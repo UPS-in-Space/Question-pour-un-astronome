@@ -3,15 +3,14 @@ let QUESTIONS;
 window.onload = function() {
     if (!window.QUESTION_BANK) {
         document.getElementById('main-content').innerHTML = `
-            <h1 style="color: var(--danger-color); text-shadow: none; font-size: 4rem;">Erreur de chargement</h1>
-            <div class="glass-panel" style="padding: 40px; border-radius: 20px; text-align: center; max-width: 800px;">
-                <p style="font-size: 1.8rem; margin-bottom: 20px;">Impossible de lire le fichier <strong>questions.js</strong> !</p>
-                <p style="opacity: 0.8; font-size: 1.2rem; line-height: 1.6;">
-                    Vérifie que :<br>
-                    1. Le fichier <strong>questions.js</strong> est bien dans le même dossier que ce fichier HTML.<br>
-                    2. Tu as bien <strong>sauvegardé</strong> les deux fichiers dans ton éditeur de code.<br>
-                    3. Il n'y a pas d'erreur de ponctuation (virgule manquante, guillemet oublié) dans ton fichier de questions.
-                </p>
+            <div class="error-box">
+                <h1>Erreur de chargement</h1>
+                <p>Impossible de lire le fichier <strong>questions.js</strong>. Vérifie que :</p>
+                <ol>
+                    <li>le fichier <strong>questions.js</strong> est bien dans le même dossier que ce fichier HTML ;</li>
+                    <li>tu as bien <strong>sauvegardé</strong> les deux fichiers dans ton éditeur de code ;</li>
+                    <li>il n'y a pas d'erreur de ponctuation (virgule manquante, guillemet oublié) dans le fichier de questions.</li>
+                </ol>
             </div>
         `;
         return;
@@ -35,6 +34,97 @@ let phase2Turn = 0;
 let p3RevealInterval = null;
 let p3FullText = "";
 let p3CurrentIndex = 0;
+
+// Écran affiché (sert à reprendre la partie au bon endroit après un rechargement)
+// 'home' | 'teams' | 'rules' | 'p1' | 'p2_cat' | 'p2_q' | 'p2_theme_done' | 'p3_intro' | 'p3_q' | 'pre_podium' | 'podium'
+let currentScreen = 'home';
+
+// ---------------------------------------------------------------------------
+// SAUVEGARDE AUTOMATIQUE DE LA PARTIE (survit à un rechargement de la page)
+// ---------------------------------------------------------------------------
+const SAVE_KEY = 'qpa_saved_game';
+const SAVE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+function readSettings() {
+    const val = (id, def) => document.getElementById(id) ? document.getElementById(id).value : def;
+    return { p1: val('cfg-p1', 15), p2: val('cfg-p2', 5), p3: val('cfg-p3', 5) };
+}
+
+function saveGameState() {
+    if (currentScreen === 'home' || !roomCode) return;
+    storageSet(SAVE_KEY, {
+        v: 1, savedAt: Date.now(), screen: currentScreen,
+        roomCode, masterPin,
+        teams: teams.map(t => ({ name: t.name, playerId: t.playerId || null, score: t.score, emoji: t.emoji })),
+        QUESTIONS: QUESTIONS || null,
+        currentPhase, currentQuestionIndex, activeCategory, activeTeamIndex,
+        categoriesDone, phase2Order, phase2Turn,
+        settings: readSettings()
+    });
+}
+
+function loadSavedGame() {
+    const s = storageGet(SAVE_KEY);
+    if (!s || s.v !== 1 || !s.roomCode || Date.now() - s.savedAt > SAVE_MAX_AGE_MS) return null;
+    return s;
+}
+
+function clearSavedGame() { storageRemove(SAVE_KEY); }
+
+function resumeSavedGame() {
+    const s = loadSavedGame();
+    if (!s) { showHome(); return; }
+
+    roomCode = s.roomCode;
+    masterPin = s.masterPin || '';
+    teams = s.teams.map(t => ({ ...t, blocked: false }));
+    availableEmojis = SPACE_EMOJIS.filter(e => !teams.some(t => t.emoji === e));
+    QUESTIONS = s.QUESTIONS;
+    currentPhase = s.currentPhase || '';
+    currentQuestionIndex = s.currentQuestionIndex || 0;
+    activeCategory = s.activeCategory || '';
+    activeTeamIndex = typeof s.activeTeamIndex === 'number' ? s.activeTeamIndex : -1;
+    categoriesDone = s.categoriesDone || [];
+    phase2Order = s.phase2Order || [];
+    phase2Turn = s.phase2Turn || 0;
+    if (s.settings) {
+        ['p1', 'p2', 'p3'].forEach(k => { const el = document.getElementById('cfg-' + k); if (el) el.value = s.settings[k]; });
+    }
+
+    keepScreenAwake();
+    header.classList.remove('header-hidden');
+    updateScoreboard();
+    initNetwork();
+
+    // Sans questions générées, on ne peut reprendre qu'à l'inscription des équipes
+    const screen = QUESTIONS ? s.screen : 'teams';
+    switch (screen) {
+        case 'rules': showRules(); break;
+        case 'p1': renderGeneralPhase("Qualifications", QUESTIONS.phase1, 'startPhase2Categories'); break;
+        case 'p2_cat':
+        case 'p2_theme_done': startPhase2Categories(); break;
+        case 'p2_q': renderPhase2Question(); break;
+        case 'p3_intro': startPhase3(); break;
+        case 'p3_q': renderPhase3Question(); break;
+        case 'pre_podium': preparePodiumTransition(); break;
+        case 'podium': showPodium(); break;
+        default: showTeamSetup();
+    }
+}
+
+// Touche « P » : affiche quelques secondes le code de la télécommande (discret)
+let pinOverlayTimer = null;
+document.addEventListener('keydown', (e) => {
+    if (e.code !== 'KeyP' || !masterPin) return;
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    const overlay = document.getElementById('pin-overlay');
+    if (!overlay) return;
+    overlay.innerText = '🎮 Code télécommande : ' + masterPin;
+    overlay.style.display = 'block';
+    clearTimeout(pinOverlayTimer);
+    pinOverlayTimer = setTimeout(() => { overlay.style.display = 'none'; }, 6000);
+});
 
 const mainContent = document.getElementById('main-content');
 const scoreboard = document.getElementById('scoreboard');
@@ -88,21 +178,14 @@ function updateScoreboard() {
     scoreboard.innerHTML = '';
     sortedTeams.forEach(team => {
         const teamDiv = document.createElement('div');
-        teamDiv.className = 'team-score glass-panel';
+        teamDiv.className = 'team-score';
         teamDiv.setAttribute('data-team', team.name); 
         
         // Coloration dynamique sur toute la durée du jeu (dès qu'une équipe marque au moins 1 point)
-        if (team.score > 0) {
-            if (team.tempRank === 1) {
-                teamDiv.style.border = '2px solid #ffd700'; teamDiv.style.boxShadow = '0 0 15px rgba(255, 215, 0, 0.4)';
-            } else if (team.tempRank === 2) {
-                teamDiv.style.border = '2px solid #e0e0e0'; teamDiv.style.boxShadow = '0 0 15px rgba(224, 224, 224, 0.4)';
-            } else if (team.tempRank === 3) {
-                teamDiv.style.border = '2px solid #cd7f32'; teamDiv.style.boxShadow = '0 0 15px rgba(205, 127, 50, 0.4)';
-            }
-        }
+        if (team.score > 0 && team.tempRank <= 3) teamDiv.classList.add('rank-' + team.tempRank);
 
-        teamDiv.innerHTML = `<span class="team-header-name" title="${team.name}">${team.emoji} ${team.name}</span> <span class="team-header-pts">${team.score} pts</span>`;
+        if (isTeamOffline(team.name)) teamDiv.classList.add('offline');
+        teamDiv.innerHTML = `<span class="team-header-name" title="${escapeHtml(team.name)}">${team.emoji} ${escapeHtml(team.name)}</span> <span class="team-header-pts">${ptsLabel(team.score)}</span>`;
         scoreboard.appendChild(teamDiv);
     });
 
@@ -135,19 +218,37 @@ function renderView(html) {
 }
 
 function showHome() {
+    currentScreen = 'home';
     header.classList.add('header-hidden');
-    pendingTransition = { action: 'startGame', title: 'Accueil', label: 'DÉMARRER LE JEU' }; // Signal télécommande
+    pendingTransition = { action: 'startGame', title: 'Accueil', label: 'Démarrer le jeu' }; // Signal télécommande
+
+    const saved = loadSavedGame();
+    let resumeHtml = '';
+    if (saved && saved.screen !== 'home') {
+        const time = new Date(saved.savedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+        resumeHtml = `
+            <div class="resume-box">
+                <p>Une partie en cours a été trouvée<span>Salon ${escapeHtml(saved.roomCode)} · ${saved.teams.length} équipe(s) · sauvegardée à ${time}</span></p>
+                <button class="btn btn-primary" onclick="resumeSavedGame()">Reprendre la partie</button>
+            </div>`;
+    }
+
     renderView(`
+        <img src="assets/ups-in-space.png" alt="UPS in Space" class="assoc-logo" onerror="this.remove()">
         <div class="home-container">
             <img src="logo.png" alt="Questions pour un Astronome" class="home-logo">
-            <button class="btn-accent glass-panel" style="font-size: 1.8rem; padding: 20px 60px; border-radius: 50px;" onclick="startGame()">Démarrer</button>
+            ${resumeHtml}
+            <button class="btn ${resumeHtml ? 'btn-secondary' : 'btn-primary'} btn-lg" onclick="startGame()">${resumeHtml ? 'Nouvelle partie' : 'Démarrer'}</button>
         </div>
     `);
 }
 
 function startGame() {
+    if (loadSavedGame() && !confirm("Commencer une nouvelle partie ? La partie sauvegardée sera effacée.")) return;
+    clearSavedGame();
+    keepScreenAwake();
     header.classList.remove('header-hidden');
-    showTeamSetup(); 
+    showTeamSetup();
 }
 
 function exportResults() {
@@ -206,7 +307,8 @@ function exportResults() {
 }
 
 function showRules() {
-    pendingTransition = { action: 'startPhase1', title: 'Règles du jeu', label: 'LANCER LA PARTIE' };
+    currentScreen = 'rules';
+    pendingTransition = { action: 'startPhase1', title: 'Règles du jeu', label: 'Lancer la partie' };
     
     // Récupération du nombre de questions
     const p1Count = QUESTIONS.phase1 ? QUESTIONS.phase1.length : 0;
@@ -214,127 +316,136 @@ function showRules() {
     const p2Count = p2Keys.length > 0 ? QUESTIONS.phase2[p2Keys[0]].length : 0;
     const p3Count = QUESTIONS.phase3 ? QUESTIONS.phase3.length : 0;
 
-    // Utilisation intensive de clamp(Minimum, Taille idéale dynamique en VH, Maximum)
     renderView(`
-        <div style="display: flex; flex-direction: column; justify-content: center; width: 100%; box-sizing: border-box;">
-            
-            <h1 style="margin-top: 0; margin-bottom: clamp(10px, 3vh, 30px); text-align: center; font-size: clamp(2.5rem, 6vh, 4rem);">RÈGLES DU JEU</h1>
-            
-            <!-- Explication des difficultés -->
-            <div class="glass-panel" style="max-width: 1000px; width: 90%; padding: clamp(12px, 2.5vh, 25px); border-radius: 20px; margin-bottom: clamp(15px, 4vh, 40px); text-align: center; border: 1px solid rgba(255,255,255,0.1); margin-left: auto; margin-right: auto; box-sizing: border-box;">
-                <h3 style="margin-top: 0; margin-bottom: clamp(5px, 1.5vh, 15px); color: var(--accent-color); font-size: clamp(1.2rem, 3vh, 1.6rem);">Barème et Difficulté</h3>
-                <p style="font-size: clamp(1.1rem, 2.2vh, 1.3rem); margin: 0; line-height: 1.4; color: #dcdcdc; font-weight: 300;">
-                    Chaque manche contient un mélange équilibré de questions <strong>faciles (1 pt)</strong>, <strong>moyennes (2 pts)</strong> et <strong>difficiles (3 pts)</strong>.<br>
-                    <strong style="color: var(--accent-color);">Attention : une seule tentative par équipe par question !</strong>
-                </p>
-            </div>
+        <div class="screen-head">
+            <span class="eyebrow">Avant de commencer</span>
+            <h1>Règles du jeu</h1>
+        </div>
 
-            <!-- Conteneur de la grille avec espacement dynamique (gap) -->
-            <div class="rules-grid" style="gap: clamp(15px, 3vh, 30px);">
-                
-                <div class="rule-card glass-panel" style="padding: clamp(15px, 3vh, 30px);">
-                    <h3 style="text-align: center; margin-top: 0; margin-bottom: clamp(10px, 2vh, 20px); font-size: clamp(1.3rem, 2.8vh, 1.6rem);">Qualifications</h3>
-                    <ul style="font-size: clamp(1rem, 2.2vh, 1.2rem); line-height: 1.4; margin-bottom: 0;">
-                        <li><strong>${p1Count} questions</strong> diverses pour tout le monde.</li>
-                        <li>Soyez le premier à buzzer pour répondre !</li>
-                        <li>Le classement final déterminera l'ordre de passage pour la prochaine épreuve.</li>
-                    </ul>
-                </div>
-                
-                <div class="rule-card glass-panel" style="padding: clamp(15px, 3vh, 30px);">
-                    <h3 style="text-align: center; margin-top: 0; margin-bottom: clamp(10px, 2vh, 20px); font-size: clamp(1.3rem, 2.8vh, 1.6rem);">A la carte</h3>
-                    <ul style="font-size: clamp(1rem, 2.2vh, 1.2rem); line-height: 1.4; margin-bottom: 0;">
-                        <li>12 thèmes au choix. Le choix des thèmes se fait dans l'ordre du classement.</li>
-                        <li><strong>${p2Count} questions</strong> par thème lues uniquement pour l'équipe active.</li>
-                        <li><strong style="color: var(--accent-color);">Le Vol :</strong> Si l'équipe active se trompe, la main passe ! Une autre équipe peut buzzer pour voler les points, mais attention vous n'avez qu'une seule chance.</li>
-                    </ul>
-                </div>
-                
-                <div class="rule-card glass-panel" style="padding: clamp(15px, 3vh, 30px);">
-                    <h3 style="text-align: center; margin-top: 0; margin-bottom: clamp(10px, 2vh, 20px); font-size: clamp(1.3rem, 2.8vh, 1.6rem);">Le jeu décisif</h3>
-                    <ul style="font-size: clamp(1rem, 2.2vh, 1.2rem); line-height: 1.4; margin-bottom: 0;">
-                        <li><strong>${p3Count} questions longues</strong> sous la forme "Que/qui suis-je".</li>
-                        <li>La question s'affiche progressivement. Vous pouvez répondre avant la fin de la question.</li>
-                    </ul>
-                </div>
-                
-            </div>
-            
-            <div style="text-align: center; width: 100%; margin-top: clamp(20px, 5vh, 50px);">
-                <button class="btn-accent" style="font-size: clamp(1.2rem, 3vh, 1.5rem); padding: clamp(12px, 2.5vh, 20px) clamp(30px, 5vw, 50px);" onclick="startPhase1()">Lancer la partie</button>
-            </div>
-            
+        <p class="rules-intro">
+            Chaque manche mélange des questions <b>faciles (1 pt)</b>, <b>moyennes (2 pts)</b> et <b>difficiles (3 pts)</b>.<br>
+            <span>Une seule tentative par équipe et par question.</span>
+        </p>
+
+        <div class="rules-grid">
+            <article class="rule-card">
+                <span class="rule-num">1</span>
+                <h3>Qualifications</h3>
+                <ul>
+                    <li><strong>${p1Count} questions</strong> pour tout le monde.</li>
+                    <li>La première équipe qui buzze répond.</li>
+                    <li>Le classement donne l'ordre de passage de la manche suivante.</li>
+                </ul>
+            </article>
+
+            <article class="rule-card">
+                <span class="rule-num">2</span>
+                <h3>À la carte</h3>
+                <ul>
+                    <li><strong>${p2Keys.length} thèmes</strong>, choisis dans l'ordre du classement.</li>
+                    <li><strong>${p2Count} questions</strong> par thème, pour l'équipe qui l'a choisi.</li>
+                    <li><strong>Le vol :</strong> si l'équipe se trompe, les autres peuvent buzzer pour voler les points. Une seule chance !</li>
+                </ul>
+            </article>
+
+            <article class="rule-card">
+                <span class="rule-num">3</span>
+                <h3>Le jeu décisif</h3>
+                <ul>
+                    <li><strong>${p3Count} questions longues</strong> du type « Qui / que suis-je ? ».</li>
+                    <li>Le texte apparaît petit à petit : buzzez dès que vous avez trouvé.</li>
+                </ul>
+            </article>
+        </div>
+
+        <div class="screen-actions">
+            <button class="btn btn-primary btn-lg" onclick="startPhase1()">Lancer la partie</button>
         </div>
     `);
 }
 
 function showTeamSetup() {
-    initNetwork(); 
+    currentScreen = 'teams';
+    initNetwork();
     // The pending transition is now to go to the rules
-    pendingTransition = { action: 'goToRules', title: 'Équipes', label: 'VOIR LES RÈGLES' };
+    pendingTransition = { action: 'goToRules', title: 'Équipes', label: 'Voir les règles' };
     
     const btnSettings = document.getElementById('btn-settings-toggle');
     if (btnSettings) btnSettings.style.display = 'block';
     
     renderView(`
-        <h1 style="margin-bottom: 40px;">INSCRIRE LES ÉQUIPES</h1>
-        
-        <div class="glass-panel" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 50px; padding: 40px 60px; border-radius: 30px; margin-bottom: 40px; border: 2px solid var(--accent-color); max-width: 900px;">
-            
-            <div id="qrcode-container" style="background: white; padding: 10px; border-radius: 15px; display: flex; box-shadow: 0 5px 15px rgba(0,0,0,0.3); width: 230px; height: 230px; justify-content: center; align-items: center;">
-                <!-- Le script injectera le QR code ici -->
-            </div>
-            
-            <div style="text-align: center;">
-                <p style="font-size: 1.8rem; margin: 0 0 10px 0; color: #dcdcdc; font-weight: 300;">Scannez pour jouer ou entrez le code :</p>
-                <h2 id="room-code-display" style="font-size: 8rem; color: var(--accent-color); margin: 0; font-family: 'Chau Philomene One', sans-serif; letter-spacing: 10px; line-height: 1; text-shadow: 0 0 25px rgba(247, 183, 49, 0.4);">...</h2>
-            </div>
-            
+        <div class="screen-head">
+            <span class="eyebrow">Inscription des équipes</span>
+            <h1>Rejoignez la partie</h1>
         </div>
-        
-        <div style="margin-bottom: 30px; display:flex; align-items:center;">
-            <input type="text" id="teamName-input" placeholder="Ajout manuel (si besoin)" onkeypress="if(event.key==='Enter') { addTeam(this.value); this.value=''; }">
-            <button class="btn-accent" onclick="addTeam(document.getElementById('teamName-input').value); document.getElementById('teamName-input').value='';">Ajouter</button>
+
+        <div class="join-panel">
+            <div id="qrcode-container" class="qr-card"></div>
+            <div class="join-info">
+                <span class="eyebrow">Scannez le QR code ou allez sur</span>
+                <span class="join-url" id="join-url"></span>
+                <span class="eyebrow join-step">puis entrez le code</span>
+                <div class="room-code" id="room-code-display">${escapeHtml(roomCode || '…')}</div>
+            </div>
         </div>
-        
-        <div id="team-list" style="font-size: 1.4rem; font-weight:300; margin-bottom: 40px; display:flex; gap:15px; flex-wrap:wrap; max-width: 900px; justify-content: center; min-height: 60px;"></div>
-        
-        <!-- CORRECTION: This button now leads to the rules -->
-        <button class="btn-accent" style="font-size: 1.5rem; padding: 20px 50px;" onclick="goToRules()">Voir les règles</button>
+        ${isTurnConfigured() ? '' : `<p class="turn-warning">Relais TURN non configuré (turn-config.js) : la connexion peut échouer sur un Wi-Fi public ou en 4G.</p>`}
+
+        <div id="team-list" class="team-list"></div>
+
+        <div class="screen-actions">
+            <form class="manual-add" onsubmit="addTeam(this.elements.name.value); this.reset(); return false;">
+                <input type="text" id="teamName-input" name="name" class="field" maxlength="15" placeholder="Ajouter une équipe à la main" autocomplete="off">
+                <button type="submit" class="btn btn-secondary">Ajouter</button>
+            </form>
+            <button class="btn btn-primary" onclick="goToRules()">Voir les règles</button>
+        </div>
     `);
     renderTeamList();
-
-    // GÉNÉRATION DYNAMIQUE DU QR CODE
-    setTimeout(() => {
-        const qrContainer = document.getElementById("qrcode-container");
-        if (qrContainer && roomCode) {
-            qrContainer.innerHTML = ""; 
-            
-            let currentUrl = window.location.href.split('?')[0];
-            if (currentUrl.endsWith('index.html')) currentUrl = currentUrl.replace('index.html', '');
-            if (!currentUrl.endsWith('/')) currentUrl += '/';
-            
-            const buzzerUrl = currentUrl + "buzzer.html?code=" + roomCode;
-            
-            new QRCode(qrContainer, {
-                text: buzzerUrl,
-                width: 220, 
-                height: 220, 
-                colorDark : "#0b0914",
-                colorLight : "#ffffff",
-                correctLevel : QRCode.CorrectLevel.L
-            });
-        }
-    }, 150);
+    renderRoomQr();
 }
-    
+
+// GÉNÉRATION DYNAMIQUE DU QR CODE (refait si le code du salon change)
+function renderRoomQr() {
+    const qrContainer = document.getElementById("qrcode-container");
+    if (!qrContainer || !roomCode || typeof QRCode === 'undefined') return;
+    qrContainer.innerHTML = "";
+
+    let currentUrl = window.location.href.split(/[?#]/)[0];
+    if (currentUrl.endsWith('index.html')) currentUrl = currentUrl.replace('index.html', '');
+    if (!currentUrl.endsWith('/')) currentUrl += '/';
+
+    const buzzerUrl = currentUrl + "buzzer.html?code=" + roomCode;
+
+    // Adresse lisible pour ceux qui ne peuvent pas scanner
+    const joinUrl = document.getElementById('join-url');
+    if (joinUrl) {
+        const shortUrl = (currentUrl + 'buzzer.html').replace(/^https?:\/\//, '');
+        joinUrl.innerHTML = '<strong>' + escapeHtml(shortUrl) + '</strong>';
+    }
+
+    new QRCode(qrContainer, {
+        text: buzzerUrl,
+        width: 280,
+        height: 280,
+        colorDark : "#191631",
+        colorLight : "#ffffff",
+        correctLevel : QRCode.CorrectLevel.M
+    });
+}
+
 function renderTeamList() {
     const list = document.getElementById('team-list');
-    if(list) list.innerHTML = teams.map(t => `<div class="team-score glass-panel" style="white-space: normal; word-break: break-word;">${t.emoji} ${t.name}</div>`).join('');
+    if (!list) return;
+    if (teams.length === 0) {
+        list.innerHTML = '<span class="team-list-empty">Les équipes apparaîtront ici…</span>';
+        return;
+    }
+    list.innerHTML = teams.map(t => `<div class="team-chip${isTeamOffline(t.name) ? ' offline' : ''}" data-team="${escapeHtml(t.name)}">${t.emoji} ${escapeHtml(t.name)}</div>`).join('');
 }
 
 function revealAnswer() {
-    isAnswerRevealed = true; 
+    if (!document.getElementById('answer')) return; // Pas de question à l'écran
+    isAnswerRevealed = true;
     isQuestionActive = false; 
     
     document.getElementById('answer').classList.add('visible');
@@ -417,37 +528,68 @@ function startPhase1() {
     renderGeneralPhase("Qualifications", QUESTIONS.phase1, 'startPhase2Categories');
 }
 
+// --- Gabarits communs aux trois manches ---
+function ptsLabel(pts) { return pts + ' pt' + (pts > 1 ? 's' : ''); }
+
+function questionMetaHtml(phaseTitle, index, total, pts, extraHtml = '') {
+    return `
+        <div class="q-meta">
+            <span class="q-phase">${phaseTitle}</span>
+            ${extraHtml ? `<span class="q-sep"></span>${extraHtml}` : ''}
+            <span class="q-sep"></span>
+            <span>Question ${index + 1} / ${total}</span>
+            <span class="pts-badge">${ptsLabel(pts)}</span>
+        </div>`;
+}
+
+function answerHtml(q) {
+    return `
+        <div class="answer-box" id="answer">
+            <div class="answer-main">${q.a}</div>
+            ${q.d ? `<div class="answer-desc">${q.d}</div>` : ''}
+        </div>`;
+}
+
+function revealButtonHtml(onclick = 'revealAnswer()') {
+    return `
+        <div id="btn-reveal" class="btn-reveal-container">
+            <button class="btn btn-primary btn-lg" onclick="${onclick}">Révéler la réponse</button>
+        </div>`;
+}
+
+function transitionHtml(eyebrow, title, buttonLabel, onclick, lead = '') {
+    return `
+        <div class="transition-screen">
+            <span class="eyebrow">${eyebrow}</span>
+            <h1 class="big-title">${title}</h1>
+            ${lead ? `<p class="lead">${lead}</p>` : ''}
+            ${buttonLabel ? `<button class="btn btn-primary btn-lg" onclick="${onclick}">${buttonLabel}</button>` : ''}
+        </div>`;
+}
+
 function renderGeneralPhase(phaseTitle, questionArray, nextPhaseName) {
+    currentScreen = 'p1';
     isAnswerRevealed = false;
     pendingTransition = null;
     if (currentQuestionIndex >= questionArray.length) {
-        pendingTransition = { action: nextPhaseName, title: 'Manche terminée', label: 'PASSER À LA SUITE' };
-        renderView(`
-            <h1>Manche suivante<br><span style="color:var(--accent-color); font-size:4.5rem;">${phaseTitle}</span></h1>
-            <button class="btn-accent" style="margin-top:40px; font-size:1.5rem; padding: 20px 50px;" onclick="${nextPhaseName}()">Passer à la suite</button>
-        `);
+        pendingTransition = { action: nextPhaseName, title: 'Manche terminée', label: 'Passer à la suite' };
+        renderView(transitionHtml('Manche terminée', phaseTitle, 'Passer à la suite', nextPhaseName + '()', 'Place à la manche suivante : À la carte.'));
         
-        // ➔ CORRECTION : Verrouiller les buzzers pendant la transition
+        // Verrouiller les buzzers pendant la transition
         isQuestionActive = false;
         lockAllBuzzers();
         return;
     }
 
     const q = questionArray[currentQuestionIndex];
-    const descHtml = q.d ? `<div class="answer-desc">${q.d}</div>` : '';
     
     let html = `
-        <h2>${phaseTitle} <span style="opacity:0.5; font-size:1.2rem; font-family:'Josefin Sans'; margin-left:15px;">Question ${currentQuestionIndex + 1}/${questionArray.length} • <span style="color: var(--accent-color)">${q.pts} pt${q.pts > 1 ? 's' : ''}</span></span></h2>
-        <div class="question-box glass-panel">
+        ${questionMetaHtml(phaseTitle, currentQuestionIndex, questionArray.length, q.pts)}
+        <div class="question-box">
             <div>${q.q}</div>
-            <div class="answer-box" id="answer">
-                <div class="answer-main">${q.a}</div>
-                ${descHtml}
-            </div>
+            ${answerHtml(q)}
         </div>
-        <div id="btn-reveal" class="btn-reveal-container">
-            <button class="btn-accent" onclick="revealAnswer()">Révéler la réponse</button>
-        </div>`;
+        ${revealButtonHtml()}`;
         
     renderView(html);
     isQuestionActive = true;
@@ -471,6 +613,7 @@ function handleGeneralAnswer(teamIndex, isCorrect, phaseTitle, event, points = 1
 }
 
 function startPhase2Categories() {
+    currentScreen = 'p2_cat';
     currentPhase = 'p2_cat';
     isAnswerRevealed = false;
     pendingTransition = null; 
@@ -482,14 +625,10 @@ function startPhase2Categories() {
     }
 
     if (phase2Turn >= phase2Order.length) {
-        pendingTransition = { action: 'startPhase3', title: 'À la carte terminé', label: 'PASSER AU JEU DÉCISIF' };
-        renderView(`
-            <h1>À la carte <span style="color:var(--accent-color)">terminé !</span></h1>
-            <p style="font-size:1.8rem; color:#dcdcdc;">Chaque équipe a joué son thème.</p>
-            <button class="btn-accent" style="margin-top: 50px; font-size:1.5rem; padding: 20px 50px;" onclick="startPhase3()">Passer au Jeu Décisif</button>
-        `);
+        pendingTransition = { action: 'startPhase3', title: 'À la carte terminé', label: 'Passer au jeu décisif' };
+        renderView(transitionHtml('Manche terminée', 'À la carte', 'Passer au jeu décisif', 'startPhase3()', 'Chaque équipe a joué son thème.'));
         
-        // ➔ CORRECTION : Verrouiller à la fin de la phase 2
+        // Verrouiller à la fin de la phase 2
         isQuestionActive = false;
         lockAllBuzzers();
         return;
@@ -498,32 +637,27 @@ function startPhase2Categories() {
     const currentTeamIndex = phase2Order[phase2Turn];
     const currentTeam = teams[currentTeamIndex];
 
-    // ➔ CORRECTION : Verrouiller pendant que l'équipe réfléchit à son thème
+    // Verrouiller pendant que l'équipe réfléchit à son thème
     isQuestionActive = false;
-    Object.values(connections).forEach(c => {
-        c.send({ type: 'lock', winner: 'Choix du thème...' });
-    });
+    broadcastToTeams({ type: 'lock', winner: 'Choix du thème...' });
 
     renderView(`
-        <div style="display:flex; flex-direction:column; justify-content:center; align-items:center; height: 70vh;">
-            <h2 style="margin-bottom: 20px; font-size: 2.5rem; opacity: 0.8;">C'est au tour de...</h2>
-            <div class="team-announcement">${currentTeam.name}</div>
+        <div class="announce">
+            <span class="eyebrow">C'est au tour de</span>
+            <div class="team-announcement">${escapeHtml(currentTeam.name)}</div>
         </div>
     `);
 
     setTimeout(() => {
         let html = `
-            <h1>À la carte</h1>
-            <p style="font-size:1.8rem; margin-bottom:40px; color:var(--text-color);">
-                À <strong style="color:var(--accent-color); font-size:2.4rem; font-family:'Chau Philomene One'; text-shadow: 0 0 15px rgba(247, 183, 49, 0.5); word-break: break-word; display: inline-block; max-width: 90vw; vertical-align: bottom;">${currentTeam.name}</strong> de choisir !
-            </p>
+            <span class="eyebrow">À la carte</span>
+            <p class="choose-title">À <strong>${escapeHtml(currentTeam.name)}</strong> de choisir un thème</p>
             <div class="category-grid">
         `;
 
         Object.keys(QUESTIONS.phase2).forEach(cat => {
-            const safeCat = cat.replace(/'/g, "\\'");
-            const isDisabled = categoriesDone.includes(cat) ? 'disabled' : '';
-            html += `<button class="category-btn glass-panel ${isDisabled}" ${isDisabled ? '' : `onclick="selectCategory('${safeCat}',${currentTeamIndex})"`}>${cat}</button>`;
+            const isDisabled = categoriesDone.includes(cat);
+            html += `<button class="category-btn${isDisabled ? ' disabled' : ''}" data-cat="${escapeHtml(cat)}" ${isDisabled ? 'disabled' : `onclick="selectCategory(this.dataset.cat, ${currentTeamIndex})"`}>${escapeHtml(cat)}</button>`;
         });
 
         html += `</div>`;
@@ -533,6 +667,9 @@ function startPhase2Categories() {
 }
 
 function selectCategory(cat, teamIndex) {
+    // Ignore un double clic ou un ordre arrivé trop tard (ex. télécommande)
+    if (currentScreen !== 'p2_cat' || !QUESTIONS.phase2[cat] || categoriesDone.includes(cat)) return;
+    if (!teams[teamIndex]) return;
     activeCategory = cat;
     activeTeamIndex = teamIndex;
     currentQuestionIndex = 0;
@@ -543,41 +680,35 @@ function renderPhase2Question() {
     isAnswerRevealed = false;
     pendingTransition = null;
     currentPhase = 'p2_q';
+    currentScreen = 'p2_q';
     const questionArray = QUESTIONS.phase2[activeCategory];
-    
+
     if (currentQuestionIndex >= questionArray.length) {
+        currentScreen = 'p2_theme_done';
         categoriesDone.push(activeCategory);
         phase2Turn++; 
-        pendingTransition = { action: 'startPhase2Categories', title: 'Thème terminé', label: 'CHOIX DU THÈME SUIVANT' };
-        renderView(`<h1>Thème terminé !</h1>`);
+        pendingTransition = { action: 'startPhase2Categories', title: 'Thème terminé', label: 'Thème suivant' };
+        renderView(transitionHtml('Thème terminé', escapeHtml(activeCategory), 'Thème suivant', 'startPhase2Categories()'));
         
-        // ➔ CORRECTION : Verrouiller entre deux thèmes
+        // Verrouiller entre deux thèmes
         isQuestionActive = false;
         lockAllBuzzers();
         return;
     }
 
-    // ... (Le reste de la fonction reste identique)
     const q = questionArray[currentQuestionIndex];
     const activeTeamName = teams[activeTeamIndex].name;
-    const descHtml = q.d ? `<div class="answer-desc">${q.d}</div>` : '';
     
     let html = `
-        <h2>${activeCategory} <span style="opacity:0.5; font-family:'Josefin Sans'; margin:0 15px;">|</span> Équipe : <span style="color: var(--accent-color); word-break: break-word;">${activeTeamName}</span></h2>
-        <div class="question-box glass-panel">
-            <div style="font-size:1.2rem; opacity:0.6; margin-bottom:15px; text-transform:uppercase; letter-spacing:1px;">Question ${currentQuestionIndex + 1}/${questionArray.length} • <span style="color: var(--accent-color)">${q.pts} pt${q.pts > 1 ? 's' : ''}</span></div>
+        ${questionMetaHtml(escapeHtml(activeCategory), currentQuestionIndex, questionArray.length, q.pts, `<span class="q-team">Équipe <strong>${escapeHtml(activeTeamName)}</strong></span>`)}
+        <div class="question-box">
             <div>${q.q}</div>
-            <div class="answer-box" id="answer">
-                <div class="answer-main">${q.a}</div>
-                ${descHtml}
-            </div>
+            ${answerHtml(q)}
         </div>
-        <div id="btn-reveal" class="btn-reveal-container">
-            <button class="btn-accent" onclick="revealAnswer()">Révéler la réponse</button>
-        </div>
-        <div id="active-team-controls" style="display:flex; justify-content:center; gap:20px; margin-top:20px;">
-            <button class="btn-success glass-panel" style="font-size: 1.2rem; padding: 15px 30px;" onclick="handleActiveTeamAnswer(true)">✅ Bonne réponse</button>
-            <button class="btn-danger glass-panel" style="font-size: 1.2rem; padding: 15px 30px;" onclick="handleActiveTeamAnswer(false)">❌ Mauvaise réponse (Ouvrir le vol)</button>
+        ${revealButtonHtml()}
+        <div id="active-team-controls" class="team-controls" style="display: flex;">
+            <button class="btn btn-ok btn-lg" onclick="handleActiveTeamAnswer(true)">Bonne réponse</button>
+            <button class="btn btn-ko btn-lg" onclick="handleActiveTeamAnswer(false)">Mauvaise réponse · ouvrir le vol</button>
         </div>
     `;
     renderView(html);
@@ -585,18 +716,19 @@ function renderPhase2Question() {
     isQuestionActive = false; 
     resetBuzzerBlocks();
     
+    currentBuzzedTeam = null;
+    buzzQueue = [];
     Object.keys(connections).forEach(teamName => {
-        if (teamName === activeTeamName) {
-            connections[teamName].send({ type: 'lock', winner: activeTeamName });
-        } else {
-            connections[teamName].send({ type: 'lock', winner: 'Écoutez bien...' });
-        }
+        sendToTeam(teamName, { type: 'lock', winner: activeTeamName, hand: true });
     });
 }
 
 function handleActiveTeamAnswer(isCorrect) {
+    // Ordre en double ou arrivé trop tard : l'équipe active a déjà été jugée
+    const controls = document.getElementById('active-team-controls');
+    if (currentScreen !== 'p2_q' || !controls || controls.style.display === 'none' || isAnswerRevealed || isQuestionActive || currentBuzzedTeam) return;
     // On cache les boutons de contrôle direct
-    document.getElementById('active-team-controls').style.display = 'none';
+    controls.style.display = 'none';
     
     // On récupère le vrai NOM de l'équipe active
     let activeTeamName = teams[activeTeamIndex].name;
@@ -634,18 +766,15 @@ function handlePhase2Answer(isCorrect, event, points = 1) {
 }
 
 function startPhase3() {
+    currentScreen = 'p3_intro';
     currentPhase = 'p3_q';
     currentQuestionIndex = 0;
     isAnswerRevealed = false;
-    pendingTransition = { action: 'renderPhase3Question', title: 'Le Jeu Décisif', label: 'COMMENCER L\'ÉPREUVE' }; 
+    pendingTransition = { action: 'renderPhase3Question', title: 'Le jeu décisif', label: 'Commencer l\'épreuve' };
     
-    renderView(`
-        <h1 style="font-size: 5rem; text-shadow: 0 0 30px rgba(247, 183, 49, 0.7); color: var(--accent-color);">Le Jeu Décisif</h1>
-        <p style="font-size: 1.8rem; margin-bottom: 40px; opacity: 0.8;">C'est l'heure de l'ultime épreuve...</p>
-        <button class="btn-accent" style="font-size: 1.5rem; padding: 20px 60px;" onclick="renderPhase3Question()">Commencer</button>
-    `);
+    renderView(transitionHtml('Manche 3', 'Le jeu décisif', 'Commencer', 'renderPhase3Question()', "C'est l'heure de l'ultime épreuve…"));
     
-    // ➔ CORRECTION : Verrouiller avant le lancement de la 1ère question
+    // Verrouiller avant le lancement de la 1ère question
     isQuestionActive = false;
     lockAllBuzzers();
 }
@@ -654,14 +783,14 @@ function renderPhase3Question() {
     isAnswerRevealed = false;
     pendingTransition = null;
     currentPhase = 'p3_q';
+    currentScreen = 'p3_q';
     if (currentQuestionIndex >= QUESTIONS.phase3.length) {
         preparePodiumTransition(); // ➔ CORRECTION ICI : On lance le suspense
         return;
     }
 
     const q = QUESTIONS.phase3[currentQuestionIndex];
-    const descHtml = q.d ? `<div class="answer-desc">${q.d}</div>` : '';
-    
+
     p3FullText = q.q;
     p3CurrentIndex = 0;
     if(p3RevealInterval) {
@@ -674,7 +803,7 @@ function renderPhase3Question() {
     let cIndex = 0;
     
     words.forEach((word, wIndex) => {
-        charSpans += `<span style="display: inline-block; white-space: nowrap;">`;
+        charSpans += `<span class="p3-word">`;
         for (let i = 0; i < word.length; i++) {
             charSpans += `<span class="p3-letter" id="p3-l-${cIndex}">${word[i]}</span>`;
             cIndex++;
@@ -688,20 +817,12 @@ function renderPhase3Question() {
     });
 
     let html = `
-        <h2>Le jeu décisif <span style="opacity:0.5; font-size:1.2rem; font-family:'Josefin Sans'; margin-left:15px;">Question ${currentQuestionIndex + 1}/${QUESTIONS.phase3.length} • <span style="color: var(--accent-color)">${q.pts} pt${q.pts > 1 ? 's' : ''}</span></span></h2>
-        <div class="question-box glass-panel" style="padding-bottom: 30px;">
-            <!-- <p style="font-size: 1.1rem; opacity: 0.5; margin-bottom: 25px; text-transform:uppercase; letter-spacing: 2px;">(Maintenez ESPACE pour dévoiler)</p> -->
-            <div id="p3-question-text">
-                ${charSpans}
-            </div>
-            <div class="answer-box" id="answer">
-                <div class="answer-main">${q.a}</div>
-                ${descHtml}
-            </div>
+        ${questionMetaHtml('Le jeu décisif', currentQuestionIndex, QUESTIONS.phase3.length, q.pts)}
+        <div class="question-box">
+            <div id="p3-question-text">${charSpans}</div>
+            ${answerHtml(q)}
         </div>
-        <div id="btn-reveal" class="btn-reveal-container">
-            <button class="btn-accent" onclick="revealAnswerPhase3()">Révéler la réponse</button>
-        </div>`;
+        ${revealButtonHtml('revealAnswerPhase3()')}`;
         
     renderView(html);
     // On débloque les buzzers pour la Phase 3
@@ -712,19 +833,16 @@ function renderPhase3Question() {
 
 // Écran de suspense avant le podium
 function preparePodiumTransition() {
+    currentScreen = 'pre_podium';
     currentPhase = 'pre_podium';
     isAnswerRevealed = false;
-    pendingTransition = { action: 'showPodium', title: 'Fin de partie', label: 'RÉVÉLER LE PODIUM 🏆' };
+    pendingTransition = { action: 'showPodium', title: 'Fin de partie', label: 'Révéler le podium' };
     
-    renderView(`
-        <h1 style="font-size: 5rem; text-shadow: 0 0 30px rgba(247, 183, 49, 0.7); color: var(--accent-color);">Jeu terminé !</h1>
-        <p style="font-size: 2.5rem; margin-bottom: 40px; opacity: 0.8;">Les résultats arrivent...</p>
-    `);
+    renderView(transitionHtml('Fin de partie', 'Jeu terminé !', 'Révéler le podium', 'showPodium()', 'Les résultats arrivent…'));
 
     // On verrouille tous les buzzers avec un petit message
-    Object.values(connections).forEach(c => {
-        c.send({ type: 'lock', winner: 'Fin du jeu !' });
-    });
+    isQuestionActive = false;
+    broadcastToTeams({ type: 'lock', winner: 'Fin du jeu !' });
 }
 
 function revealAnswerPhase3() {
@@ -753,42 +871,38 @@ function handlePhase3Answer(teamIndex, isCorrect, event, points = 1) {
 
 function showPodium() {
     isAnswerRevealed = false;
-    pendingTransition = { action: 'exportResults', title: 'Fin de la partie', label: 'EXPORTER LES RÉSULTATS' };
+    pendingTransition = { action: 'exportResults', title: 'Fin de la partie', label: 'Exporter les résultats' };
     currentPhase = 'podium';
-    
+    currentScreen = 'podium';
+
     let allRankedTeams = [...teams].sort((a, b) => b.score - a.score);
     let rank = 1;
     for(let i=0; i<allRankedTeams.length; i++) {
         if(i > 0 && allRankedTeams[i].score < allRankedTeams[i-1].score) {
-            rank++; 
+            rank++;
         }
         allRankedTeams[i].rank = rank;
     }
 
     let uniqueScores = [...new Set(teams.map(t => t.score))].sort((a, b) => b - a);
-    Object.keys(connections).forEach(teamName => {
-        let teamInfo = allRankedTeams.find(t => t.name === teamName);
-        if (teamInfo) {
-            connections[teamName].send({ type: 'podium_result', rank: teamInfo.rank, score: teamInfo.score });
-        }
-    });
+    Object.keys(connections).forEach(sendStateTo);
 
     let podium1 = allRankedTeams.filter(t => t.score === uniqueScores[0]);
     let podium2 = uniqueScores.length > 1 ? allRankedTeams.filter(t => t.score === uniqueScores[1]) : [];
     let podium3 = uniqueScores.length > 2 ? allRankedTeams.filter(t => t.score === uniqueScores[2]) : [];
 
-    const formatNames = (tms) => tms.map(t => `${t.emoji} ${t.name}`).join('<br>');
+    const formatNames = (tms) => tms.map(t => `${t.emoji} ${escapeHtml(t.name)}`).join('<br>');
 
-    let html = `<h1 style="margin-bottom: 10px;">Classement Final</h1>
+    let html = `<span class="eyebrow">Fin de partie</span><h1>Classement final</h1>
                 <div class="podium-container">`;
 
     if(podium2.length > 0) {
         let rank2 = podium2[0].rank;
         html += `
             <div class="podium-step p-2" id="pod-2">
-                <span class="podium-rank">${rank2 === 1 ? '1er' : rank2 + 'ème'}</span>
+                <span class="podium-rank">${rank2 === 1 ? '1er' : rank2 + 'e'}</span>
                 <div class="podium-names">${formatNames(podium2)}</div>
-                <span class="podium-points">${podium2[0].score} pts</span>
+                <span class="podium-points">${ptsLabel(podium2[0].score)}</span>
             </div>`;
     }
     
@@ -797,7 +911,7 @@ function showPodium() {
             <div class="podium-step p-1" id="pod-1">
                 <span class="podium-rank">1er</span>
                 <div class="podium-names">${formatNames(podium1)}</div>
-                <span class="podium-points">${podium1[0].score} pts</span>
+                <span class="podium-points">${ptsLabel(podium1[0].score)}</span>
             </div>`;
     }
     
@@ -805,9 +919,9 @@ function showPodium() {
         let rank3 = podium3[0].rank;
         html += `
             <div class="podium-step p-3" id="pod-3">
-                <span class="podium-rank">${rank3 === 1 ? '1er' : rank3 + 'ème'}</span>
+                <span class="podium-rank">${rank3 === 1 ? '1er' : rank3 + 'e'}</span>
                 <div class="podium-names">${formatNames(podium3)}</div>
-                <span class="podium-points">${podium3[0].score} pts</span>
+                <span class="podium-points">${ptsLabel(podium3[0].score)}</span>
             </div>`;
     }
 
@@ -817,13 +931,13 @@ function showPodium() {
     let listTeams = allRankedTeams.filter(t => !podiumTeamsNames.includes(t.name));
 
     if(listTeams.length > 0) {
-        html += `<div class="leaderboard-list glass-panel">`;
+        html += `<div class="leaderboard-list">`;
         listTeams.forEach(t => {
             html += `
-                <div class="leaderboard-row glass-panel">
-                    <div class="rank-badge">${t.rank}ème</div>
-                    <div class="team-name-lb">${t.emoji} ${t.name}</div>
-                    <div class="team-score-lb">${t.score} pts</div>
+                <div class="leaderboard-row">
+                    <div class="rank-badge">${t.rank}e</div>
+                    <div class="team-name-lb">${t.emoji} ${escapeHtml(t.name)}</div>
+                    <div class="team-score-lb">${ptsLabel(t.score)}</div>
                 </div>`;
         });
         html += `</div>`;
@@ -831,7 +945,7 @@ function showPodium() {
 
     html += `
         <div class="export-container">
-            <button class="btn-accent" onclick="exportResults()">Exporter les résultats</button>
+            <button class="btn btn-secondary" onclick="exportResults()">Exporter les résultats</button>
         </div>
     `;
 
@@ -851,7 +965,7 @@ function showPodium() {
             particleCount: 250,
             spread: 140,
             origin: { y: 0.6 },
-            colors: ['#ffd700', '#e0e0e0', '#cd7f32', '#f7b731', '#00b894']
+            colors: ['#FAF0C9', '#FFDE3B', '#A6A9D1', '#585C89', '#FFFFFF']
         });
     }, 500);
 }
@@ -876,22 +990,18 @@ function goToNextQuestion() {
 
 function sendLockToPhone(teamName) {
     // Utilisé pour bloquer uniquement l'équipe qui s'est trompée
-    if (typeof connections !== 'undefined' && connections[teamName]) {
-        connections[teamName].send({ type: 'lock', winner: 'Faux (Bloqué)' });
-    }
+    sendToTeam(teamName, { type: 'lock', winner: 'Faux (Bloqué)' });
 }
 
 function lockAllBuzzers() {
-    if (typeof connections !== 'undefined') {
-        Object.values(connections).forEach(c => {
-            c.send({ type: 'lock', winner: 'Regardez l\'écran' });
-        });
-    }
+    broadcastToTeams({ type: 'lock', winner: 'Regardez l\'écran' });
 }
 
 function resolveBuzz(isCorrect) {
     document.getElementById('buzz-popup').style.display = 'none';
-    
+    // Double clic, ou ordre de la télécommande arrivé après coup : rien à valider
+    if (!currentBuzzedTeam || !getTeam(currentBuzzedTeam)) { currentBuzzedTeam = null; return; }
+
     if (isCorrect) {
         // BONNE RÉPONSE 
         addPoints(currentBuzzedTeam, getCurrentQuestionPoints()); 
@@ -956,12 +1066,17 @@ function handleMasterCommand(data) {
     else if (data.action === 'startPhase3') startPhase3();
     else if (data.action === 'showPodium') showPodium(); 
     else if (data.action === 'exportResults') exportResults();
-    else if (data.action === 'updateScore') addPoints(data.teamName, data.delta); // ➔ AJOUTER ICI
-    else if (data.action === 'updateScore') addPoints(data.teamName, data.delta);
+    else if (data.action === 'updateScore') {
+        const delta = Number(data.delta);
+        if (delta === 1 || delta === -1) addPoints(data.teamName, delta);
+    }
     else if (data.action === 'updateSettings') {
-        if(document.getElementById('cfg-p1')) document.getElementById('cfg-p1').value = data.p1;
-        if(document.getElementById('cfg-p2')) document.getElementById('cfg-p2').value = data.p2;
-        if(document.getElementById('cfg-p3')) document.getElementById('cfg-p3').value = data.p3;
+        ['p1', 'p2', 'p3'].forEach(k => {
+            const n = parseInt(data[k], 10);
+            const el = document.getElementById('cfg-' + k);
+            if (el && Number.isFinite(n) && n >= 1 && n <= 100) el.value = n;
+        });
+        saveGameState();
     }
     syncMaster();
 }
@@ -992,7 +1107,7 @@ function simulateSpace(isDown) {
 }
 
 function syncMaster() {
-    if (typeof masterConn !== 'undefined' && masterConn && masterConn.open) {
+    if (masterConns.size > 0) {
         let qText = "En attente..."; let aText = "..."; let descText = "";
         let p2Awaiting = false; let p2Cats = null; let currentChoosingTeam = null; let choosingTeamName = null;
 
@@ -1019,7 +1134,7 @@ function syncMaster() {
             qText = QUESTIONS.phase3[currentQuestionIndex].q; aText = QUESTIONS.phase3[currentQuestionIndex].a; descText = QUESTIONS.phase3[currentQuestionIndex].d || "";
         } 
 
-        masterConn.send({
+        const msg = {
             type: 'sync', phase: currentPhase, question: qText, answer: aText, answerDescription: descText,
             answerRevealed: isAnswerRevealed, canSkip: isAnswerRevealed, buzzedTeam: currentBuzzedTeam,
             activeTeamName: (currentPhase === 'p2_q' && activeTeamIndex !== -1) ? teams[activeTeamIndex].name : null,
@@ -1027,13 +1142,10 @@ function syncMaster() {
             transitionAction: pendingTransition ? pendingTransition.action : null, transitionTitle: pendingTransition ? pendingTransition.title : null, transitionLabel: pendingTransition ? pendingTransition.label : null,
             p2Cats: p2Cats, currentChoosingTeam: currentChoosingTeam, choosingTeamName: choosingTeamName,
             
-            teamsList: teams,
-            settings: {
-                p1: document.getElementById('cfg-p1') ? document.getElementById('cfg-p1').value : 15,
-                p2: document.getElementById('cfg-p2') ? document.getElementById('cfg-p2').value : 5,
-                p3: document.getElementById('cfg-p3') ? document.getElementById('cfg-p3').value : 5
-            }
-        });
+            teamsList: teams.map(t => ({ name: t.name, score: t.score, emoji: t.emoji, online: !isTeamOffline(t.name) })),
+            settings: readSettings()
+        };
+        masterConns.forEach(c => safeSend(c, msg));
     }
 }
 
@@ -1045,11 +1157,16 @@ function toggleSettings() {
 // 4. On force la synchronisation à chaque changement d'écran
 const originalRenderView = renderView;
 renderView = function(html) {
+    // Le bouton « Question suivante » ne concerne que la question affichée
+    const skipBtn = document.getElementById('btn-skip-question');
+    if (skipBtn) skipBtn.style.display = 'none';
     originalRenderView(html);
+    saveGameState();
     setTimeout(syncMaster, 150); // Léger délai pour s'assurer que les variables sont à jour
 };
 
 function skipQuestion() {
+    if (!isAnswerRevealed) return; // On ne passe qu'une fois la réponse révélée
     document.getElementById('btn-skip-question').style.display = 'none'; // Cache le bouton
     goToNextQuestion(); // Passe à la question suivante
 }

@@ -3,48 +3,67 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Buzzer</title>
+    <meta name="theme-color" content="#191631">
+    <title>Buzzer · Questions pour un Astronome</title>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link href="vendor/fonts/fonts.css" rel="stylesheet">
+    <link rel="stylesheet" href="theme.css">
     <link rel="stylesheet" href="buzzer.css">
-    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Chau+Philomene+One&family=Josefin+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-    
+    <script src="vendor/peerjs.min.js"></script>
+    <script src="turn-config.js"></script>
+    <script src="common.js"></script>
 </head>
 <body>
 
-    <div id="login-screen">
-        <div class="login-card">
-            <h1 class="login-title">Buzzer</h1>
-            <div class="login-subtitle">Rejoignez la partie</div>
-            
-            <div class="input-group">
-                <input type="number" id="code-input" placeholder="Code salon" pattern="\d*">
-            </div>
-            <div class="input-group">
-                <input type="text" id="team-input" placeholder="Nom d'équipe" maxlength="15">
-            </div>
-            
-            <button class="btn-join" onclick="joinGame()" id="btn-connect">Jouer</button>
-        </div>
+    <div class="decor" aria-hidden="true">
+        <img class="decor-blob" src="assets/blob.svg" alt="">
+        <span class="sparkle twinkle" style="--s: 22px; right: 9%; top: 12%;"></span>
+        <span class="sparkle" style="--s: 9px; right: 18%; top: 19%;"></span>
+        <span class="sparkle twinkle d2" style="--s: 14px; left: 8%; top: 22%;"></span>
+        <span class="sparkle twinkle d1" style="--s: 18px; right: 7%; bottom: 10%;"></span>
     </div>
 
-    <div id="buzzer-screen">
-        <div class="status-container">
-            <div id="status-text">En attente...</div>
+    <div id="conn-badge" class="conn-badge" role="status"></div>
+
+    <!-- Connexion -->
+    <main id="login-screen" class="screen">
+        <img src="logo.png" alt="Questions pour un Astronome" class="login-logo">
+        <form class="login-card" onsubmit="joinGame(); return false;">
+            <label class="eyebrow" for="code-input">Code du salon</label>
+            <input type="text" id="code-input" class="field field-code" placeholder="12345" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off">
+
+            <label class="eyebrow" for="team-input">Nom de votre équipe</label>
+            <input type="text" id="team-input" class="field" placeholder="Les Pulsars" maxlength="15" autocomplete="off" enterkeyhint="go">
+
+            <button type="submit" class="btn btn-primary btn-block btn-lg" id="btn-connect">Jouer</button>
+            <div id="login-error" role="alert" style="display: none;"></div>
+        </form>
+    </main>
+
+    <!-- Buzzer -->
+    <main id="buzzer-screen" class="screen">
+        <div class="bz-info">
+            <div id="my-team-name"></div>
+            <div class="status-container"><div id="status-text">En attente…</div></div>
         </div>
-        
+
         <div class="buzzer-wrapper">
-            <button id="big-buzzer" class="buzzer-locked">
-                <span class="icon">🔒</span>
-                <span>Bloqué</span>
+            <button id="big-buzzer" class="buzzer-locked" aria-live="polite">
+                <span class="bz-label">Bloqué</span>
             </button>
         </div>
-    </div>
 
-    <div id="podium-screen">
-        <div class="medal" id="podium-medal">🏅</div>
+        <button id="btn-leave" class="btn btn-ghost" onclick="leaveGame()">Changer d'équipe</button>
+    </main>
+
+    <!-- Résultat final -->
+    <main id="podium-screen" class="screen">
+        <div class="medal" id="podium-medal" aria-hidden="true"></div>
+        <span class="eyebrow podium-eyebrow">Classement final</span>
         <h2 class="rank-text" id="podium-rank-text">1er</h2>
         <div class="score-text" id="podium-score-text">0 pts</div>
-    </div>
+        <p class="podium-thanks">Merci d'avoir joué !</p>
+    </main>
 
     <script src="buzzer.js"></script>
 </body>

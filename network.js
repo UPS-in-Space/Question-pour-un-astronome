@@ -1,147 +1,383 @@
-// network.js
+// network.js : partie réseau de l'écran public (hôte de la partie)
 let peer = null;
-let connections = {}; 
+let connections = {};          // nom d'équipe -> connexion PeerJS active
+let masterConns = new Set();   // télécommandes authentifiées par le code PIN
 let roomCode = "";
-let isBuzzerActive = false;
-let currentBuzzerWinner = null;
+let masterPin = "";
+let networkStarted = false;
+let idRetries = 0;
 
-const ICE_CONFIG = {
-    iceServers: [
-        { urls: "stun:stun.relay.metered.ca:80" },
-        { urls: "turn:global.relay.metered.ca:80", username: "0907d928b54ca2829536d9ed", credential: "wDpB1hBTmZb58rhk" },
-        { urls: "turn:global.relay.metered.ca:80?transport=tcp", username: "0907d928b54ca2829536d9ed", credential: "wDpB1hBTmZb58rhk" },
-        { urls: "turn:global.relay.metered.ca:443", username: "0907d928b54ca2829536d9ed", credential: "wDpB1hBTmZb58rhk" },
-        { urls: "turns:global.relay.metered.ca:443?transport=tcp", username: "0907d928b54ca2829536d9ed", credential: "wDpB1hBTmZb58rhk" }
-    ]
-};
-
-function initNetwork() {
-    roomCode = Math.floor(10000 + Math.random() * 90000).toString();
-    peer = new Peer('astro-' + roomCode, {
-        secure: true,
-        config: ICE_CONFIG
-    });
-
-    peer.on('open', (id) => {
-        console.log('Salon créé. Code :', roomCode);
-        const codeDisplay = document.getElementById('room-code-display');
-        if (codeDisplay) codeDisplay.innerText = roomCode;
-    });
-
-    peer.on('connection', (conn) => {
-        conn.on('data', (data) => {
-            handleNetworkData(conn, data);
-        });
-    });
-}
-
-let masterConn = null;
-
-function handleNetworkData(conn, data) {
-    if (data.type === 'join') {
-        const teamName = data.teamName.trim();
-        const isReconnecting = teams.some(t => t.name === teamName);
-        
-        // On écrase l'ancienne connexion par la nouvelle
-        connections[teamName] = conn; 
-        
-        if (!isReconnecting) {
-            addTeam(teamName); 
-        }
-        conn.send({ type: 'joined', success: true });
-        
-        // RECONNEXION AUTOMATIQUE : On renvoie l'état exact du jeu à l'écran
-        setTimeout(() => {
-            if (currentPhase !== '') {
-                const teamData = getTeam(teamName);
-                if (teamData.blocked) {
-                    conn.send({ type: 'lock', winner: 'Bloqué' });
-                } else if (currentBuzzedTeam === teamName) {
-                    conn.send({ type: 'lock', winner: teamName });
-                } else if (currentPhase === 'p2_q' && !isQuestionActive && activeTeamIndex !== -1 && teams[activeTeamIndex].name === teamName && !currentBuzzedTeam) {
-                    conn.send({ type: 'lock', winner: teamName }); // Écran jaune Phase 2
-                } else if (!isQuestionActive) {
-                    conn.send({ type: 'lock', winner: 'Écoutez bien...' });
-                } else {
-                    conn.send({ type: 'unlock' });
-                }
-            }
-        }, 500);
-    } 
-    else if (data.type === 'join_master') {
-        masterConn = conn;
-        conn.send({ type: 'master_joined' });
-        if (typeof syncMaster === 'function') syncMaster();
-    }
-    else if (data.type === 'master_cmd') {
-        if (typeof handleMasterCommand === 'function') handleMasterCommand(data);
-    }
-    else if (data.type === 'buzz') {
-        handleIncomingBuzz(data.teamName);
-    }
-}
-
-const originalTriggerBuzzPopup = triggerBuzzPopup;
-triggerBuzzPopup = function(teamName) {
-    originalTriggerBuzzPopup(teamName);
-    if (typeof syncMaster === 'function') syncMaster();
-};
-
-function openBuzzers() {
-    isQuestionActive = true;
-    currentBuzzedTeam = null; 
-    buzzQueue = []; 
-    Object.keys(connections).forEach(teamName => {
-        if (!getTeam(teamName).blocked) {
-            connections[teamName].send({ type: 'unlock' });
-        } else {
-            connections[teamName].send({ type: 'lock', winner: 'Bloqué' });
-        }
-    });
-}
+// État réseau par équipe : latence moyenne (rtt), dernier signe de vie, en ligne ?
+const teamNet = {};
 
 let buzzQueue = [];
 let isQuestionActive = false;
 let currentBuzzedTeam = null;
 
-function handleIncomingBuzz(teamName) {
-    if (!isQuestionActive || getTeam(teamName).blocked) return;
+// Équité du buzz : on attend un court instant après le premier buzz pour départager
+// les buzz quasi simultanés en tenant compte de la latence de chaque téléphone.
+const BUZZ_WINDOW_MS = 250;
+const MAX_LATENCY_COMPENSATION_MS = 150;
+let buzzWindow = null;
 
-    if (currentPhase === 'p2_q') {
-        if (!currentBuzzedTeam) triggerBuzzPopup(teamName);
-    } else {
-        if (!buzzQueue.includes(teamName)) {
-            buzzQueue.push(teamName);
-            if (!currentBuzzedTeam) processNextInQueue();
+const HEARTBEAT_MS = 3000;
+const OFFLINE_AFTER_MS = 10000;
+
+function randomRoomCode() { return Math.floor(10000 + Math.random() * 90000).toString(); }
+function randomPin() { return Math.floor(1000 + Math.random() * 9000).toString(); }
+
+function initNetwork() {
+    if (networkStarted) return;
+    networkStarted = true;
+    if (!roomCode) roomCode = randomRoomCode();
+    if (!masterPin) masterPin = randomPin();
+    updateRoomDisplay();
+    startPeer();
+    setInterval(heartbeat, HEARTBEAT_MS);
+    // Libère l'identifiant du salon tout de suite si la page est rechargée
+    window.addEventListener('beforeunload', () => { try { if (peer) peer.destroy(); } catch (e) { } });
+}
+
+async function startPeer() {
+    const iceServers = await getIceServers();
+    const p = new Peer('astro-' + roomCode, { secure: true, config: { iceServers } });
+    peer = p;
+
+    p.on('open', () => {
+        idRetries = 0;
+        console.log('Salon ouvert. Code :', roomCode);
+        setNetBanner(null);
+        updateRoomDisplay();
+    });
+
+    p.on('connection', setupIncomingConnection);
+
+    // Perte du serveur de signalisation : les parties en cours continuent,
+    // mais il faut se reconnecter pour accepter de nouveaux téléphones.
+    p.on('disconnected', () => {
+        if (p !== peer || p.destroyed) return;
+        setNetBanner("Connexion au serveur perdue, nouvelle tentative…");
+        setTimeout(() => { if (p === peer && !p.destroyed && p.disconnected) { try { p.reconnect(); } catch (e) { } } }, 2000);
+    });
+
+    p.on('error', (err) => {
+        if (p !== peer) return;
+        const type = err && err.type;
+        if (type === 'unavailable-id') {
+            try { p.destroy(); } catch (e) { }
+            idRetries++;
+            // Partie reprise après rechargement : l'ancien identifiant met parfois quelques
+            // secondes à se libérer. On insiste pour garder le même code (les téléphones le connaissent).
+            if (teams.length > 0 && idRetries <= 15) {
+                setNetBanner("Récupération du salon " + roomCode + "…");
+                setTimeout(startPeer, 2000);
+            } else {
+                roomCode = randomRoomCode();
+                idRetries = 0;
+                if (typeof saveGameState === 'function') saveGameState();
+                updateRoomDisplay();
+                startPeer();
+            }
+        } else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(type)) {
+            setNetBanner("Problème réseau, nouvelle tentative…");
+            setTimeout(() => {
+                if (p !== peer) return;
+                if (p.destroyed) startPeer();
+                else if (p.disconnected) { try { p.reconnect(); } catch (e) { } }
+            }, 3000);
+        } else if (type !== 'peer-unavailable') {
+            console.warn('Erreur PeerJS :', err);
         }
+    });
+}
+
+function updateRoomDisplay() {
+    const codeDisplay = document.getElementById('room-code-display');
+    if (codeDisplay) codeDisplay.innerText = roomCode;
+    const pinDisplay = document.getElementById('master-pin-value');
+    if (pinDisplay) pinDisplay.innerText = masterPin;
+    if (typeof renderRoomQr === 'function') renderRoomQr();
+}
+
+function setNetBanner(text) {
+    const banner = document.getElementById('net-banner');
+    if (!banner) return;
+    banner.innerText = text || '';
+    banner.style.display = text ? 'block' : 'none';
+}
+
+// ---------------------------------------------------------------------------
+// Connexions entrantes
+// ---------------------------------------------------------------------------
+function setupIncomingConnection(conn) {
+    conn.on('data', (data) => handleNetworkData(conn, data));
+    conn.on('close', () => onConnectionClosed(conn));
+    conn.on('error', () => onConnectionClosed(conn));
+}
+
+function onConnectionClosed(conn) {
+    if (conn._isMaster) masterConns.delete(conn);
+    const name = conn._teamName;
+    if (name && connections[name] === conn) {
+        delete connections[name];
+        markTeamOnline(name, false);
     }
 }
 
+function safeSend(conn, msg) {
+    if (conn && conn.open) { try { conn.send(msg); } catch (e) { } }
+}
+
+function sendToTeam(teamName, msg) { safeSend(connections[teamName], msg); }
+
+function broadcastToTeams(msg) { Object.values(connections).forEach(c => safeSend(c, msg)); }
+
+function handleNetworkData(conn, data) {
+    if (!data || typeof data !== 'object') return;
+    if (conn._teamName) touchTeam(conn._teamName);
+
+    switch (data.type) {
+        case 'pong': handlePong(conn, data); break;
+        case 'join': handleJoin(conn, data); break;
+        case 'join_master':
+            if (String(data.pin || '') === masterPin) {
+                conn._isMaster = true;
+                masterConns.add(conn);
+                safeSend(conn, { type: 'master_joined' });
+                if (typeof syncMaster === 'function') syncMaster();
+            } else {
+                safeSend(conn, { type: 'master_denied' });
+                setTimeout(() => { try { conn.close(); } catch (e) { } }, 500);
+            }
+            break;
+        case 'master_cmd':
+            // Seules les télécommandes qui ont donné le bon code PIN peuvent piloter le jeu
+            if (conn._isMaster && typeof handleMasterCommand === 'function') handleMasterCommand(data);
+            break;
+        case 'buzz':
+            // L'équipe est celle de la connexion, jamais celle annoncée dans le message
+            if (conn._teamName && connections[conn._teamName] === conn) handleIncomingBuzz(conn._teamName, conn);
+            break;
+    }
+}
+
+function rejectJoin(conn, reason) {
+    safeSend(conn, { type: 'join_rejected', reason });
+    setTimeout(() => { try { conn.close(); } catch (e) { } }, 500);
+}
+
+function handleJoin(conn, data) {
+    const name = typeof data.teamName === 'string' ? data.teamName.trim().slice(0, 15) : '';
+    const playerId = typeof data.playerId === 'string' ? data.playerId.slice(0, 64) : '';
+    if (!name || !playerId) return rejectJoin(conn, 'invalid');
+
+    // 1. Ce téléphone est déjà connu : c'est une reconnexion (quel que soit le nom tapé)
+    let team = teams.find(t => t.playerId === playerId);
+
+    if (!team) {
+        const sameName = teams.find(t => t.name.toLowerCase() === name.toLowerCase());
+        if (sameName) {
+            // 2. Nom déjà pris par un téléphone connecté : refusé (évite le vol d'équipe)
+            if (sameName.playerId && isTeamOnline(sameName.name)) return rejectJoin(conn, 'name_taken');
+            // 3. Équipe ajoutée à la main, ou ancien téléphone hors ligne : on la reprend
+            sameName.playerId = playerId;
+            team = sameName;
+        } else {
+            team = addTeam(name, playerId);
+            if (!team) return rejectJoin(conn, 'invalid');
+        }
+    }
+
+    const previous = connections[team.name];
+    conn._teamName = team.name;
+    connections[team.name] = conn;
+    if (previous && previous !== conn) { try { previous.close(); } catch (e) { } }
+
+    markTeamOnline(team.name, true);
+    safeSend(conn, { type: 'joined', teamName: team.name });
+    sendStateTo(team.name);
+    if (typeof saveGameState === 'function') saveGameState();
+    if (typeof syncMaster === 'function') syncMaster();
+}
+
+// ---------------------------------------------------------------------------
+// Présence et latence (ping toutes les 3 s)
+// ---------------------------------------------------------------------------
+function heartbeat() {
+    const now = Date.now();
+    Object.keys(connections).forEach(name => {
+        safeSend(connections[name], { type: 'ping', t: now });
+        const st = teamNet[name];
+        if (st && st.online && now - st.lastSeen > OFFLINE_AFTER_MS) markTeamOnline(name, false);
+    });
+    masterConns.forEach(c => safeSend(c, { type: 'ping', t: now }));
+}
+
+function touchTeam(name) {
+    if (!teamNet[name]) teamNet[name] = { rtt: null, lastSeen: 0, online: false };
+    teamNet[name].lastSeen = Date.now();
+    if (!teamNet[name].online && connections[name]) markTeamOnline(name, true);
+}
+
+function handlePong(conn, data) {
+    const name = conn._teamName;
+    if (!name || typeof data.t !== 'number') return;
+    const rtt = Date.now() - data.t;
+    if (rtt < 0 || rtt > 10000) return;
+    const st = teamNet[name];
+    st.rtt = st.rtt == null ? rtt : Math.round(st.rtt * 0.7 + rtt * 0.3);
+}
+
+function isTeamOnline(name) { return !!(teamNet[name] && teamNet[name].online && connections[name]); }
+
+// Une équipe ajoutée à la main (sans téléphone) n'est jamais affichée « hors ligne »
+function isTeamOffline(name) {
+    const team = getTeam(name);
+    return !!(team && team.playerId && !isTeamOnline(name));
+}
+
+function markTeamOnline(name, online) {
+    if (!teamNet[name]) teamNet[name] = { rtt: null, lastSeen: 0, online: false };
+    const st = teamNet[name];
+    if (online) st.lastSeen = Date.now();
+    if (st.online === online) return;
+    st.online = online;
+    refreshPresenceIndicators();
+    if (typeof syncMaster === 'function') syncMaster();
+}
+
+function refreshPresenceIndicators() {
+    document.querySelectorAll('[data-team]').forEach(el => {
+        el.classList.toggle('offline', isTeamOffline(el.getAttribute('data-team')));
+    });
+}
+
+// ---------------------------------------------------------------------------
+// État à afficher sur un téléphone (utilisé à la reconnexion et après chaque buzz)
+// ---------------------------------------------------------------------------
+function computeRanks() {
+    const sorted = [...teams].sort((a, b) => b.score - a.score);
+    let rank = 1;
+    return sorted.map((t, i) => {
+        if (i > 0 && t.score < sorted[i - 1].score) rank++;
+        return { name: t.name, score: t.score, rank };
+    });
+}
+
+function isWaitingInBuzzQueue(teamName) {
+    return buzzQueue.includes(teamName) || !!(buzzWindow && buzzWindow.entries.some(e => e.team === teamName));
+}
+
+function stateMessageFor(teamName) {
+    const team = getTeam(teamName);
+    const lock = (text) => ({ type: 'lock', winner: text });
+    const screen = typeof currentScreen !== 'undefined' ? currentScreen : '';
+
+    if (!team) return lock("Regardez l'écran");
+    if (screen === 'podium') {
+        const r = computeRanks().find(t => t.name === teamName);
+        return { type: 'podium_result', rank: r.rank, score: r.score };
+    }
+    if (['home', 'teams', 'rules'].includes(screen)) return lock('En attente du début…');
+    if (screen === 'pre_podium') return lock('Fin du jeu !');
+    if (screen === 'p2_cat') return lock('Choix du thème...');
+    if (currentBuzzedTeam === teamName) return { type: 'lock', winner: teamName, hand: true };
+    if (team.blocked) return lock('Bloqué');
+    if (isWaitingInBuzzQueue(teamName)) return lock('⏳ Buzz reçu, en attente…');
+    if (currentBuzzedTeam) return { type: 'lock', winner: currentBuzzedTeam, hand: true };
+    if (currentPhase === 'p2_q' && !isQuestionActive && !isAnswerRevealed) {
+        const active = activeTeamIndex !== -1 ? teams[activeTeamIndex] : null;
+        return active ? { type: 'lock', winner: active.name, hand: true } : lock('Écoutez bien...');
+    }
+    if (!isQuestionActive) return lock("Regardez l'écran");
+    return { type: 'unlock' };
+}
+
+function sendStateTo(teamName) { sendToTeam(teamName, stateMessageFor(teamName)); }
+
+// ---------------------------------------------------------------------------
+// Buzzers
+// ---------------------------------------------------------------------------
+function openBuzzers() {
+    isQuestionActive = true;
+    currentBuzzedTeam = null;
+    buzzQueue = [];
+    if (buzzWindow) { clearTimeout(buzzWindow.timer); buzzWindow = null; }
+    Object.keys(connections).forEach(teamName => {
+        const team = getTeam(teamName);
+        sendToTeam(teamName, team && team.blocked ? { type: 'lock', winner: 'Bloqué' } : { type: 'unlock' });
+    });
+}
+
+function handleIncomingBuzz(teamName, conn) {
+    const team = getTeam(teamName);
+    // Buzz refusé ou en double : on renvoie l'état réel pour ne pas laisser le téléphone sur « ENVOI… »
+    if (!isQuestionActive || !team || team.blocked || currentBuzzedTeam === teamName || isWaitingInBuzzQueue(teamName)) {
+        sendStateTo(teamName);
+        return;
+    }
+
+    if (currentBuzzedTeam) {
+        // Quelqu'un a déjà la main
+        if (currentPhase !== 'p2_q') buzzQueue.push(teamName);
+        sendStateTo(teamName);
+        return;
+    }
+
+    const rtt = teamNet[teamName] && teamNet[teamName].rtt != null ? teamNet[teamName].rtt : 0;
+    const compensation = Math.min(MAX_LATENCY_COMPENSATION_MS, rtt / 2);
+    if (!buzzWindow) buzzWindow = { entries: [], timer: setTimeout(closeBuzzWindow, BUZZ_WINDOW_MS) };
+    buzzWindow.entries.push({ team: teamName, t: performance.now() - compensation });
+    safeSend(conn, { type: 'lock', winner: '⏳ Buzz reçu, en attente…' });
+}
+
+function closeBuzzWindow() {
+    const w = buzzWindow;
+    buzzWindow = null;
+    if (!w) return;
+    const ordered = w.entries
+        .sort((a, b) => a.t - b.t)
+        .map(e => e.team)
+        .filter(name => { const t = getTeam(name); return t && !t.blocked; });
+
+    // La question a été fermée entre-temps (réponse révélée...)
+    if (!isQuestionActive || currentBuzzedTeam || ordered.length === 0) {
+        w.entries.forEach(e => sendStateTo(e.team));
+        return;
+    }
+    if (currentPhase !== 'p2_q') buzzQueue.push(...ordered.slice(1));
+    triggerBuzzPopup(ordered[0]);
+    if (currentPhase === 'p2_q') ordered.slice(1).forEach(sendStateTo);
+}
+
 function processNextInQueue() {
-    if (buzzQueue.length > 0) {
-        let nextTeam = buzzQueue.shift();
-        triggerBuzzPopup(nextTeam);
+    while (buzzQueue.length > 0) {
+        const nextTeam = buzzQueue.shift();
+        const team = getTeam(nextTeam);
+        if (team && !team.blocked) { triggerBuzzPopup(nextTeam); return; }
     }
 }
 
 function triggerBuzzPopup(teamName) {
     currentBuzzedTeam = teamName;
-    document.getElementById('buzz-team-name').innerText = getTeam(teamName).emoji + ' ' + teamName;
+    const team = getTeam(teamName);
+    document.getElementById('buzz-team-name').innerText = (team ? team.emoji + ' ' : '') + teamName;
     document.getElementById('buzz-popup').style.display = 'flex';
-    
+
     const btnReveal = document.getElementById('btn-reveal');
     if (btnReveal) btnReveal.style.display = 'none';
-    
-    Object.values(connections).forEach(c => {
-        c.send({ type: 'lock', winner: teamName });
-    });
-    
+
+    broadcastToTeams({ type: 'lock', winner: teamName, hand: true });
+    // Les équipes en file d'attente gardent leur message « en attente »
+    buzzQueue.forEach(sendStateTo);
+
     if (typeof currentPhase !== 'undefined' && currentPhase === 'p3_q') {
         if (typeof p3RevealInterval !== 'undefined' && p3RevealInterval) {
             clearInterval(p3RevealInterval);
             p3RevealInterval = null;
         }
     }
+    if (typeof syncMaster === 'function') syncMaster();
 }
 
 function resetBuzzerBlocks() {

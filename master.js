@@ -1,52 +1,81 @@
-let peer=null, conn=null, canSkip=false, p3PointerDown=false, transitionAction=null;
+const MASTER_SESSION_KEY = 'qpa_master_session';
+let client=null, canSkip=false, p3PointerDown=false, transitionAction=null;
 
-const ICE_CONFIG = {
-    iceServers: [
-        { urls: "stun:stun.relay.metered.ca:80" },
-        { urls: "turn:global.relay.metered.ca:80", username: "0907d928b54ca2829536d9ed", credential: "wDpB1hBTmZb58rhk" },
-        { urls: "turn:global.relay.metered.ca:80?transport=tcp", username: "0907d928b54ca2829536d9ed", credential: "wDpB1hBTmZb58rhk" },
-        { urls: "turn:global.relay.metered.ca:443", username: "0907d928b54ca2829536d9ed", credential: "wDpB1hBTmZb58rhk" },
-        { urls: "turns:global.relay.metered.ca:443?transport=tcp", username: "0907d928b54ca2829536d9ed", credential: "wDpB1hBTmZb58rhk" }
-    ]
-};
+window.addEventListener('load', () => {
+    const saved = storageGet(MASTER_SESSION_KEY);
+    if (saved && saved.code && saved.pin) {
+        document.getElementById('code-input').value = saved.code;
+        document.getElementById('pin-input').value = saved.pin;
+        startMaster(saved.code, saved.pin);
+    }
+});
 
 function joinMaster(){
     const code=document.getElementById('code-input').value.trim();
-    if(!code) return;
-    document.getElementById('status-msg').innerText="Connexion en cours...";
-    
-    peer = new Peer({
-        secure: true,
-        config: ICE_CONFIG
-    });
-
-    peer.on('error', () => document.getElementById('status-msg').innerText = "Impossible de se connecter.");
-    peer.on('open', () => {
-        conn = peer.connect('astro-'+code);
-        conn.on('open', () => conn.send({type:'join_master'}));
-        
-        conn.on('data', (data) => {
-            if(data.type==='master_joined'){
-                document.getElementById('login-screen').style.display='none';
-                document.getElementById('master-screen').style.display='flex';
-            }else if(data.type==='sync') updateMasterUI(data);
-        });
-        
-        conn.on('close', () => { document.getElementById('conn-status').style.color = "var(--danger)"; });
-    });
+    const pin=document.getElementById('pin-input').value.trim();
+    if(!code || !pin) { setStatusMsg("Entrez le code du salon et le code télécommande."); return; }
+    startMaster(code, pin);
 }
 
+function showMasterScreen(show){
+    document.getElementById('login-screen').classList.toggle('is-hidden', show);
+    document.getElementById('master-screen').classList.toggle('is-visible', show);
+}
+
+function openOverlay(id){ document.getElementById(id).style.display = 'flex'; }
+function closeOverlay(id){ document.getElementById(id).style.display = 'none'; }
+
+function startMaster(code, pin){
+    if (client) client.stop();
+    storageSet(MASTER_SESSION_KEY, { code, pin });
+    setStatusMsg("Connexion en cours…");
+    keepScreenAwake();
+
+    client = createReconnectingClient({
+        code,
+        onOpen: () => client.send({ type: 'join_master', pin }),
+        onData: (data) => {
+            if (!data) return;
+            if (data.type === 'master_joined') {
+                showMasterScreen(true);
+            } else if (data.type === 'master_denied') {
+                client.stop(); client = null;
+                storageRemove(MASTER_SESSION_KEY);
+                showMasterScreen(false);
+                setStatusMsg("Code télécommande incorrect.");
+            } else if (data.type === 'sync') updateMasterUI(data);
+        },
+        onStatus: (status) => {
+            const dot = document.getElementById('conn-status');
+            dot.dataset.status = status;
+            const titles = { 'connected': 'Connecté', 'connecting': 'Connexion…', 'reconnecting': 'Reconnexion…', 'waiting-host': 'Salon introuvable', 'error': 'Navigateur non compatible' };
+            dot.title = titles[status] || status;
+            const labels = { 'connecting': 'Connexion en cours…', 'reconnecting': 'Reconnexion…', 'waiting-host': "Salon introuvable, nouvel essai…", 'error': 'Navigateur non compatible.' };
+            if (labels[status]) setStatusMsg(labels[status]);
+        }
+    });
+    client.start();
+}
+
+function logoutMaster(){
+    if (client) { client.stop(); client = null; }
+    storageRemove(MASTER_SESSION_KEY);
+    closeOverlay('settings-overlay');
+    showMasterScreen(false);
+    setStatusMsg('');
+}
+
+function setStatusMsg(text){ document.getElementById('status-msg').innerText = text; }
+
 function sendCmd(action, isCorrect=null){
-    if(conn && conn.open) {
+    if(client && client.send({type:'master_cmd', action, isCorrect})) {
         if(navigator.vibrate) navigator.vibrate(40);
-        conn.send({type:'master_cmd', action, isCorrect});
     }
 }
 
 function sendScoreCmd(teamName, delta) {
-    if(conn && conn.open) {
+    if(client && client.send({type:'master_cmd', action:'updateScore', teamName: teamName, delta: delta})) {
         if(navigator.vibrate) navigator.vibrate(30);
-        conn.send({type:'master_cmd', action:'updateScore', teamName: teamName, delta: delta});
     }
 }
 
@@ -57,7 +86,7 @@ function requestSkip(){
 
 function updateSkipButton(){
     const btn=document.getElementById('btn-skip'), note=document.getElementById('skip-note');
-    btn.disabled=!canSkip; note.innerText = canSkip ? "Passez à la suite." : "Révélez d'abord la réponse.";
+    btn.disabled=!canSkip; note.innerText = canSkip ? "Réponse révélée : passez à la suite." : "Révélez d'abord la réponse.";
 }
 
 function requestTransition(){
@@ -68,9 +97,9 @@ function requestTransition(){
 }
 
 function updateMasterUI(data){
-    const names={p1:'Qualifications', p2_q:'À la carte', p3_q:'Jeu décisif', p2_cat:'Choix du thème', pre_podium:'Fin de partie', podium:'Classement Final'};
-    document.getElementById('ui-phase').innerText=names[data.phase]||'Accueil';
-    document.getElementById('ui-question').innerHTML=data.question||'En attente...';
+    const names={p1:'Qualifications', p2_q:'À la carte', p3_q:'Jeu décisif', p2_cat:'Choix du thème', pre_podium:'Fin de partie', podium:'Classement final'};
+    document.getElementById('ui-phase').innerText=names[data.phase]||'Préparation';
+    document.getElementById('ui-question').innerHTML=data.question||'En attente…';
     document.getElementById('ui-answer').innerHTML=data.answer||'••••••••';
 
     const descBox=document.getElementById('ui-answer-description');
@@ -87,20 +116,29 @@ function updateMasterUI(data){
         sList.innerHTML = '';
         const sorted = [...data.teamsList].sort((a,b)=>b.score-a.score);
         sorted.forEach(t => {
+            // Construit avec le DOM (et pas innerHTML) : un nom comme « L'Étoile » ne casse rien
             const row = document.createElement('div');
             row.className = 'score-row';
-            row.innerHTML = `
-                <div style="display:flex; align-items:center;">
-                    <span class="score-name">${t.name}</span>
-                </div>
-                <div style="display:flex; align-items:center;">
-                    <span class="score-pts">${t.score}</span>
-                    <div class="score-btns">
-                        <button class="btn-tiny" style="background:var(--danger); color:#4a0000;" onclick="sendScoreCmd('${t.name}', -1)">-1</button>
-                        <button class="btn-tiny" style="background:var(--success); color:#004d27;" onclick="sendScoreCmd('${t.name}', 1)">+1</button>
-                    </div>
-                </div>
-            `;
+
+            const name = document.createElement('span');
+            name.className = 'score-name' + (t.online === false ? ' offline' : '');
+            name.textContent = t.name;
+
+            const pts = document.createElement('span');
+            pts.className = 'score-pts';
+            pts.textContent = t.score;
+
+            const btns = document.createElement('div');
+            btns.className = 'score-btns';
+            [[-1, 'minus', '−1'], [1, 'plus', '+1']].forEach(([delta, cls, label]) => {
+                const b = document.createElement('button');
+                b.className = 'btn-tiny ' + cls;
+                b.textContent = label;
+                b.setAttribute('aria-label', (delta > 0 ? 'Ajouter un point à ' : 'Retirer un point à ') + t.name);
+                b.addEventListener('click', () => sendScoreCmd(t.name, delta));
+                btns.appendChild(b);
+            });
+            row.append(name, pts, btns);
             sList.appendChild(row);
         });
     }
@@ -130,19 +168,19 @@ function updateMasterUI(data){
         document.getElementById('phase-transition').style.display='block';
         document.getElementById('phase-transition-title').innerText=data.transitionTitle||'Transition';
         const tb = document.getElementById('btn-phase-transition');
-        tb.innerText=data.transitionLabel||'CONTINUER ➜'; tb.disabled=false;
+        tb.innerText=data.transitionLabel||'Continuer'; tb.disabled=false;
     }
     else if (data.phase==='p2_cat' && data.p2Cats) {
-        document.getElementById('ctrl-p2-cat').style.display='flex';
+        document.getElementById('ctrl-p2-cat').style.display='block';
         document.getElementById('p2-cat-team-name').innerText = data.choosingTeamName || '';
         const grid = document.getElementById('p2-cat-grid');
         grid.innerHTML = '';
         data.p2Cats.forEach(cat => {
             const btn = document.createElement('button');
-            btn.className = 'btn ' + (cat.disabled ? 'btn-reveal' : 'btn-skip');
-            btn.innerText = cat.name; btn.style.padding = "8px"; btn.style.fontSize = "0.95rem"; btn.style.minHeight = "55px";
+            btn.className = 'btn btn-cat btn-secondary';
+            btn.innerText = cat.name;
             if (cat.disabled) btn.disabled = true;
-            else btn.onclick = () => { if(conn && conn.open) conn.send({ type: 'master_cmd', action: 'selectCategory', category: cat.name, teamIndex: data.currentChoosingTeam }); };
+            else btn.onclick = () => { if(client) client.send({ type: 'master_cmd', action: 'selectCategory', category: cat.name, teamIndex: data.currentChoosingTeam }); };
             grid.appendChild(btn);
         });
     }
@@ -163,9 +201,7 @@ function sendSettings() {
     const p1 = document.getElementById('master-cfg-p1').value;
     const p2 = document.getElementById('master-cfg-p2').value;
     const p3 = document.getElementById('master-cfg-p3').value;
-    if (conn && conn.open) {
-        conn.send({type: 'master_cmd', action: 'updateSettings', p1: p1, p2: p2, p3: p3});
-    }
+    if (client) client.send({type: 'master_cmd', action: 'updateSettings', p1: p1, p2: p2, p3: p3});
 }
 
 const btnP3 = document.getElementById('btn-p3-anim');

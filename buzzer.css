@@ -1,123 +1,169 @@
-:root {
-    --bg-dark: #0f0d1b;
-    --bg-panel: #1a172c;
-    --accent: #f7b731;
-    --success: #00e676;
-    --danger: #ff5252;
-    --text-light: #ffffff;
-    --text-muted: #8b86a8;
-}
+/* buzzer.css : téléphone / tablette des équipes, à charger après theme.css */
 
-* { box-sizing: border-box; font-family: 'Josefin Sans', sans-serif; user-select: none; -webkit-tap-highlight-color: transparent; }
+* { user-select: none; -webkit-user-select: none; }
+input { user-select: text; -webkit-user-select: text; }
 
+html, body { height: 100%; }
 body {
-    margin: 0; padding: 0; background-color: var(--bg-dark); color: var(--text-light);
-    height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    overflow: hidden; touch-action: manipulation;
+    min-height: 100dvh;
+    overflow: hidden;
+    touch-action: manipulation;
+    overscroll-behavior: none;
 }
 
-h1, h2, .title-font { font-family: 'Chau Philomene One', sans-serif; margin: 0; }
+.decor-blob { width: min(70vw, 360px); opacity: 0.9; }
 
-/* --- ÉCRAN DE CONNEXION --- */
-#login-screen {
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    width: 100%; height: 100%; padding: 25px;
+.screen {
+    position: relative; z-index: 1;
+    display: none;
+    flex-direction: column; align-items: center; justify-content: center;
+    min-height: 100dvh;
+    padding: calc(56px + env(safe-area-inset-top)) 22px calc(24px + env(safe-area-inset-bottom));
 }
+#login-screen { display: flex; gap: 1.6rem; }
 
+/* --- Badge de connexion --- */
+.conn-badge {
+    position: fixed; z-index: 10;
+    top: calc(14px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+    display: inline-flex; align-items: center; gap: 0.5em;
+    padding: 0.45em 1em 0.35em; border-radius: var(--pill);
+    background: var(--surface); color: var(--muted);
+    font-size: 0.85rem; font-weight: 700; white-space: nowrap;
+}
+.conn-badge:empty { display: none; }
+.conn-badge::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--slate-light); }
+.conn-connected::before { background: var(--ok); }
+.conn-reconnecting, .conn-error { background: var(--ko); color: #3A1310; }
+.conn-reconnecting::before, .conn-error::before { background: #3A1310; animation: blink 1s steps(2) infinite; }
+.conn-waiting-host { background: var(--cream); color: var(--navy); }
+.conn-waiting-host::before { background: var(--navy); }
+@keyframes blink { 50% { opacity: 0; } }
+
+/* --- Connexion --- */
+.login-logo { width: min(78vw, 340px); height: auto; }
 .login-card {
-    background: var(--bg-panel); width: 100%; max-width: 360px;
-    padding: 40px 25px; border-radius: 30px;
-    box-shadow: 0 15px 35px rgba(0,0,0,0.5), inset 0 2px 0 rgba(255,255,255,0.05);
-    text-align: center;
+    width: 100%; max-width: 380px;
+    display: flex; flex-direction: column; gap: 0.55rem;
+    padding: 1.6rem 1.4rem;
+    border-radius: var(--radius-lg);
+    background: var(--surface);
 }
+.login-card label { margin-top: 0.4rem; padding-left: 0.2rem; }
+.field-code { font-family: var(--font-title); font-size: 1.9rem; letter-spacing: 0.25em; padding: 0.45em; color: var(--cream); }
+.login-card .btn { margin-top: 1rem; }
+#login-error { margin-top: 0.6rem; color: var(--ko); font-size: 0.95rem; line-height: 1.4; text-align: center; }
 
-.login-title { font-size: 3rem; color: var(--accent); margin-bottom: 5px; line-height: 1; }
-.login-subtitle { font-size: 1.1rem; color: var(--text-muted); margin-bottom: 35px; }
-
-.input-group { margin-bottom: 20px; }
-input {
-    width: 100%; padding: 18px 20px; border-radius: 16px; border: 2px solid transparent;
-    background: rgba(0,0,0,0.4); color: var(--text-light); font-size: 1.3rem; text-align: center;
-    outline: none; transition: all 0.3s;
+/* --- Buzzer --- */
+#buzzer-screen { justify-content: space-between; gap: 1rem; }
+.bz-info { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; width: 100%; }
+#my-team-name {
+    font-family: var(--font-title); font-size: 1.7rem; color: var(--cream);
+    text-align: center; word-break: break-word; line-height: 1.1;
 }
-input::placeholder { color: rgba(255,255,255,0.3); }
-input:focus { border-color: var(--accent); background: rgba(0,0,0,0.6); box-shadow: 0 0 15px rgba(247, 183, 49, 0.2); }
+.status-container { min-height: 4.2rem; display: flex; align-items: center; justify-content: center; text-align: center; }
+#status-text { font-size: 1.35rem; font-weight: 600; color: var(--muted); line-height: 1.3; word-break: break-word; max-width: 22rem; }
+.status-highlight { font-family: var(--font-title); font-weight: 400; font-size: 2.3rem; color: var(--sun); }
 
-.btn-join {
-    width: 100%; padding: 18px; border-radius: 16px; border: none; margin-top: 10px;
-    background: var(--accent); color: var(--bg-dark); font-size: 1.3rem; font-weight: 800; text-transform: uppercase;
-    letter-spacing: 1px; cursor: pointer; transition: transform 0.1s;
-    box-shadow: 0 8px 25px rgba(247, 183, 49, 0.3);
-}
-.btn-join:active { transform: scale(0.96); }
-
-/* --- ÉCRAN DU BUZZER --- */
-#buzzer-screen {
-    display: none; flex-direction: column; align-items: center; justify-content: center;
-    width: 100%; height: 100%; padding: 20px;
-}
-
-.status-container { margin-bottom: 5vh; text-align: center; height: 80px; display: flex; align-items: center; justify-content: center; }
-#status-text { font-size: 2.2rem; font-weight: 700; color: var(--text-muted); line-height: 1.2; word-break: break-word; }
-.status-highlight { color: var(--accent); font-family: 'Chau Philomene One', sans-serif; font-size: 2.8rem; text-shadow: 0 0 20px rgba(247, 183, 49, 0.4); }
-
-/* Le Bouton de Buzz Principal */
 .buzzer-wrapper {
-    position: relative; width: 80vw; max-width: 350px; aspect-ratio: 1/1;
-    border-radius: 50%; display: flex; align-items: center; justify-content: center;
-    box-shadow: inset 0 0 40px rgba(0,0,0,0.8);
+    --size: min(80vw, 54dvh, 440px);
+    width: var(--size); height: var(--size);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
 }
-
 #big-buzzer {
-    width: 90%; height: 90%; border-radius: 50%; border: none; outline: none;
-    font-size: 3rem; font-family: 'Chau Philomene One', sans-serif; color: var(--bg-dark);
-    cursor: pointer; transition: all 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    width: 100%; height: 100%; border-radius: 50%; border: 0; outline: none;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-family: var(--font-title); cursor: pointer;
+    transition: transform 0.12s ease, background-color 0.25s ease, box-shadow 0.25s ease, color 0.25s ease;
+    -webkit-touch-callout: none;
 }
+.bz-label { font-size: calc(var(--size) * 0.2); line-height: 1; letter-spacing: 0.02em; }
+.bz-sub { font-family: var(--font-body); font-weight: 700; font-size: calc(var(--size) * 0.045); letter-spacing: 0.16em; text-transform: uppercase; margin-top: 0.6em; opacity: 0.75; }
 
-.icon { font-size: 3.5rem; line-height: 1; }
-
-/* ÉTATS DU BUZZER */
+/* Bloqué / en attente */
 .buzzer-locked {
-    background: linear-gradient(145deg, #2a2542, #181528); color: var(--text-muted) !important;
-    box-shadow: 0 10px 20px rgba(0,0,0,0.5), inset 0 2px 5px rgba(255,255,255,0.05);
-    pointer-events: none; transform: translateY(5px);
+    background: var(--surface); color: var(--slate-light);
+    box-shadow: inset 0 0 0 3px var(--line);
+    pointer-events: none;
 }
-.buzzer-locked .icon { opacity: 0.5; filter: grayscale(1); }
+.buzzer-locked .bz-label { font-size: calc(var(--size) * 0.12); }
 
+/* Prêt : le gros bouton crème, avec un halo qui respire */
 .buzzer-ready {
-    background: linear-gradient(145deg, var(--success), #00b35c);
-    box-shadow: 0 15px 35px rgba(0, 230, 118, 0.4), inset 0 5px 15px rgba(255,255,255,0.3);
+    background: var(--cream); color: var(--navy);
+    box-shadow: 0 0 0 calc(var(--size) * 0.035) rgba(250, 240, 201, 0.16);
+    animation: breathe 2.2s ease-in-out infinite;
 }
-.buzzer-ready:active {
-    transform: scale(0.92); box-shadow: 0 5px 15px rgba(0, 230, 118, 0.3), inset 0 10px 25px rgba(0,0,0,0.3);
+.buzzer-ready:active { transform: scale(0.94); background: var(--white); animation: none; }
+@keyframes breathe {
+    0%, 100% { box-shadow: 0 0 0 calc(var(--size) * 0.03) rgba(250, 240, 201, 0.16); }
+    50% { box-shadow: 0 0 0 calc(var(--size) * 0.07) rgba(250, 240, 201, 0.08); }
 }
 
+/* À vous ! */
 .buzzer-winner {
-    background: linear-gradient(145deg, var(--accent), #e19b10);
-    box-shadow: 0 0 50px rgba(247, 183, 49, 0.5), inset 0 5px 15px rgba(255,255,255,0.4);
-    pointer-events: none; animation: pulseWinner 2s infinite;
+    background: var(--sun); color: var(--navy);
+    pointer-events: none;
+    animation: winner 1.4s ease-out infinite;
+}
+.buzzer-winner .bz-label { font-size: calc(var(--size) * 0.17); }
+@keyframes winner {
+    0% { box-shadow: 0 0 0 0 rgba(255, 222, 59, 0.55); }
+    100% { box-shadow: 0 0 0 calc(var(--size) * 0.12) rgba(255, 222, 59, 0); }
 }
 
-@keyframes pulseWinner {
-    0% { box-shadow: 0 0 30px rgba(247, 183, 49, 0.4), inset 0 5px 15px rgba(255,255,255,0.4); }
-    50% { box-shadow: 0 0 60px rgba(247, 183, 49, 0.8), inset 0 5px 15px rgba(255,255,255,0.4); }
-    100% { box-shadow: 0 0 30px rgba(247, 183, 49, 0.4), inset 0 5px 15px rgba(255,255,255,0.4); }
+#btn-leave { font-size: 0.9rem; padding: 0.7em 1.2em; }
+
+/* --- Résultat final --- */
+#podium-screen { gap: 0.4rem; text-align: center; }
+.medal {
+    width: 120px; height: 120px; margin-bottom: 1rem;
+    background: var(--cream);
+    -webkit-mask: var(--sparkle) center / contain no-repeat;
+            mask: var(--sparkle) center / contain no-repeat;
+    animation: spinIn 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both, twinkle 4s 1s ease-in-out infinite;
+}
+@keyframes spinIn { from { transform: scale(0) rotate(-90deg); } to { transform: scale(1) rotate(0); } }
+.rank-text { font-size: clamp(4.5rem, 24vw, 8rem); }
+.score-text {
+    margin-top: 0.6rem; padding: 0.5em 1.3em 0.4em; border-radius: var(--pill);
+    background: var(--surface); color: var(--cream);
+    font-size: 1.4rem; font-weight: 700;
+}
+.podium-thanks { margin-top: 1.6rem; color: var(--muted); font-size: 1.05rem; }
+
+body.rank-1 { background: var(--cream); }
+body.rank-2 { background: var(--slate-light); }
+body.rank-3 { background: var(--slate); }
+body.rank-1 .rank-text, body.rank-2 .rank-text { color: var(--navy); }
+body.rank-1 .medal, body.rank-2 .medal { background: var(--navy); }
+body.rank-1 .score-text, body.rank-2 .score-text { background: var(--navy); }
+body.rank-1 .eyebrow, body.rank-2 .eyebrow,
+body.rank-1 .podium-thanks, body.rank-2 .podium-thanks { color: rgba(25, 22, 49, 0.7); }
+body.rank-3 .eyebrow, body.rank-3 .podium-thanks { color: rgba(250, 240, 201, 0.75); }
+body[class^="rank-"] .decor { display: none; }
+
+/* --- Téléphone à l'horizontale : infos à gauche, buzzer à droite --- */
+@media (orientation: landscape) and (max-height: 540px) {
+    #buzzer-screen { flex-direction: row; justify-content: center; gap: 6vw; padding-top: calc(48px + env(safe-area-inset-top)); }
+    .bz-info { width: auto; max-width: 40vw; }
+    .buzzer-wrapper { --size: min(70dvh, 45vw); }
+    #btn-leave { position: fixed; left: 12px; bottom: calc(8px + env(safe-area-inset-bottom)); }
+    #login-screen { flex-direction: row; gap: 6vw; }
+    .login-logo { width: min(36vw, 300px); }
+    #podium-screen { flex-direction: row; flex-wrap: wrap; align-content: center; column-gap: 2rem; row-gap: 0.2rem; }
+    .medal { width: 70px; height: 70px; margin: 0; }
+    .rank-text { font-size: 4.2rem; }
+    .podium-eyebrow, .podium-thanks { width: 100%; text-align: center; }
+    .podium-eyebrow { order: -1; }
+    .podium-thanks { margin-top: 0.6rem; }
 }
 
-/* --- ÉCRAN PODIUM --- */
-body.rank-1 { background: radial-gradient(circle at 50% 30%, #f7b731, #a67c00); }
-body.rank-2 { background: radial-gradient(circle at 50% 30%, #e0e0e0, #888888); }
-body.rank-3 { background: radial-gradient(circle at 50% 30%, #cd7f32, #7a461b); }
-
-#podium-screen {
-    display: none; flex-direction: column; align-items: center; justify-content: center;
-    width: 100%; height: 100%; text-align: center;
-}
-.medal { font-size: 8rem; margin-bottom: 20px; filter: drop-shadow(0 15px 25px rgba(0,0,0,0.4)); animation: floatMedal 3s ease-in-out infinite; }
-.rank-text { font-size: 5rem; font-family: 'Chau Philomene One', sans-serif; margin: 0; line-height: 1; text-shadow: 0 5px 15px rgba(0,0,0,0.3); color: white; }
-.score-text { font-size: 1.8rem; margin-top: 20px; font-weight: 700; color: rgba(255,255,255,0.9); background: rgba(0,0,0,0.2); padding: 10px 25px; border-radius: 20px; }
-
-@keyframes floatMedal {
-    0% { transform: translateY(0); } 50% { transform: translateY(-15px); } 100% { transform: translateY(0); }
+/* --- Tablette --- */
+@media (min-width: 700px) and (min-height: 700px) {
+    #my-team-name { font-size: 2.4rem; }
+    #status-text { font-size: 1.7rem; max-width: 32rem; }
+    .status-highlight { font-size: 3rem; }
+    .login-card { max-width: 440px; padding: 2rem; }
 }

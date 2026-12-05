@@ -3,118 +3,145 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Télécommande Maître du Jeu</title>
-    <link href="https://fonts.googleapis.com/css2?family=Chau+Philomene+One&family=Josefin+Sans:wght@300;400;600;700&display=swap" rel="stylesheet">
-    
-    <!-- Lien vers le CSS -->
+    <meta name="theme-color" content="#191631">
+    <title>Télécommande · Questions pour un Astronome</title>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link href="vendor/fonts/fonts.css" rel="stylesheet">
+    <link rel="stylesheet" href="theme.css">
     <link rel="stylesheet" href="master.css">
-    
-    <!-- Librairie externe -->
-    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <script src="vendor/peerjs.min.js"></script>
+    <script src="turn-config.js"></script>
+    <script src="common.js"></script>
 </head>
 <body>
-    <div id="login-screen">
-        <div class="login-box">
-            <h1 style="color: var(--accent); font-size: 2.8rem; margin-bottom: 5px;">Master</h1>
-            <p style="color: var(--text-muted); margin-bottom: 20px;">Contrôle à distance</p>
-            <input type="number" id="code-input" placeholder="Code (5 chiffres)" pattern="\d*">
-            <button class="btn btn-accent" onclick="joinMaster()">Connecter</button>
-            <p id="status-msg" style="margin-top: 15px; color: var(--text-muted); font-size: 0.9rem;"></p>
-        </div>
-    </div>
 
+    <!-- Connexion -->
+    <main id="login-screen">
+        <div class="decor" aria-hidden="true">
+            <img class="decor-blob" src="assets/blob.svg" alt="">
+            <span class="sparkle twinkle" style="--s: 22px; right: 10%; top: 12%;"></span>
+            <span class="sparkle" style="--s: 9px; right: 19%; top: 19%;"></span>
+            <span class="sparkle twinkle d2" style="--s: 14px; left: 9%; top: 24%;"></span>
+        </div>
+        <img src="logo.png" alt="Questions pour un Astronome" class="login-logo">
+        <form class="login-card" onsubmit="joinMaster(); return false;">
+            <h1 class="login-title">Télécommande</h1>
+            <p class="login-sub">Réservée à l'animateur</p>
+
+            <label class="eyebrow" for="code-input">Code du salon</label>
+            <input type="text" id="code-input" class="field field-code" placeholder="12345" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off">
+
+            <label class="eyebrow" for="pin-input">Code télécommande</label>
+            <input type="password" id="pin-input" class="field field-code" placeholder="••••" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off">
+
+            <button type="submit" class="btn btn-primary btn-block btn-lg">Connecter</button>
+            <p id="status-msg" role="status"></p>
+            <p class="login-help">Code télécommande : touche <kbd>P</kbd> sur l'écran de jeu.</p>
+        </form>
+    </main>
+
+    <!-- Télécommande -->
     <div id="master-screen">
-        <div class="header">
-            <span class="phase-badge font-title" id="ui-phase">En attente...</span>
-            <div class="status-area">
-                <span id="conn-status" style="color: var(--success); font-size: 0.85rem;">●</span>
-                <button class="btn-scores" style="font-size: 1.2rem; padding: 5px 10px; border-color: transparent;" onclick="document.getElementById('settings-overlay').style.display='flex'">⚙️</button>
-                <button class="btn-scores" onclick="document.getElementById('score-overlay').style.display='flex'">SCORES</button>
+        <header class="m-header">
+            <div class="m-phase">
+                <span id="conn-status" class="conn-dot" title="Connexion"></span>
+                <span id="ui-phase">En attente…</span>
             </div>
-        </div>
+            <div class="m-actions">
+                <button class="chip-btn" onclick="openOverlay('score-overlay')">Scores</button>
+                <button class="chip-btn" onclick="openOverlay('settings-overlay')" aria-label="Réglages">Réglages</button>
+            </div>
+        </header>
 
-        <div class="content-area">
+        <section class="content-area">
             <div class="card">
-                <div class="label">Question</div>
-                <div class="q-text" id="ui-question">En attente du lancement du jeu...</div>
+                <div class="eyebrow">Question</div>
+                <div class="q-text" id="ui-question">En attente du lancement du jeu…</div>
             </div>
-            
-            <div class="card" style="border: 1px solid rgba(0, 230, 118, 0.2);">
-                <div class="label" style="color: var(--success);">Réponse secrète</div>
+
+            <div class="card card-answer">
+                <div class="eyebrow">Réponse</div>
                 <div class="a-text" id="ui-answer">••••••••</div>
                 <div class="desc-box" id="ui-answer-description">
-                    <div class="label" style="color: var(--info);">Infos</div>
+                    <div class="eyebrow">Infos</div>
                     <div class="desc-text" id="ui-answer-description-text"></div>
                 </div>
             </div>
-        </div>
+        </section>
 
-        <div class="control-area">
+        <section class="control-area">
             <div id="ctrl-standard">
-                <button id="btn-reveal" class="btn btn-reveal" onclick="sendCmd('reveal')" style="margin-bottom: 10px;">👁️ Révéler</button>
-                <button id="btn-skip" class="btn btn-skip" onclick="requestSkip()" disabled>Passer ➔</button>
+                <div class="stack">
+                    <button id="btn-reveal" class="btn btn-secondary btn-block btn-lg" onclick="sendCmd('reveal')">Révéler la réponse</button>
+                    <button id="btn-skip" class="btn btn-primary btn-block btn-lg" onclick="requestSkip()" disabled>Question suivante</button>
+                </div>
                 <div class="skip-note" id="skip-note">Révélez d'abord la réponse.</div>
             </div>
 
             <div id="phase-transition" style="display: none;">
-                <div class="turn-info" id="phase-transition-title" style="color: white;">Transition</div>
-                <button id="btn-phase-transition" class="btn btn-accent" onclick="requestTransition()">CONTINUER ➜</button>
+                <div class="turn-info" id="phase-transition-title">Transition</div>
+                <button id="btn-phase-transition" class="btn btn-primary btn-block btn-lg" onclick="requestTransition()">Continuer</button>
             </div>
 
             <div id="ctrl-p2" style="display: none;">
-                <div class="turn-info">Tour de : <span id="p2-team-name" style="color: white;"></span></div>
+                <div class="turn-info">Réponse de <strong id="p2-team-name"></strong></div>
                 <div class="grid-2">
-                    <button class="btn btn-true" onclick="sendCmd('p2_resolve', true)">✅ VRAI</button>
-                    <button class="btn btn-false" onclick="sendCmd('p2_resolve', false)">❌ FAUX</button>
+                    <button class="btn btn-ok btn-lg" onclick="sendCmd('p2_resolve', true)">Vrai</button>
+                    <button class="btn btn-ko btn-lg" onclick="sendCmd('p2_resolve', false)">Faux</button>
                 </div>
+                <div class="skip-note">Faux : les autres équipes peuvent voler les points.</div>
             </div>
 
-            <div id="ctrl-p2-cat" style="display: none; flex-direction: column;">
-                <div class="turn-info" style="margin-bottom: 5px;">Choix pour : <span id="p2-cat-team-name" style="color: white;"></span></div>
-                <div class="grid-2" id="p2-cat-grid" style="gap: 8px;"></div>
+            <div id="ctrl-p2-cat" style="display: none;">
+                <div class="turn-info">Thème choisi par <strong id="p2-cat-team-name"></strong></div>
+                <div class="grid-2 cat-grid" id="p2-cat-grid"></div>
             </div>
 
             <div id="ctrl-p3" style="display: none;">
-                <div class="skip-note" style="margin-bottom: 10px;">Le texte se dévoile tant que vous appuyez.</div>
-                <button class="btn btn-hold" id="btn-p3-anim">🪄 MAINTENIR POUR DÉVOILER</button>
+                <button class="btn btn-slate btn-block btn-hold" id="btn-p3-anim">Maintenir pour dévoiler</button>
+                <div class="skip-note">Le texte apparaît tant que vous appuyez.</div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Une équipe a buzzé -->
+    <div id="buzz-overlay" class="overlay overlay-buzz">
+        <div class="sheet">
+            <span class="eyebrow">A buzzé</span>
+            <div class="overlay-title" id="buzz-team-title">Équipe</div>
+            <div class="grid-2">
+                <button class="btn btn-ok btn-lg" onclick="sendCmd('resolve', true)">Vrai</button>
+                <button class="btn btn-ko btn-lg" onclick="sendCmd('resolve', false)">Faux</button>
             </div>
         </div>
     </div>
 
-    <!-- OVERLAYS -->
-    <div id="buzz-overlay" class="overlay">
-        <div class="overlay-card">
-            <div class="label" style="color: white; margin-bottom: 10px;">A BUZZÉ</div>
-            <div class="overlay-title font-title" id="buzz-team-title">Équipe !</div>
-            <div class="grid-2" style="margin-top: 25px;">
-                <button class="btn btn-true" onclick="sendCmd('resolve', true)" style="padding: 20px 10px;">✅ VRAI</button>
-                <button class="btn btn-false" onclick="sendCmd('resolve', false)" style="padding: 20px 10px;">❌ FAUX</button>
+    <!-- Correction des scores -->
+    <div id="score-overlay" class="overlay" onclick="if(event.target === this) closeOverlay('score-overlay')">
+        <div class="sheet">
+            <div class="sheet-head">
+                <h2>Scores</h2>
+                <button class="btn btn-ghost" onclick="closeOverlay('score-overlay')">Fermer</button>
             </div>
+            <div id="score-list" class="score-list"></div>
         </div>
     </div>
 
-    <!-- CORRECTION SCORES -->
-    <div id="score-overlay" class="overlay">
-        <div class="overlay-card">
-            <div class="label" style="color: white; margin-bottom: 15px;">Ajustement manuel</div>
-            <div id="score-list" style="overflow-y: auto; flex-grow: 1; display:flex; flex-direction:column; margin-bottom: 20px;"></div>
-            <button class="btn btn-skip" onclick="document.getElementById('score-overlay').style.display='none'">Fermer</button>
-        </div>
-    </div>
-
-    <div id="settings-overlay" class="overlay">
-        <div class="overlay-card">
-            <div class="label" style="color: white; margin-bottom: 25px;">Paramètres de partie</div>
-            <div style="display:flex; flex-direction:column; gap:20px; margin-bottom:30px;">
-                <label style="display:flex; justify-content:space-between; align-items:center; color:white; font-size:1.2rem;">Phase 1 : <input type="number" id="master-cfg-p1" value="15" style="width:90px; margin:0; padding:10px;" onchange="sendSettings()"></label>
-                <label style="display:flex; justify-content:space-between; align-items:center; color:white; font-size:1.2rem;">Phase 2 : <input type="number" id="master-cfg-p2" value="5" style="width:90px; margin:0; padding:10px;" onchange="sendSettings()"></label>
-                <label style="display:flex; justify-content:space-between; align-items:center; color:white; font-size:1.2rem;">Phase 3 : <input type="number" id="master-cfg-p3" value="5" style="width:90px; margin:0; padding:10px;" onchange="sendSettings()"></label>
+    <!-- Réglages -->
+    <div id="settings-overlay" class="overlay" onclick="if(event.target === this) closeOverlay('settings-overlay')">
+        <div class="sheet">
+            <div class="sheet-head">
+                <h2>Réglages</h2>
+                <button class="btn btn-ghost" onclick="closeOverlay('settings-overlay')">Fermer</button>
             </div>
-            <button class="btn btn-skip" onclick="document.getElementById('settings-overlay').style.display='none'">Fermer</button>
+            <p class="sheet-note">Nombre de questions (avant les règles)</p>
+            <label class="setting-row">Qualifications <input type="number" id="master-cfg-p1" class="field" value="15" inputmode="numeric" onchange="sendSettings()"></label>
+            <label class="setting-row">À la carte (par thème) <input type="number" id="master-cfg-p2" class="field" value="5" inputmode="numeric" onchange="sendSettings()"></label>
+            <label class="setting-row">Jeu décisif <input type="number" id="master-cfg-p3" class="field" value="5" inputmode="numeric" onchange="sendSettings()"></label>
+            <button class="btn btn-secondary btn-block logout-btn" onclick="if(confirm('Déconnecter la télécommande ?')) logoutMaster()">Déconnecter la télécommande</button>
         </div>
     </div>
 
-    <!-- Lien vers le JS -->
     <script src="master.js"></script>
 </body>
 </html>

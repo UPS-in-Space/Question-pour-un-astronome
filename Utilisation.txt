@@ -18,3 +18,20 @@ Fonctionnement du jeu :
 - Les questions simples rapportent 1pts, les moyennes 2pts et les difficiles 3pts
 - Pour ajouter ou modifier des questions il faut modifier le fichier questions.js (ajouter des questions impacte directement le jeu)
 
+
+Réseau et connexion :
+- Serveurs TURN : à configurer dans turn-config.js (voir turn-worker/README.md). Aucun identifiant ne doit être écrit en clair dans le code.
+- Télécommande : il faut le code du salon ET le code télécommande (4 chiffres).
+  Pour le voir : ⚙️ Paramètres sur l'écran d'inscription (cliquer sur le code flouté), ou touche P à tout moment sur l'écran de jeu.
+- Les téléphones se reconnectent tout seuls (veille, changement Wi-Fi/4G, rechargement de la page) et retrouvent leur équipe.
+- Si l'écran de jeu est rechargé : cliquer sur « Reprendre la partie » (même code de salon, scores et équipes conservés, les téléphones reviennent seuls).
+- Une équipe dont le téléphone est déconnecté apparaît grisée avec 📵 dans le classement.
+- Deux téléphones ne peuvent pas prendre le même nom d'équipe.
+- Buzz quasi simultanés : l'écran départage pendant 0,25 s en tenant compte de la latence de chaque téléphone.
+- Les librairies et polices sont dans le dossier vendor/ : plus de dépendance aux CDN.
+
+Charte graphique :
+- Couleurs et boutons communs dans theme.css (marine #191631, ardoise #585C89, encre #0F0D1D, crème #FAF0C9, blanc).
+- Images facultatives à déposer dans assets/ (elles s'affichent automatiquement si présentes) :
+  - assets/ups-in-space.png : logo de l'asso, en haut à droite de l'écran d'accueil
+  - assets/mascotte.png : mascotte, en bas à droite de l'écran public

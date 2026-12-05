@@ -4,55 +4,78 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Questions pour un Astronome</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="icon" type="image/x-icon" href="logo.png">
-    <link href="https://fonts.googleapis.com/css2?family=Chau+Philomene+One&family=Josefin+Sans:wght@300;400;600;700&display=swap" rel="stylesheet">
-    
-    <!-- Lien vers le CSS -->
+    <link rel="icon" type="image/png" href="logo.png">
+    <link href="vendor/fonts/fonts.css" rel="stylesheet">
+    <link rel="stylesheet" href="theme.css">
     <link rel="stylesheet" href="index.css">
 </head>
 <body>
 
+    <!-- Décor de la charte (derrière tout le reste) -->
+    <div class="decor" aria-hidden="true">
+        <img class="decor-blob" src="assets/blob.svg" alt="">
+        <span class="sparkle twinkle" style="--s: 34px; left: 47%; bottom: 13%;"></span>
+        <span class="sparkle" style="--s: 12px; left: 50.5%; bottom: 20%;"></span>
+        <span class="sparkle twinkle d2" style="--s: 26px; left: 37%; bottom: 7%;"></span>
+        <span class="sparkle twinkle d1" style="--s: 30px; right: 26%; bottom: 9%;"></span>
+        <span class="sparkle" style="--s: 13px; right: 22%; bottom: 17%;"></span>
+        <span class="sparkle twinkle d3" style="--s: 28px; right: 6%; bottom: 20%;"></span>
+        <span class="sparkle" style="--s: 12px; right: 4%; bottom: 8%;"></span>
+        <span class="sparkle twinkle d2" style="--s: 18px; left: 6%; top: 18%;"></span>
+        <span class="sparkle" style="--s: 10px; left: 12%; top: 30%;"></span>
+        <span class="sparkle twinkle d1" style="--s: 16px; right: 9%; top: 34%;"></span>
+        <!-- Mascotte de l'asso : déposer le fichier dans assets/mascotte.png pour l'afficher -->
+        <img class="decor-mascot" src="assets/mascotte.png" alt="" onerror="this.remove()">
+    </div>
+
     <header id="main-header" class="header-hidden">
-        <img src="logo.png" alt="Logo" class="logo">
+        <img src="logo.png" alt="Questions pour un Astronome" class="logo">
         <div class="scoreboard" id="scoreboard"></div>
     </header>
 
     <main id="main-content"></main>
 
-    <!-- Fenêtre Pop-up de Buzz -->
-    <div id="buzz-popup" class="glass-panel" style="display: none; position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%); z-index: 100; padding: 25px 50px; border-radius: 30px; text-align: center; flex-direction: column; align-items: center; box-shadow: 0 20px 50px rgba(0,0,0,0.9); border: 2px solid var(--accent-color); background: rgba(25, 22, 49, 0.95);">
-        <h2 style="font-size: 2rem; margin-bottom: 5px; margin-top: 0;">🚨 BZZZ !</h2>
-        <div id="buzz-team-name" style="font-size: 3.5rem; color: var(--accent-color); font-family: 'Chau Philomene One'; margin-bottom: 20px;">Equipe</div>
-        
-        <div style="display: flex; gap: 20px; justify-content: center;">
-            <button class="btn-success" onclick="resolveBuzz(true)" style="font-size: 1.2rem; padding: 15px 30px;">✅ Vrai</button>
-            <button class="btn-danger" onclick="resolveBuzz(false)" style="font-size: 1.2rem; padding: 15px 30px;">❌ Faux</button>
+    <!-- Fenêtre de buzz -->
+    <div id="buzz-popup" class="buzz-popup" style="display: none;" role="dialog" aria-live="assertive">
+        <span class="eyebrow">Buzz !</span>
+        <div id="buzz-team-name" class="buzz-team">Équipe</div>
+        <div class="buzz-actions">
+            <button class="btn btn-ok btn-lg" onclick="resolveBuzz(true)">Bonne réponse</button>
+            <button class="btn btn-ko btn-lg" onclick="resolveBuzz(false)">Mauvaise réponse</button>
         </div>
     </div>
 
-    <button id="btn-skip-question" class="btn-accent" onclick="skipQuestion()" style="display: none; position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%); z-index: 50; font-size: 1.5rem; padding: 15px 40px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">Passer à la question suivante</button>
-    
-    <!-- ORDRE DES SCRIPTS TRÈS IMPORTANT -->
-    <button id="btn-settings-toggle" onclick="toggleSettings()" style="display: none; position: fixed; bottom: 25px; left: 25px; z-index: 90; padding: 12px 20px; border-radius: 15px; background: rgba(255,255,255,0.05); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.2); color: white; cursor: pointer; font-size: 1.2rem; box-shadow: 0 5px 15px rgba(0,0,0,0.3);">⚙️ Paramètres</button>
+    <button id="btn-skip-question" class="btn btn-primary btn-lg floating-action" onclick="skipQuestion()" style="display: none;">Question suivante</button>
 
-    <div id="settings-popup" class="glass-panel" style="display: none; position: fixed; bottom: 85px; left: 25px; z-index: 90; padding: 25px; border-radius: 20px; flex-direction: column; gap: 15px; background: rgba(11, 9, 20, 0.95); border: 2px solid var(--accent-color);">
-        <h3 style="margin: 0 0 10px 0; color: var(--accent-color); font-size: 1.4rem;">Nombre de questions</h3>
-        <label style="display: flex; justify-content: space-between; align-items: center; width: 220px; font-size: 1.2rem;">Phase 1: <input type="number" id="cfg-p1" value="15" min="3" style="width: 70px; padding: 8px; margin: 0;"></label>
-        <label style="display: flex; justify-content: space-between; align-items: center; width: 220px; font-size: 1.2rem;">Phase 2: <input type="number" id="cfg-p2" value="5" min="3" style="width: 70px; padding: 8px; margin: 0;"></label>
-        <label style="display: flex; justify-content: space-between; align-items: center; width: 220px; font-size: 1.2rem;">Phase 3: <input type="number" id="cfg-p3" value="5" min="3" style="width: 70px; padding: 8px; margin: 0;"></label>
+    <!-- Paramètres (visibles pendant l'inscription des équipes) -->
+    <button id="btn-settings-toggle" class="btn btn-secondary settings-toggle" onclick="toggleSettings()" style="display: none;">Paramètres</button>
+
+    <div id="settings-popup" class="settings-popup" style="display: none;">
+        <h3>Nombre de questions</h3>
+        <label class="setting-row">Qualifications <input type="number" id="cfg-p1" class="field" value="15" min="3"></label>
+        <label class="setting-row">À la carte (par thème) <input type="number" id="cfg-p2" class="field" value="5" min="3"></label>
+        <label class="setting-row">Jeu décisif <input type="number" id="cfg-p3" class="field" value="5" min="3"></label>
+        <div class="pin-row">
+            Code télécommande
+            <span id="master-pin-value" class="pin-hidden" onclick="this.classList.toggle('pin-hidden')" title="Cliquer pour afficher / masquer"></span>
+        </div>
     </div>
-    <!-- 1. Librairies externes -->
-    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
-    <!-- 2. Données et Réseau -->
+
+    <!-- Bandeau d'alerte réseau et affichage discret du code télécommande (touche P) -->
+    <div id="net-banner" style="display: none;"></div>
+    <div id="pin-overlay" style="display: none;"></div>
+
+    <!-- 1. Librairies (copiées en local : pas de dépendance aux CDN le jour J) -->
+    <script src="vendor/peerjs.min.js"></script>
+    <script src="vendor/qrcode.min.js"></script>
+    <script src="vendor/confetti.browser.min.js"></script>
+    <script src="turn-config.js"></script>
+    <script src="common.js"></script>
+    <!-- 2. Données et réseau -->
     <script src="questions.js"></script>
     <script src="teams.js"></script>
     <script src="network.js"></script>
-    
-    <!-- 3. Logique principale de l'écran (le nouveau fichier que tu viens de créer) -->
+    <!-- 3. Logique de l'écran -->
     <script src="index.js"></script>
 
 </body>

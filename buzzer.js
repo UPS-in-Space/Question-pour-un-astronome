@@ -1,20 +1,31 @@
-let peer = null;
-let conn = null;
-let myTeamName = "";
+// buzzer.js : téléphone d'une équipe
+const SESSION_KEY = 'qpa_player_session';
+const PLAYER_ID_KEY = 'qpa_player_id';
 
-const ICE_CONFIG = {
-    iceServers: [
-        { urls: "stun:stun.relay.metered.ca:80" },
-        { urls: "turn:global.relay.metered.ca:80", username: "0907d928b54ca2829536d9ed", credential: "wDpB1hBTmZb58rhk" },
-        { urls: "turn:global.relay.metered.ca:80?transport=tcp", username: "0907d928b54ca2829536d9ed", credential: "wDpB1hBTmZb58rhk" },
-        { urls: "turn:global.relay.metered.ca:443", username: "0907d928b54ca2829536d9ed", credential: "wDpB1hBTmZb58rhk" },
-        { urls: "turns:global.relay.metered.ca:443?transport=tcp", username: "0907d928b54ca2829536d9ed", credential: "wDpB1hBTmZb58rhk" }
-    ]
-};
+let client = null;
+let myTeamName = "";
+let joined = false;
+let sendingTimer = null;
+
+// Identifiant unique et permanent de ce téléphone : permet de retrouver son équipe
+// après une coupure, même si le nom est retapé différemment.
+function getPlayerId() {
+    let id = storageGet(PLAYER_ID_KEY);
+    if (!id) { id = randomId(); storageSet(PLAYER_ID_KEY, id); }
+    return id;
+}
 
 window.onload = function() {
-    const urlParams = new URLSearchParams(window.location.search);
-    const codeParam = urlParams.get('code');
+    const codeParam = new URLSearchParams(window.location.search).get('code');
+    const saved = storageGet(SESSION_KEY);
+
+    // Session précédente sur le même salon : on rejoint automatiquement
+    if (saved && saved.code && saved.teamName && (!codeParam || codeParam === saved.code)) {
+        document.getElementById('code-input').value = saved.code;
+        document.getElementById('team-input').value = saved.teamName;
+        startSession(saved.code, saved.teamName);
+        return;
+    }
     if (codeParam) {
         document.getElementById('code-input').value = codeParam;
         // On met directement le focus (le curseur) sur le nom d'équipe pour gagner du temps !
@@ -24,95 +35,164 @@ window.onload = function() {
 
 function joinGame() {
     const code = document.getElementById('code-input').value.trim();
-    myTeamName = document.getElementById('team-input').value.trim();
-    if(!code || !myTeamName) return;
+    const teamName = document.getElementById('team-input').value.trim().slice(0, 15);
+    if (!code || !teamName) return;
+    startSession(code, teamName);
+}
+
+function startSession(code, teamName) {
+    if (client) client.stop();
+    myTeamName = teamName;
+    joined = false;
+    showLoginError('');
+    storageSet(SESSION_KEY, { code, teamName });
+    keepScreenAwake();
 
     const btn = document.getElementById('btn-connect');
     btn.innerText = "Connexion...";
     btn.style.opacity = "0.7";
 
-    peer = new Peer({
-        secure: true,
-        config: ICE_CONFIG
+    client = createReconnectingClient({
+        code,
+        onOpen: () => client.send({ type: 'join', teamName: myTeamName, playerId: getPlayerId() }),
+        onData: handleData,
+        onStatus: updateConnectionBadge
     });
-
-    peer.on('open', () => {
-        conn = peer.connect('astro-' + code);
-        
-        conn.on('open', () => {
-            conn.send({ type: 'join', teamName: myTeamName });
-        });
-
-        conn.on('data', (data) => {
-            if (data.type === 'joined') {
-                document.getElementById('login-screen').style.display = 'none';
-                document.getElementById('buzzer-screen').style.display = 'flex';
-            }
-            else if (data.type === 'unlock') {
-                const b = document.getElementById('big-buzzer');
-                b.className = 'buzzer-ready';
-                b.innerHTML = '<span class="icon">⚡</span><span>BUZZ</span>';
-                document.getElementById('status-text').innerText = 'Prêt !';
-                if(navigator.vibrate) navigator.vibrate([30, 50, 30]); // Double petite vibration
-            }
-            else if (data.type === 'lock') {
-                const b = document.getElementById('big-buzzer');
-                if(data.winner === myTeamName) {
-                    document.getElementById('status-text').innerHTML = '<span class="status-highlight">C\'EST À VOUS !</span>';
-                    b.className = 'buzzer-winner';
-                    b.innerHTML = '<span class="icon">🎤</span><span>PARLEZ</span>';
-                    if(navigator.vibrate) navigator.vibrate(200); // Longue vibration pour le gagnant
-                } else {
-                    document.getElementById('status-text').innerText = data.winner ? data.winner : 'Bloqué';
-                    b.className = 'buzzer-locked';
-                    b.innerHTML = '<span class="icon">🔒</span><span>BLOQUÉ</span>';
-                }
-            } else if (data.type === 'podium_result') {
-                document.getElementById('buzzer-screen').style.display = 'none';
-                const podScreen = document.getElementById('podium-screen');
-                podScreen.style.display = 'flex';
-                
-                const rText = document.getElementById('podium-rank-text');
-                const medal = document.getElementById('podium-medal');
-                document.getElementById('podium-score-text').innerText = data.score + ' pts';
-                
-                document.body.className = ''; 
-                
-                if (data.rank === 1) {
-                    document.body.classList.add('rank-1');
-                    rText.innerText = '1er !'; medal.innerText = '🏆';
-                } else if (data.rank === 2) {
-                    document.body.classList.add('rank-2');
-                    rText.innerText = '2ème'; medal.innerText = '🥈';
-                } else if (data.rank === 3) {
-                    document.body.classList.add('rank-3');
-                    rText.innerText = '3ème'; medal.innerText = '🥉';
-                } else {
-                    rText.innerText = data.rank + 'ème'; medal.innerText = '👏';
-                }
-                if(navigator.vibrate) navigator.vibrate([100, 100, 100, 100, 300]); // Célébration
-            }
-        });
-        
-        conn.on('error', () => {
-            btn.innerText = "Erreur, réessayer";
-            btn.style.opacity = "1";
-            btn.style.background = "var(--danger)";
-            btn.style.color = "white";
-        });
-    });
+    client.start();
 }
 
+// Revenir à l'écran de connexion (changer d'équipe ou de salon)
+function leaveGame() {
+    if (!confirm("Quitter la partie sur ce téléphone ?")) return;
+    resetToLogin('');
+}
+
+function resetToLogin(errorMessage) {
+    if (client) { client.stop(); client = null; }
+    joined = false;
+    storageRemove(SESSION_KEY);
+    document.body.className = '';
+    document.getElementById('buzzer-screen').style.display = 'none';
+    document.getElementById('podium-screen').style.display = 'none';
+    document.getElementById('login-screen').style.display = 'flex';
+    const btn = document.getElementById('btn-connect');
+    btn.innerText = "Jouer";
+    btn.style.opacity = "1";
+    showLoginError(errorMessage);
+}
+
+function showLoginError(text) {
+    const el = document.getElementById('login-error');
+    el.innerText = text || '';
+    el.style.display = text ? 'block' : 'none';
+}
+
+const STATUS_LABELS = {
+    'connecting': ['', 'Connexion…'],
+    'reconnecting': ['', 'Reconnexion…'],
+    'waiting-host': ['', "En attente de l'écran de jeu…"],
+    'connected': ['', 'Connecté'],
+    'error': ['', 'Navigateur non compatible']
+};
+
+function updateConnectionBadge(status) {
+    const label = (STATUS_LABELS[status] || ['', ''])[1];
+    const badge = document.getElementById('conn-badge');
+    badge.innerText = label;
+    badge.className = 'conn-badge conn-' + status;
+
+    const btn = document.getElementById('btn-connect');
+    if (!joined && status === 'waiting-host') btn.innerText = "Salon introuvable, nouvel essai…";
+    if (status !== 'connected' && joined) {
+        // Hors ligne : on désactive le buzzer pour ne pas croire qu'un buzz est parti
+        setBuzzerLocked('Hors ligne', 'Reconnexion');
+        document.getElementById('status-text').innerText = 'Reconnexion…';
+    }
+}
+
+function handleData(data) {
+    if (!data || typeof data !== 'object') return;
+
+    if (data.type === 'joined') {
+        joined = true;
+        if (typeof data.teamName === 'string') {
+            myTeamName = data.teamName; // Nom officiel (orthographe de l'écran)
+            const saved = storageGet(SESSION_KEY);
+            if (saved) storageSet(SESSION_KEY, { ...saved, teamName: myTeamName });
+        }
+        document.getElementById('my-team-name').innerText = myTeamName;
+        document.getElementById('login-screen').style.display = 'none';
+        if (document.getElementById('podium-screen').style.display !== 'flex') {
+            document.getElementById('buzzer-screen').style.display = 'flex';
+        }
+    }
+    else if (data.type === 'join_rejected') {
+        const messages = {
+            name_taken: "Ce nom d'équipe est déjà utilisé par un autre téléphone. Choisissez-en un autre.",
+            invalid: "Nom d'équipe invalide."
+        };
+        resetToLogin(messages[data.reason] || "Connexion refusée.");
+    }
+    else if (data.type === 'unlock') {
+        clearTimeout(sendingTimer);
+        setBuzzer('buzzer-ready', 'BUZZ', 'Appuyez !');
+        document.getElementById('status-text').innerText = 'À vous de jouer !';
+        if(navigator.vibrate) navigator.vibrate([30, 50, 30]); // Double petite vibration
+    }
+    else if (data.type === 'lock') {
+        clearTimeout(sendingTimer);
+        if(data.winner === myTeamName) {
+            document.getElementById('status-text').innerHTML = '<span class="status-highlight">C\'est à vous !</span>';
+            setBuzzer('buzzer-winner', 'Parlez', 'Vous avez la main');
+            if(navigator.vibrate) navigator.vibrate(200); // Longue vibration pour le gagnant
+        } else {
+            const text = typeof data.winner === 'string' && data.winner ? data.winner : 'Bloqué';
+            // hand = true : « winner » est le nom de l'équipe qui a la main
+            document.getElementById('status-text').innerText = data.hand ? text + ' a la main' : text.replace(/^⏳\s*/, '');
+            if (text.startsWith('⏳')) setBuzzerLocked('Reçu', 'En attente');
+            else setBuzzerLocked('Bloqué');
+        }
+    }
+    else if (data.type === 'podium_result') {
+        document.getElementById('buzzer-screen').style.display = 'none';
+        const podScreen = document.getElementById('podium-screen');
+        const alreadyShown = podScreen.style.display === 'flex';
+        podScreen.style.display = 'flex';
+
+        const rText = document.getElementById('podium-rank-text');
+        document.getElementById('podium-score-text').innerText = data.score + ' pt' + (data.score > 1 ? 's' : '');
+
+        document.body.className = '';
+        if (data.rank >= 1 && data.rank <= 3) document.body.classList.add('rank-' + data.rank);
+        rText.innerText = data.rank === 1 ? '1er !' : data.rank + 'e';
+        if(navigator.vibrate && !alreadyShown) navigator.vibrate([100, 100, 100, 100, 300]); // Célébration
+    }
+}
+
+function setBuzzer(stateClass, label, sub) {
+    const b = document.getElementById('big-buzzer');
+    b.className = stateClass;
+    b.innerHTML = '<span class="bz-label"></span>' + (sub ? '<span class="bz-sub"></span>' : '');
+    b.querySelector('.bz-label').textContent = label;
+    if (sub) b.querySelector('.bz-sub').textContent = sub;
+}
+
+function setBuzzerLocked(label, sub) { setBuzzer('buzzer-locked', label, sub); }
+
 function triggerBuzz(e) {
-    if (e) e.preventDefault(); 
+    if (e) e.preventDefault();
     const btn = document.getElementById('big-buzzer');
-    if (conn && conn.open && btn.classList.contains('buzzer-ready')) {
+    if (!client || !btn.classList.contains('buzzer-ready')) return;
+
+    if (client.send({ type: 'buzz' })) {
         // Rendu immédiat pour la sensation de vitesse avant même le retour réseau
-        btn.className = 'buzzer-locked';
-        btn.innerHTML = '<span class="icon">⌛</span><span>ENVOI...</span>';
+        setBuzzerLocked('Envoi…');
         if(navigator.vibrate) navigator.vibrate(50);
-        
-        conn.send({ type: 'buzz', teamName: myTeamName });
+        // Sans réponse de l'écran, on ne reste pas bloqué sur « ENVOI... »
+        clearTimeout(sendingTimer);
+        sendingTimer = setTimeout(() => {
+            document.getElementById('status-text').innerText = 'Pas de réponse, vérifiez la connexion';
+        }, 4000);
     }
 }
 

@@ -1,0 +1,127 @@
+/* theme.css : charte graphique commune (écran public, buzzers, télécommande)
+   Palette UPS in Space : blanc, marine, ardoise, encre, crème (+ jaune du logo du jeu) */
+:root {
+    --white: #FFFFFF;
+    --navy: #191631;
+    --slate: #585C89;
+    --ink: #0F0D1D;
+    --cream: #FAF0C9;
+    --sun: #FFDE3B;
+
+    --surface: #221F40;
+    --surface-2: #2C2952;
+    --slate-light: #A6A9D1;
+    --line: rgba(250, 240, 201, 0.14);
+    --muted: #A3A2C4;
+    --ok: #9ADBB0;
+    --ko: #F2A39A;
+
+    --radius: 16px;
+    --radius-lg: 28px;
+    --pill: 999px;
+    --font-title: 'Chau Philomene One', sans-serif;
+    --font-body: 'Josefin Sans', sans-serif;
+
+    /* Étoile à 4 branches de la charte (utilisée en masque : sa couleur = background-color) */
+    --sparkle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0C12.9 7.2 16.8 11.1 24 12C16.8 12.9 12.9 16.8 12 24C11.1 16.8 7.2 12.9 0 12C7.2 11.1 11.1 7.2 12 0Z'/%3E%3C/svg%3E");
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body { margin: 0; padding: 0; }
+
+body {
+    background: var(--navy);
+    color: var(--white);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+}
+
+h1, h2, h3, .title {
+    font-family: var(--font-title);
+    font-weight: 400;
+    color: var(--cream);
+    margin: 0;
+    line-height: 1.05;
+}
+
+.eyebrow {
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+/* --- Boutons --- */
+.btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.5em;
+    border: 0; border-radius: var(--pill);
+    padding: 0.95em 1.9em;
+    font: 700 1rem/1.1 var(--font-body);
+    letter-spacing: 0.03em;
+    cursor: pointer;
+    text-align: center;
+    touch-action: manipulation;
+    transition: transform 0.12s ease, background-color 0.2s ease, color 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
+}
+.btn:active { transform: scale(0.97); }
+.btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
+.btn:focus-visible { outline: 2px solid var(--cream); outline-offset: 3px; }
+
+.btn-primary { background: var(--cream); color: var(--navy); }
+.btn-primary:disabled { background: var(--surface-2); color: var(--muted); opacity: 1; }
+@media (hover: hover) {
+    .btn-primary:hover:not(:disabled) { background: var(--white); }
+        }
+.btn-secondary { background: var(--surface-2); color: var(--cream); box-shadow: inset 0 0 0 1.5px var(--line); }
+.btn-secondary:hover:not(:disabled) { background: #36325F; }
+.btn-ghost { background: transparent; color: var(--muted); }
+.btn-ghost:hover:not(:disabled) { color: var(--cream); }
+.btn-slate { background: var(--slate); color: var(--cream); }
+.btn-ok { background: var(--ok); color: #0F2E1B; }
+.btn-ko { background: var(--ko); color: #3A1310; }
+.btn-block { width: 100%; }
+.btn-lg { font-size: 1.2rem; padding: 1em 2.4em; }
+
+/* --- Champs --- */
+.field {
+    width: 100%;
+    padding: 0.95em 1.1em;
+    border-radius: var(--radius);
+    border: 1.5px solid var(--line);
+    background: var(--ink);
+    color: var(--white);
+    font: 600 1.1rem var(--font-body);
+    text-align: center;
+    outline: none;
+    transition: border-color 0.2s ease;
+}
+.field:focus { border-color: var(--cream); }
+.field::placeholder { color: #6F6D93; font-weight: 400; }
+
+/* --- Décor : blob ardoise + étoiles --- */
+.decor { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.decor-blob { position: absolute; left: 0; bottom: 0; width: min(36vw, 560px); height: auto; display: block; }
+.decor-mascot { position: absolute; right: 3vw; bottom: 2.5vh; height: min(16vh, 150px); }
+
+.sparkle {
+    position: absolute;
+    width: var(--s, 24px); height: var(--s, 24px);
+    background: var(--cream);
+    -webkit-mask: var(--sparkle) center / contain no-repeat;
+            mask: var(--sparkle) center / contain no-repeat;
+}
+.twinkle { animation: twinkle 5s ease-in-out infinite; }
+.twinkle.d1 { animation-delay: -1.2s; }
+.twinkle.d2 { animation-delay: -2.5s; }
+.twinkle.d3 { animation-delay: -3.7s; }
+@keyframes twinkle {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.78); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
