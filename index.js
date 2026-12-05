@@ -45,6 +45,8 @@ let p3CurrentIndex = 0;
 let practiceMode = false;  // Mode entraînement : équipes fictives, rien n'est sauvegardé
 let undoSnapshot = null;   // Dernière décision Vrai / Faux, pour le bouton « Annuler »
 let isRestoring = false;
+let readingPhase = null;   // Lecture de la question (buzzers fermés, faux départ possible)
+let removedPlayerIds = []; // Téléphones des équipes retirées : pas de retour automatique
 
 // Écran affiché (sert à reprendre la partie au bon endroit après un rechargement)
 // 'home' | 'teams' | 'rules' | 'p1' | 'tiebreak_intro' | 'tiebreak_q' | 'p2_cat' | 'p2_q' | 'p2_theme_done'
@@ -60,8 +62,12 @@ const SETTINGS_LIMITS = {
     p2: [1, 100, 5],       // Questions par thème (au maximum)
     p3: [1, 100, 5],       // Questions du jeu décisif
     p2max: [1, 300, 30],   // Questions « À la carte » au total, toutes équipes confondues
-    timer: [0, 120, 20]    // Minuteur en secondes (0 = sans minuteur)
+    timer: [0, 120, 20],   // Minuteur en secondes (0 = sans minuteur)
+    answerTime: [3, 30, 5],// Temps pour répondre après un buzz (toujours actif)
+    falseStart: [0, 2, 0]  // Faux départ : 0 = désactivé, 1 = doux (pénalité), 2 = strict (bloqué)
 };
+
+const FALSE_START_PENALTY_MS = 2000;
 
 function readSettings() {
     const out = {};
@@ -99,7 +105,7 @@ function saveGameState() {
         teams: teams.map(t => ({ name: t.name, playerId: t.playerId || null, score: t.score, emoji: t.emoji })),
         QUESTIONS: QUESTIONS || null,
         currentPhase, currentQuestionIndex, activeCategory, activeTeamIndex,
-        categoriesDone, phase2Order, phase2Turn, p2PerTheme, p2Played, tiebreak,
+        categoriesDone, phase2Order, phase2Turn, p2PerTheme, p2Played, tiebreak, removedPlayerIds,
         settings: readSettings()
     });
 }
@@ -131,6 +137,7 @@ function resumeSavedGame() {
     p2PerTheme = s.p2PerTheme || 0;
     p2Played = s.p2Played || [];
     tiebreak = s.tiebreak || null;
+    removedPlayerIds = s.removedPlayerIds || [];
     applySettings(s.settings);
 
     keepScreenAwake();
@@ -181,6 +188,9 @@ document.addEventListener('keydown', (e) => {
 
     // T : mettre en pause / relancer le minuteur
     if (e.code === 'KeyT') { toggleTimer(); return; }
+
+    // O : ouvrir les buzzers sans attendre la fin de la lecture
+    if (e.code === 'KeyO') { endReadingPhase(); return; }
 
     // Entraînement : touches 1 à 9 = buzz de l'équipe n°1 à 9
     const digit = /^(Digit|Numpad)([1-9])$/.exec(e.code);
@@ -288,7 +298,7 @@ function notifyPhonesScores() {
 
 // Appelé par network.js après l'état du buzzer (reconnexion d'un téléphone, etc.)
 function extraStateMessagesFor(teamName) {
-    const out = [timerMessage()];
+    const out = [timerMessage(), answerTimerMessage()];
     if (scoresVisibleOnPhones()) {
         const s = scoreMessageFor(teamName);
         if (s) out.push(s);
@@ -305,6 +315,8 @@ function renderView(html) {
     if (skipBtn) skipBtn.style.display = 'none';
     // Changer d'écran ferme la question : plus de minuteur ni d'annulation possible
     stopQuestionTimer();
+    cancelReadingPhase();
+    stopAnswerTimer();
     if (!isRestoring) undoSnapshot = null;
 
     mainContent.innerHTML = `<div class="animate-enter">${html}</div>`;
@@ -458,7 +470,9 @@ function showRules() {
 
         <p class="rules-intro">
             Chaque manche mélange des questions <b>faciles (1 pt)</b>, <b>moyennes (2 pts)</b> et <b>difficiles (3 pts)</b>.<br>
-            <span>Une seule tentative par équipe et par question${settings.timer ? `, ${settings.timer} secondes pour buzzer` : ''}.</span>
+            <span>Une seule tentative par équipe et par question${settings.timer ? `, ${settings.timer} secondes pour buzzer` : ''}.</span><br>
+            <span>Après un buzz, <b>${settings.answerTime} secondes</b> pour répondre.</span>
+            ${settings.falseStart ? `<br><span><b>Faux départ :</b> attendez la fin de la lecture pour buzzer, sinon ${settings.falseStart === 2 ? "l'équipe est bloquée pour la question" : 'buzzer impossible pendant 2 secondes'}.</span>` : ''}
         </p>
 
         <div class="rules-grid">
@@ -584,6 +598,8 @@ function revealAnswer() {
     isAnswerRevealed = true;
     isQuestionActive = false;
     stopQuestionTimer();
+    cancelReadingPhase();
+    stopAnswerTimer();
 
     document.getElementById('answer').classList.add('visible');
     const btnReveal = document.getElementById('btn-reveal');
@@ -752,10 +768,8 @@ function renderGeneralPhase(phaseTitle, questionArray, nextPhaseName) {
             ${answerHtml(q)}
         </div>
         ${revealButtonHtml()}`);
-    isQuestionActive = true;
     resetBuzzerBlocks();
-    openBuzzers();
-    startQuestionTimer();
+    openQuestion(q);
 }
 
 // ---------------------------------------------------------------------------
@@ -880,9 +894,10 @@ function renderTiebreakQuestion() {
         const inTie = tiebreak.pending.includes(i);
         t.blocked = !inTie;
         t.blockedLabel = inTie ? '' : 'Départage en cours';
+        t.falseStart = false;
+        t.penaltyUntil = 0;
     });
-    openBuzzers();
-    startQuestionTimer();
+    openQuestion(q);
 }
 
 function tiebreakRandom() {
@@ -1342,8 +1357,9 @@ function lockAllBuzzers() {
 function resolveBuzz(isCorrect) {
     document.getElementById('buzz-popup').style.display = 'none';
     // Double clic, ou ordre de la télécommande arrivé après coup : rien à valider
-    if (!currentBuzzedTeam || !getTeam(currentBuzzedTeam)) { currentBuzzedTeam = null; return; }
+    if (!currentBuzzedTeam || !getTeam(currentBuzzedTeam)) { currentBuzzedTeam = null; stopAnswerTimer(); return; }
     takeUndoSnapshot();
+    stopAnswerTimer(); // Même si le temps est écoulé, l'animateur peut valider la réponse
 
     if (isCorrect) {
         // BONNE RÉPONSE
@@ -1412,6 +1428,7 @@ function undoLast() {
     if (!s || s.screen !== currentScreen || s.qIndex !== currentQuestionIndex) { refreshUndoButton(); return; }
 
     document.getElementById('buzz-popup').style.display = 'none';
+    stopAnswerTimer();
     s.scores.forEach(([name, score]) => { const t = getTeam(name); if (t) t.score = score; });
     updateScoreboard();
     if (s.tiebreak) tiebreak = s.tiebreak;
@@ -1535,6 +1552,8 @@ function timerChanged() {
 function renderTimer() {
     const el = document.getElementById('q-timer');
     if (!el) return;
+    if (readingPhase) { renderReading(); return; }
+    el.classList.remove('reading');
     if (!qTimer.total) { el.hidden = true; return; }
     const rem = timerRemainingMs();
     el.hidden = false;
@@ -1543,6 +1562,219 @@ function renderTimer() {
     el.classList.toggle('low', !qTimer.expired && rem <= 5000);
     el.classList.toggle('paused', !qTimer.running && !qTimer.expired);
     el.classList.toggle('expired', qTimer.expired);
+}
+
+// ---------------------------------------------------------------------------
+// LECTURE DE LA QUESTION ET FAUX DÉPART (option, qualifications et départage)
+// ---------------------------------------------------------------------------
+// Temps de lecture estimé d'après la longueur du texte (environ 15 caractères par seconde)
+function readingDurationMs(q) {
+    const div = document.createElement('div');
+    div.innerHTML = q && q.q ? q.q : '';
+    const length = (div.textContent || '').trim().length;
+    return Math.round(Math.min(15000, Math.max(3000, 1500 + length * 55)));
+}
+
+// Ouvre une question aux buzzers : directement, ou après le temps de lecture si le faux départ est activé
+function openQuestion(q) {
+    cancelReadingPhase();
+    if (!readSettings().falseStart || isRestoring) {
+        openBuzzers();
+        startQuestionTimer();
+        return;
+    }
+    isQuestionActive = false;
+    currentBuzzedTeam = null;
+    buzzQueue = [];
+    const duration = readingDurationMs(q);
+    readingPhase = {
+        start: performance.now(), duration,
+        timeout: setTimeout(endReadingPhase, duration),
+        tick: setInterval(renderReading, 200)
+    };
+    renderReading();
+    Object.keys(connections).forEach(sendStateTo); // « Écoutez la question… »
+    syncMaster();
+}
+
+function readingRemainingMs() {
+    return readingPhase ? Math.max(0, readingPhase.duration - (performance.now() - readingPhase.start)) : 0;
+}
+
+function cancelReadingPhase() {
+    if (!readingPhase) return;
+    clearTimeout(readingPhase.timeout);
+    clearInterval(readingPhase.tick);
+    readingPhase = null;
+}
+
+// Fin de la lecture (ou touche O / bouton de la télécommande) : on ouvre les buzzers
+function endReadingPhase() {
+    if (!readingPhase) return;
+    cancelReadingPhase();
+    // Faux départ en mode doux : ces équipes attendent encore un peu avant de pouvoir buzzer
+    const until = Date.now() + FALSE_START_PENALTY_MS;
+    teams.forEach(t => { if (t.falseStart && !t.blocked) t.penaltyUntil = until; });
+    openBuzzers();
+    startQuestionTimer();
+    syncMaster();
+}
+
+function renderReading() {
+    const el = document.getElementById('q-timer');
+    if (!el || !readingPhase) return;
+    el.hidden = false;
+    el.classList.remove('low', 'paused', 'expired');
+    el.classList.add('reading');
+    el.querySelector('.q-timer-fill').style.transform = `scaleX(${(readingRemainingMs() / readingPhase.duration).toFixed(4)})`;
+    el.querySelector('.q-timer-num').textContent = 'Lecture';
+}
+
+// Appelé par network.js quand une équipe buzze pendant la lecture
+function onFalseStart(teamName) {
+    const team = getTeam(teamName);
+    if (!team) return;
+    team.falseStart = true;
+    if (readSettings().falseStart === 2) {
+        team.blocked = true;
+        team.blockedLabel = 'Faux départ';
+    }
+    showToast(`Faux départ : ${team.emoji} ${team.name}`);
+    syncMaster();
+}
+
+let toastTimer = null;
+function showToast(text) {
+    const el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = text;
+    el.classList.remove('show');
+    void el.offsetWidth; // relance l'animation
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+// ---------------------------------------------------------------------------
+// TEMPS POUR RÉPONDRE APRÈS UN BUZZ (toujours actif)
+// À la fin du temps rien n'est automatique : l'animateur peut encore valider ou refuser.
+// ---------------------------------------------------------------------------
+const aTimer = { total: 0, deadline: 0, handle: null, expired: false, team: null };
+
+function answerRemainingMs() {
+    if (!aTimer.total || aTimer.expired) return 0;
+    return Math.max(0, aTimer.deadline - performance.now());
+}
+
+// Appelé par network.js quand une équipe prend la main
+function startAnswerTimer(teamName) {
+    clearInterval(aTimer.handle);
+    aTimer.total = readSettings().answerTime;
+    aTimer.deadline = performance.now() + aTimer.total * 1000;
+    aTimer.expired = false;
+    aTimer.team = teamName;
+    aTimer.handle = setInterval(tickAnswerTimer, 200);
+    answerTimerChanged();
+}
+
+function stopAnswerTimer() {
+    clearInterval(aTimer.handle);
+    const wasShown = aTimer.total > 0;
+    Object.assign(aTimer, { total: 0, deadline: 0, handle: null, expired: false, team: null });
+    if (wasShown) answerTimerChanged();
+}
+
+function tickAnswerTimer() {
+    if (answerRemainingMs() > 0) { renderAnswerTimer(); return; }
+    clearInterval(aTimer.handle);
+    aTimer.handle = null;
+    aTimer.expired = true;
+    answerTimerChanged();
+}
+
+function answerTimerMessage() {
+    return { type: 'answer_timer', team: aTimer.team, total: aTimer.total, remaining: Math.round(answerRemainingMs()), expired: aTimer.expired };
+}
+
+function answerTimerChanged() {
+    renderAnswerTimer();
+    broadcastToTeams(answerTimerMessage());
+    syncMaster();
+}
+
+function renderAnswerTimer() {
+    const el = document.getElementById('buzz-timer');
+    if (!el) return;
+    const popup = document.getElementById('buzz-popup');
+    if (!aTimer.total) { el.hidden = true; if (popup) popup.classList.remove('time-up'); return; }
+    const rem = answerRemainingMs();
+    el.hidden = false;
+    el.querySelector('.buzz-timer-fill').style.transform = `scaleX(${(rem / (aTimer.total * 1000)).toFixed(4)})`;
+    el.querySelector('.buzz-timer-num').textContent = aTimer.expired ? 'Temps écoulé' : Math.ceil(rem / 1000) + ' s';
+    el.classList.toggle('expired', aTimer.expired);
+    if (popup) popup.classList.toggle('time-up', aTimer.expired);
+}
+
+// ---------------------------------------------------------------------------
+// RETIRER UNE ÉQUIPE (depuis la télécommande, en cas de souci)
+// ---------------------------------------------------------------------------
+function removeTeam(teamName) {
+    const idx = teams.findIndex(t => t.name === teamName);
+    if (idx === -1) return;
+    const team = teams[idx];
+
+    // 1. Le téléphone est prévenu et ne pourra pas revenir tout seul dans l'équipe
+    if (team.playerId && !removedPlayerIds.includes(team.playerId)) removedPlayerIds.push(team.playerId);
+    const conn = connections[teamName];
+    if (conn) {
+        safeSend(conn, { type: 'removed' });
+        conn._teamName = null;
+        setTimeout(() => { try { conn.close(); } catch (e) { } }, 500);
+    }
+    delete connections[teamName];
+    delete teamNet[teamName];
+
+    // 2. Retrait de la liste (les autres équipes gardent leur ordre de passage)
+    teams.splice(idx, 1);
+    if (!availableEmojis.includes(team.emoji) && SPACE_EMOJIS.includes(team.emoji)) availableEmojis.push(team.emoji);
+    const shift = i => (i > idx ? i - 1 : i);
+    undoSnapshot = null;
+
+    const turnEntry = phase2Order.indexOf(idx);
+    if (turnEntry !== -1 && turnEntry < phase2Turn) phase2Turn--;
+    phase2Order = phase2Order.filter(i => i !== idx).map(shift);
+    const wasActiveP2 = activeTeamIndex === idx;
+    if (activeTeamIndex !== -1) activeTeamIndex = wasActiveP2 ? -1 : shift(activeTeamIndex);
+    // Départage en cours : on le recalcule simplement avec les équipes restantes
+    if (tiebreak && phase2Order.length === 0) tiebreak = null;
+
+    // 3. Si l'équipe avait la main ou attendait, la question continue sans elle
+    buzzQueue = buzzQueue.filter(n => n !== teamName);
+    if (buzzWindow) buzzWindow.entries = buzzWindow.entries.filter(e => e.team !== teamName);
+    if (currentBuzzedTeam === teamName) {
+        currentBuzzedTeam = null;
+        document.getElementById('buzz-popup').style.display = 'none';
+        stopAnswerTimer();
+        if (buzzQueue.length > 0) processNextInQueue();
+        else if (isQuestionActive) {
+            openBuzzers();
+            const btnReveal = document.getElementById('btn-reveal');
+            if (btnReveal) btnReveal.style.display = 'flex';
+            resumeQuestionTimer();
+        }
+    }
+
+    updateScoreboard();
+    renderTeamList();
+
+    // 4. Écrans qui dépendaient de cette équipe
+    if (['tiebreak_intro', 'tiebreak_q'].includes(currentScreen) && !tiebreak) startPhase2Categories();
+    else if (currentScreen === 'p2_cat') startPhase2Categories();
+    else if (currentScreen === 'p2_q' && wasActiveP2) startPhase2Categories(); // Le thème reste disponible
+    else saveGameState();
+
+    showToast(`Équipe retirée : ${team.name}`);
+    syncMaster();
 }
 
 // ---------------------------------------------------------------------------
@@ -1562,6 +1794,8 @@ function handleMasterCommand(data) {
     }
     else if (data.action === 'undo') undoLast();
     else if (data.action === 'toggleTimer') toggleTimer();
+    else if (data.action === 'openNow') endReadingPhase();
+    else if (data.action === 'removeTeam' && typeof data.teamName === 'string') removeTeam(data.teamName);
     else if (data.action === 'p3_down') simulateSpace(true);
     else if (data.action === 'p3_up') simulateSpace(false);
     else if (data.action === 'selectCategory') selectCategory(data.category, data.teamIndex);
@@ -1632,6 +1866,9 @@ function syncMaster() {
         p2Cats: p2Cats, currentChoosingTeam: currentChoosingTeam, choosingTeamName: choosingTeamName,
         canUndo: !!undoSnapshot,
         timer: timerMessage(),
+        answerTimer: answerTimerMessage(),
+        reading: readingPhase ? { remaining: Math.round(readingRemainingMs()), duration: readingPhase.duration } : null,
+        falseStarts: teams.filter(t => t.falseStart).map(t => t.name),
         practice: practiceMode,
 
         teamsList: teams.map(t => ({ name: t.name, score: t.score, emoji: t.emoji, online: !isTeamOffline(t.name) })),

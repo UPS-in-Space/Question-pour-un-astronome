@@ -41,7 +41,25 @@ Minuteur :
 - Pas de minuteur au jeu décisif (le texte se dévoile à la main).
 - Pause / reprise : touche T sur l'écran de jeu, ou bouton « Pause minuteur » sur la télécommande.
 
+Temps pour répondre (toujours actif) :
+- Après un buzz, l'équipe a 5 secondes pour répondre (réglage « Secondes pour répondre », de 3 à 30).
+- Le décompte s'affiche sur l'écran, sur les téléphones et sur la télécommande.
+- À la fin du temps, rien n'est automatique : « Temps écoulé » s'affiche, et l'animateur choisit encore Vrai ou Faux
+  (il peut donc valider une réponse donnée juste à temps).
+
+Faux départ (option, désactivée par défaut, réglable depuis la télécommande) :
+- En qualifications et au départage, les buzzers ne s'ouvrent qu'après un temps de lecture calculé d'après la longueur
+  de la question (de 3 à 15 secondes). Le téléphone affiche « Écoutez » pendant ce temps.
+- Appuyer pendant la lecture = faux départ (message sur l'écran et le téléphone) :
+  - Doux : l'équipe ne peut buzzer que 2 secondes après l'ouverture.
+  - Strict : l'équipe est bloquée pour toute la question.
+- Ouvrir les buzzers plus tôt : bouton « Ouvrir les buzzers » sur la télécommande, ou touche O sur l'écran de jeu.
+- Pas de lecture pour le vol de la manche 2 ni pour le jeu décisif.
+
 Animateur :
+- Retirer une équipe (en cas de souci) : télécommande > Scores > ✕ puis « Retirer ? » dans les 4 secondes.
+  Le téléphone de l'équipe revient à l'accueil et ne se reconnecte pas tout seul (il peut rejoindre la partie volontairement).
+  Si l'équipe avait la main, la question continue sans elle ; en manche 2, on passe à l'équipe suivante.
 - Annuler la décision : après un « Vrai » ou « Faux », le bouton « Annuler la décision » (écran, télécommande, ou Ctrl + Z)
   remet les points et la question comme avant ce choix. Une seule décision, et seulement tant qu'on est sur la même question.
 - Les téléphones affichent le score et le rang de l'équipe pendant la partie.

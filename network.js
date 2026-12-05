@@ -170,6 +170,8 @@ function handleJoin(conn, data) {
     const name = typeof data.teamName === 'string' ? data.teamName.trim().slice(0, 15) : '';
     const playerId = typeof data.playerId === 'string' ? data.playerId.slice(0, 64) : '';
     if (!name || !playerId) return rejectJoin(conn, 'invalid');
+    // Équipe retirée par l'animateur : ce téléphone ne revient pas tout seul
+    if (typeof removedPlayerIds !== 'undefined' && removedPlayerIds.includes(playerId)) return rejectJoin(conn, 'removed');
 
     // 1. Ce téléphone est déjà connu : c'est une reconnexion (quel que soit le nom tapé)
     let team = teams.find(t => t.playerId === playerId);
@@ -290,6 +292,9 @@ function stateMessageFor(teamName) {
         const active = activeTeamIndex !== -1 ? teams[activeTeamIndex] : null;
         return active ? { type: 'lock', winner: active.name, hand: true } : lock('Écoutez bien...');
     }
+    // Lecture de la question (option faux départ) : le bouton reste appuyable… à vos risques
+    if (typeof readingPhase !== 'undefined' && readingPhase) return team.falseStart ? lock('Faux départ !') : { type: 'listen' };
+    if (team.penaltyUntil && team.penaltyUntil > Date.now()) return lock('Faux départ : patientez…');
     if (!isQuestionActive) return lock("Regardez l'écran");
     return { type: 'unlock' };
 }
@@ -312,12 +317,25 @@ function openBuzzers() {
     if (typeof isRestoring !== 'undefined' && isRestoring) return;
     Object.keys(connections).forEach(teamName => {
         const team = getTeam(teamName);
+        if (team && !team.blocked && team.penaltyUntil > Date.now()) {
+            // Faux départ (mode doux) : le buzzer s'ouvre un peu plus tard pour cette équipe
+            sendToTeam(teamName, { type: 'lock', winner: 'Faux départ : patientez…' });
+            setTimeout(() => sendStateTo(teamName), team.penaltyUntil - Date.now() + 50);
+            return;
+        }
         sendToTeam(teamName, team && team.blocked ? { type: 'lock', winner: team.blockedLabel || 'Bloqué' } : { type: 'unlock' });
     });
 }
 
 function handleIncomingBuzz(teamName, conn) {
     const team = getTeam(teamName);
+    // Buzz pendant la lecture de la question : faux départ
+    if (team && typeof readingPhase !== 'undefined' && readingPhase) {
+        if (!team.blocked && !team.falseStart && typeof onFalseStart === 'function') onFalseStart(teamName);
+        sendStateTo(teamName);
+        return;
+    }
+    if (team && team.penaltyUntil > Date.now()) { sendStateTo(teamName); return; }
     // Buzz refusé ou en double : on renvoie l'état réel pour ne pas laisser le téléphone sur « ENVOI… »
     if (!isQuestionActive || !team || team.blocked || currentBuzzedTeam === teamName || isWaitingInBuzzQueue(teamName)) {
         sendStateTo(teamName);
@@ -375,6 +393,8 @@ function triggerBuzzPopup(teamName) {
     if (btnReveal) btnReveal.style.display = 'none';
     // Le minuteur s'arrête pendant que l'équipe répond
     if (typeof pauseQuestionTimer === 'function') pauseQuestionTimer();
+    // Compte à rebours pour répondre
+    if (typeof startAnswerTimer === 'function') startAnswerTimer(teamName);
 
     broadcastToTeams({ type: 'lock', winner: teamName, hand: true });
     // Les équipes en file d'attente gardent leur message « en attente »
@@ -390,5 +410,5 @@ function triggerBuzzPopup(teamName) {
 }
 
 function resetBuzzerBlocks() {
-    teams.forEach(t => { t.blocked = false; t.blockedLabel = ''; });
+    teams.forEach(t => { t.blocked = false; t.blockedLabel = ''; t.falseStart = false; t.penaltyUntil = 0; });
 }

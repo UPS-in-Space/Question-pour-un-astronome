@@ -9,6 +9,8 @@ let sendingTimer = null;
 
 // Minuteur de la question (compté localement entre deux messages de l'écran)
 const bzTimer = { total: 0, remaining: 0, running: false, deadline: 0, expired: false, handle: null };
+// Temps pour répondre après un buzz (prioritaire sur le minuteur de la question)
+const bzAnswer = { total: 0, deadline: 0, expired: false, team: null, handle: null };
 
 // Identifiant unique et permanent de ce téléphone : permet de retrouver son équipe
 // après une coupure, même si le nom est retapé différemment.
@@ -76,6 +78,7 @@ function resetToLogin(errorMessage) {
     storageRemove(SESSION_KEY);
     document.body.className = '';
     handleTimer({ total: 0 });
+    handleAnswerTimer({ total: 0 });
     document.getElementById('bz-score').hidden = true;
     document.getElementById('buzzer-screen').style.display = 'none';
     document.getElementById('podium-screen').style.display = 'none';
@@ -132,6 +135,7 @@ function handleData(data) {
         }
     }
     else if (data.type === 'join_rejected') {
+        if (data.reason === 'removed') { teamRemoved(); return; }
         const messages = {
             name_taken: "Ce nom d'équipe est déjà utilisé par un autre téléphone. Choisissez-en un autre.",
             invalid: "Nom d'équipe invalide."
@@ -155,11 +159,27 @@ function handleData(data) {
             // hand = true : « winner » est le nom de l'équipe qui a la main
             document.getElementById('status-text').innerText = data.hand ? text + ' a la main' : text.replace(/^⏳\s*/, '');
             if (text.startsWith('⏳')) setBuzzerLocked('Reçu', 'En attente');
+            else if (text.startsWith('Faux départ')) {
+                setBuzzer('buzzer-locked buzzer-false-start', 'Faux départ', text.includes('patientez') ? 'Patientez' : 'Trop tôt !');
+                if (navigator.vibrate) navigator.vibrate([300, 80, 300]);
+            }
             else setBuzzerLocked('Bloqué');
         }
     }
     else if (data.type === 'timer') {
         handleTimer(data);
+    }
+    else if (data.type === 'answer_timer') {
+        handleAnswerTimer(data);
+    }
+    else if (data.type === 'listen') {
+        // Lecture de la question : appuyer maintenant est un faux départ
+        clearTimeout(sendingTimer);
+        setBuzzer('buzzer-listen', 'Écoutez', 'Attendez la fin');
+        document.getElementById('status-text').innerText = 'Écoutez la question…';
+    }
+    else if (data.type === 'removed') {
+        teamRemoved();
     }
     else if (data.type === 'score') {
         const el = document.getElementById('bz-score');
@@ -174,6 +194,7 @@ function handleData(data) {
     }
     else if (data.type === 'podium_result') {
         handleTimer({ total: 0 });
+        handleAnswerTimer({ total: 0 });
         document.getElementById('buzzer-screen').style.display = 'none';
         const podScreen = document.getElementById('podium-screen');
         const alreadyShown = podScreen.style.display === 'flex';
@@ -201,9 +222,40 @@ function handleTimer(d) {
     renderBzTimer();
 }
 
+function handleAnswerTimer(d) {
+    clearInterval(bzAnswer.handle);
+    bzAnswer.handle = null;
+    bzAnswer.total = Number(d.total) || 0;
+    bzAnswer.expired = !!d.expired;
+    bzAnswer.team = typeof d.team === 'string' ? d.team : null;
+    bzAnswer.deadline = performance.now() + Math.max(0, Number(d.remaining) || 0);
+    if (bzAnswer.total && !bzAnswer.expired) bzAnswer.handle = setInterval(renderBzTimer, 200);
+    renderBzTimer();
+}
+
+// Équipe retirée par l'animateur : nouvel identifiant pour pouvoir rejouer volontairement
+function teamRemoved() {
+    storageSet(PLAYER_ID_KEY, randomId());
+    resetToLogin("Votre équipe a été retirée de la partie par l'animateur. Vous pouvez rejoindre la partie avec un nom d'équipe.");
+}
+
 function renderBzTimer() {
     const wrap = document.getElementById('buzzer-wrapper');
     const num = document.getElementById('bz-timer');
+    // Une équipe a la main : on affiche son temps pour répondre
+    if (bzAnswer.total) {
+        const rem = bzAnswer.expired ? 0 : Math.max(0, bzAnswer.deadline - performance.now());
+        const mine = bzAnswer.team === myTeamName;
+        wrap.style.setProperty('--p', (rem / (bzAnswer.total * 1000)).toFixed(4));
+        wrap.classList.add('has-timer', 'timer-answer');
+        wrap.classList.remove('timer-paused');
+        wrap.classList.toggle('timer-low', !bzAnswer.expired);
+        wrap.classList.toggle('timer-expired', bzAnswer.expired);
+        num.hidden = false;
+        num.textContent = bzAnswer.expired ? 'Temps écoulé' : (mine ? 'Répondez : ' : 'Réponse : ') + Math.ceil(rem / 1000) + ' s';
+        return;
+    }
+    wrap.classList.remove('timer-answer');
     if (!bzTimer.total) {
         wrap.classList.remove('has-timer', 'timer-low', 'timer-paused', 'timer-expired');
         num.hidden = true;
@@ -233,7 +285,7 @@ function setBuzzerLocked(label, sub) { setBuzzer('buzzer-locked', label, sub); }
 function triggerBuzz(e) {
     if (e) e.preventDefault();
     const btn = document.getElementById('big-buzzer');
-    if (!client || !btn.classList.contains('buzzer-ready')) return;
+    if (!client || !(btn.classList.contains('buzzer-ready') || btn.classList.contains('buzzer-listen'))) return;
 
     if (client.send({ type: 'buzz' })) {
         // Rendu immédiat pour la sensation de vitesse avant même le retour réseau

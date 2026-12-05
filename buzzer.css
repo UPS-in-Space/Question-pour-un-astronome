@@ -207,3 +207,16 @@ body[class^="rank-"] .decor { display: none; }
     .status-highlight { font-size: 3rem; }
     .login-card { max-width: 440px; padding: 2rem; }
 }
+
+/* Lecture de la question (option faux départ) : appuyer maintenant est pénalisé */
+.buzzer-listen {
+    background: var(--surface-2); color: var(--slate-light);
+    box-shadow: inset 0 0 0 3px var(--slate);
+}
+.buzzer-listen .bz-label { font-size: calc(var(--size) * 0.14); }
+.buzzer-listen:active { transform: scale(0.96); }
+.buzzer-false-start { background: var(--ko); color: #3A1310; box-shadow: none; }
+.buzzer-false-start .bz-label { font-size: calc(var(--size) * 0.11); }
+/* Temps pour répondre */
+.buzzer-wrapper.timer-answer { --ring: var(--sun); }
+.buzzer-wrapper.timer-answer.timer-expired { --ring: var(--ko); }

@@ -1,6 +1,13 @@
 const MASTER_SESSION_KEY = 'qpa_master_session';
 let client=null, canSkip=false, p3PointerDown=false, transitionAction=null, transitionAlt=null;
-const SETTING_KEYS = ['p1', 'p2', 'p3', 'p2max', 'timer'];
+const SETTING_KEYS = ['p1', 'p2', 'p3', 'p2max', 'timer', 'answerTime', 'falseStart'];
+// Temps pour répondre de l'équipe qui a la main
+const mAnswer = { total: 0, deadline: 0, expired: false, handle: null };
+// Lecture de la question en cours (option faux départ)
+const mReading = { duration: 0, deadline: 0, handle: null };
+// Retrait d'équipe : il faut appuyer deux fois (la 2e dans les 4 secondes)
+let pendingRemoval = null;
+let lastSync = null;
 
 // Minuteur de la question (compté localement entre deux synchronisations)
 const mTimer = { total: 0, remaining: 0, running: false, deadline: 0, expired: false, handle: null };
@@ -122,10 +129,102 @@ function renderTimer(){
     el.className = 'm-timer' + (mTimer.expired ? ' expired' : (!mTimer.running ? ' paused' : (rem <= 5000 ? ' low' : '')));
 }
 
+function updateAnswerTimer(t){
+    clearInterval(mAnswer.handle); mAnswer.handle=null;
+    mAnswer.total = (t && Number(t.total)) || 0;
+    mAnswer.expired = !!(t && t.expired);
+    mAnswer.deadline = performance.now() + ((t && Number(t.remaining)) || 0);
+    if (mAnswer.total && !mAnswer.expired) mAnswer.handle = setInterval(renderAnswerTimer, 200);
+    renderAnswerTimer();
+}
+
+function renderAnswerTimer(){
+    const el=document.getElementById('buzz-overlay-timer');
+    const sheet=document.querySelector('#buzz-overlay .sheet');
+    if(!mAnswer.total){ el.hidden=true; sheet.classList.remove('time-up'); return; }
+    const rem = mAnswer.expired ? 0 : Math.max(0, mAnswer.deadline - performance.now());
+    el.hidden=false;
+    el.textContent = mAnswer.expired ? 'Temps écoulé : vous pouvez quand même valider' : Math.ceil(rem/1000) + ' s pour répondre';
+    el.classList.toggle('expired', mAnswer.expired);
+    sheet.classList.toggle('time-up', mAnswer.expired);
+}
+
+function updateReading(r){
+    clearInterval(mReading.handle); mReading.handle=null;
+    mReading.duration = (r && Number(r.duration)) || 0;
+    mReading.deadline = performance.now() + ((r && Number(r.remaining)) || 0);
+    if (mReading.duration) mReading.handle = setInterval(renderReading, 250);
+    renderReading();
+}
+
+function renderReading(){
+    if(!mReading.duration) return;
+    const el=document.getElementById('m-timer');
+    const rem=Math.max(0, mReading.deadline - performance.now());
+    el.hidden=false;
+    el.className='m-timer reading';
+    el.textContent='Lecture ' + Math.ceil(rem/1000) + ' s';
+}
+
+function requestRemoveTeam(name){
+    if (pendingRemoval && pendingRemoval.name === name && Date.now() < pendingRemoval.until) {
+        pendingRemoval = null;
+        if (client && client.send({ type: 'master_cmd', action: 'removeTeam', teamName: name }) && navigator.vibrate) navigator.vibrate([40, 60, 40]);
+    } else {
+        pendingRemoval = { name, until: Date.now() + 4000 };
+        setTimeout(() => { if (pendingRemoval && Date.now() >= pendingRemoval.until) { pendingRemoval = null; if (lastSync) renderScoreList(lastSync.teamsList); } }, 4100);
+    }
+    if (lastSync) renderScoreList(lastSync.teamsList);
+}
+
+function renderScoreList(teamsList){
+    if(!teamsList) return;
+    const sList = document.getElementById('score-list');
+    sList.innerHTML = '';
+    const sorted = [...teamsList].sort((a,b)=>b.score-a.score);
+    sorted.forEach(t => {
+        // Construit avec le DOM (et pas innerHTML) : un nom comme « L'Étoile » ne casse rien
+        const row = document.createElement('div');
+        row.className = 'score-row';
+
+        const name = document.createElement('span');
+        name.className = 'score-name' + (t.online === false ? ' offline' : '');
+        name.textContent = t.name;
+
+        const pts = document.createElement('span');
+        pts.className = 'score-pts';
+        pts.textContent = t.score;
+
+        const btns = document.createElement('div');
+        btns.className = 'score-btns';
+        [[-1, 'minus', '−1'], [1, 'plus', '+1']].forEach(([delta, cls, label]) => {
+            const b = document.createElement('button');
+            b.className = 'btn-tiny ' + cls;
+            b.textContent = label;
+            b.setAttribute('aria-label', (delta > 0 ? 'Ajouter un point à ' : 'Retirer un point à ') + t.name);
+            b.addEventListener('click', () => sendScoreCmd(t.name, delta));
+            btns.appendChild(b);
+        });
+        const confirming = pendingRemoval && pendingRemoval.name === t.name && Date.now() < pendingRemoval.until;
+        const del = document.createElement('button');
+        del.className = 'btn-tiny remove' + (confirming ? ' confirm' : '');
+        del.textContent = confirming ? 'Retirer ?' : '✕';
+        del.setAttribute('aria-label', confirming ? 'Confirmer le retrait de ' + t.name : "Retirer l'équipe " + t.name);
+        del.addEventListener('click', () => requestRemoveTeam(t.name));
+        btns.appendChild(del);
+        row.classList.toggle('removing', !!confirming);
+        row.append(name, pts, btns);
+        sList.appendChild(row);
+    });
+}
+
 function updateMasterUI(data){
+    lastSync = data;
+    updateAnswerTimer(data.answerTimer);
     const names={p1:'Qualifications', p2_q:'À la carte', p3_q:'Jeu décisif', p2_cat:'Choix du thème', tiebreak:'Départage', pre_podium:'Fin de partie', podium:'Classement final'};
     document.getElementById('ui-phase').innerText=(data.practice ? 'Entraînement · ' : '') + (names[data.phase]||'Préparation');
     updateTimer(data.timer);
+    updateReading(data.reading);
     document.getElementById('ui-question').innerHTML=data.question||'En attente…';
     const qImg=document.getElementById('ui-question-img');
     if(typeof data.questionImg==='string' && data.questionImg){
@@ -143,37 +242,7 @@ function updateMasterUI(data){
     }
 
     // Rafraîchir la liste des scores dans la pop-up
-    if(data.teamsList) {
-        const sList = document.getElementById('score-list');
-        sList.innerHTML = '';
-        const sorted = [...data.teamsList].sort((a,b)=>b.score-a.score);
-        sorted.forEach(t => {
-            // Construit avec le DOM (et pas innerHTML) : un nom comme « L'Étoile » ne casse rien
-            const row = document.createElement('div');
-            row.className = 'score-row';
-
-            const name = document.createElement('span');
-            name.className = 'score-name' + (t.online === false ? ' offline' : '');
-            name.textContent = t.name;
-
-            const pts = document.createElement('span');
-            pts.className = 'score-pts';
-            pts.textContent = t.score;
-
-            const btns = document.createElement('div');
-            btns.className = 'score-btns';
-            [[-1, 'minus', '−1'], [1, 'plus', '+1']].forEach(([delta, cls, label]) => {
-                const b = document.createElement('button');
-                b.className = 'btn-tiny ' + cls;
-                b.textContent = label;
-                b.setAttribute('aria-label', (delta > 0 ? 'Ajouter un point à ' : 'Retirer un point à ') + t.name);
-                b.addEventListener('click', () => sendScoreCmd(t.name, delta));
-                btns.appendChild(b);
-            });
-            row.append(name, pts, btns);
-            sList.appendChild(row);
-        });
-    }
+    renderScoreList(data.teamsList);
 
     if(data.settings) {
         SETTING_KEYS.forEach(k => {
@@ -198,7 +267,9 @@ function updateMasterUI(data){
     timerBtn.innerText = mTimer.running ? 'Pause minuteur' : 'Reprendre minuteur';
     document.getElementById('btn-undo').style.display = data.canUndo ? 'inline-flex' : 'none';
     document.getElementById('btn-undo-overlay').style.display = data.canUndo ? 'inline-flex' : 'none';
-    document.getElementById('ctrl-extra').style.display = (showTimerBtn || data.canUndo) && !transitionAction ? 'flex' : 'none';
+    const showOpenNow = !!data.reading;
+    document.getElementById('btn-open-now').style.display = showOpenNow ? 'inline-flex' : 'none';
+    document.getElementById('ctrl-extra').style.display = (showTimerBtn || data.canUndo || showOpenNow) && !transitionAction ? 'flex' : 'none';
 
     if (data.buzzedTeam) {
         document.getElementById('buzz-overlay').style.display='flex';

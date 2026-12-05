@@ -212,3 +212,15 @@ kbd { font: 700 0.85em var(--font-body); padding: 0.1em 0.45em; border-radius: 6
     .m-actions { gap: 0.35rem; }
     .chip-btn { padding: 0.55em 0.8em 0.45em; }
 }
+
+/* --- Temps pour répondre, lecture, retrait d'équipe --- */
+.overlay-timer { margin: -0.6rem 0 1.1rem; color: var(--sun); font-weight: 700; font-size: 1.1rem; }
+.overlay-timer[hidden] { display: none; }
+.overlay-timer.expired { color: var(--ko); }
+.overlay-buzz .sheet.time-up { box-shadow: inset 0 0 0 2px var(--ko); }
+.m-timer.reading { color: var(--slate-light); font-family: var(--font-body); font-weight: 700; font-size: 0.85rem; }
+.btn-tiny.remove { background: transparent; color: var(--muted); width: 2.4rem; }
+.btn-tiny.remove.confirm { width: auto; padding: 0 0.8rem; background: var(--ko); color: #3A1310; font-size: 0.9rem; }
+.score-row.removing { box-shadow: inset 0 0 0 1.5px var(--ko); }
+.field-select { width: 7.5rem !important; text-align: left; cursor: pointer; appearance: auto; padding: 0.55em; }
+#btn-open-now { color: var(--cream); }

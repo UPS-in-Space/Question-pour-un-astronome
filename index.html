@@ -42,6 +42,10 @@
     <div id="buzz-popup" class="buzz-popup" style="display: none;" role="dialog" aria-live="assertive">
         <span class="eyebrow">Buzz !</span>
         <div id="buzz-team-name" class="buzz-team">Équipe</div>
+        <div id="buzz-timer" class="buzz-timer" hidden>
+            <div class="buzz-timer-track"><span class="buzz-timer-fill"></span></div>
+            <span class="buzz-timer-num"></span>
+        </div>
         <div class="buzz-actions">
             <button class="btn btn-ok btn-lg" onclick="resolveBuzz(true)">Bonne réponse</button>
             <button class="btn btn-ko btn-lg" onclick="resolveBuzz(false)">Mauvaise réponse</button>
@@ -63,6 +67,15 @@
         <p class="setting-note">Avec beaucoup d'équipes, chaque thème a moins de questions pour garder une partie courte.</p>
         <h3>Minuteur</h3>
         <label class="setting-row">Secondes pour buzzer (0 = sans) <input type="number" id="cfg-timer" class="field" value="20" min="0" max="120"></label>
+        <label class="setting-row">Secondes pour répondre <input type="number" id="cfg-answerTime" class="field" value="5" min="3" max="30"></label>
+        <label class="setting-row">Faux départ
+            <select id="cfg-falseStart" class="field field-select">
+                <option value="0">Désactivé</option>
+                <option value="1">Doux</option>
+                <option value="2">Strict</option>
+            </select>
+        </label>
+        <p class="setting-note">Faux départ : les buzzers s'ouvrent après le temps de lecture de la question. Doux : 2 s de pénalité. Strict : bloqué pour la question.</p>
         <div class="pin-row">
             Code télécommande
             <span id="master-pin-value" class="pin-hidden" onclick="this.classList.toggle('pin-hidden')" title="Cliquer pour afficher / masquer"></span>
@@ -72,6 +85,7 @@
     <!-- Bandeau d'alerte réseau et affichage discret du code télécommande (touche P) -->
     <div id="net-banner" style="display: none;"></div>
     <div id="pin-overlay" style="display: none;"></div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <!-- 1. Librairies (copiées en local : pas de dépendance aux CDN le jour J) -->
     <script src="vendor/peerjs.min.js"></script>
