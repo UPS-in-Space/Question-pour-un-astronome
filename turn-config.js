@@ -16,4 +16,4 @@
 // Laissé vide : le jeu fonctionne sans relais TURN (STUN seul). Ça passe sur un
 // Wi-Fi « normal », mais pas sur les réseaux publics restrictifs ni sur certaines 4G.
 // ---------------------------------------------------------------------------
-const TURN_CREDENTIALS_URL = "";
+const TURN_CREDENTIALS_URL = "https://astro-turn.lxskingstar.workers.dev";
