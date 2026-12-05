@@ -281,8 +281,9 @@ function stateMessageFor(teamName) {
     if (['home', 'teams', 'rules'].includes(screen)) return lock('En attente du début…');
     if (screen === 'pre_podium') return lock('Fin du jeu !');
     if (screen === 'p2_cat') return lock('Choix du thème...');
+    if (screen === 'tiebreak_intro') return lock('Égalité : départage…');
     if (currentBuzzedTeam === teamName) return { type: 'lock', winner: teamName, hand: true };
-    if (team.blocked) return lock('Bloqué');
+    if (team.blocked) return lock(team.blockedLabel || 'Bloqué');
     if (isWaitingInBuzzQueue(teamName)) return lock('⏳ Buzz reçu, en attente…');
     if (currentBuzzedTeam) return { type: 'lock', winner: currentBuzzedTeam, hand: true };
     if (currentPhase === 'p2_q' && !isQuestionActive && !isAnswerRevealed) {
@@ -293,7 +294,11 @@ function stateMessageFor(teamName) {
     return { type: 'unlock' };
 }
 
-function sendStateTo(teamName) { sendToTeam(teamName, stateMessageFor(teamName)); }
+function sendStateTo(teamName) {
+    sendToTeam(teamName, stateMessageFor(teamName));
+    // Score, rang et minuteur (définis par index.js)
+    if (typeof extraStateMessagesFor === 'function') extraStateMessagesFor(teamName).forEach(m => sendToTeam(teamName, m));
+}
 
 // ---------------------------------------------------------------------------
 // Buzzers
@@ -303,9 +308,11 @@ function openBuzzers() {
     currentBuzzedTeam = null;
     buzzQueue = [];
     if (buzzWindow) { clearTimeout(buzzWindow.timer); buzzWindow = null; }
+    // Annulation en cours : l'état réel des téléphones est renvoyé à la fin
+    if (typeof isRestoring !== 'undefined' && isRestoring) return;
     Object.keys(connections).forEach(teamName => {
         const team = getTeam(teamName);
-        sendToTeam(teamName, team && team.blocked ? { type: 'lock', winner: 'Bloqué' } : { type: 'unlock' });
+        sendToTeam(teamName, team && team.blocked ? { type: 'lock', winner: team.blockedLabel || 'Bloqué' } : { type: 'unlock' });
     });
 }
 
@@ -366,6 +373,8 @@ function triggerBuzzPopup(teamName) {
 
     const btnReveal = document.getElementById('btn-reveal');
     if (btnReveal) btnReveal.style.display = 'none';
+    // Le minuteur s'arrête pendant que l'équipe répond
+    if (typeof pauseQuestionTimer === 'function') pauseQuestionTimer();
 
     broadcastToTeams({ type: 'lock', winner: teamName, hand: true });
     // Les équipes en file d'attente gardent leur message « en attente »
@@ -381,5 +390,5 @@ function triggerBuzzPopup(teamName) {
 }
 
 function resetBuzzerBlocks() {
-    teams.forEach(t => t.blocked = false);
+    teams.forEach(t => { t.blocked = false; t.blockedLabel = ''; });
 }

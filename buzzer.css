@@ -66,11 +66,49 @@ body {
 .status-highlight { font-family: var(--font-title); font-weight: 400; font-size: 2.3rem; color: var(--sun); }
 
 .buzzer-wrapper {
-    --size: min(80vw, 54dvh, 440px);
+    --size: min(78vw, 50dvh, 440px);
+    --ring-gap: calc(var(--size) * 0.05);
+    position: relative;
     width: var(--size); height: var(--size);
     display: flex; align-items: center; justify-content: center;
     flex-shrink: 0;
 }
+
+/* Minuteur : anneau autour du buzzer + secondes restantes */
+.buzzer-wrapper::before {
+    content: ''; position: absolute; inset: calc(var(--ring-gap) * -1); z-index: 0;
+    border-radius: 50%;
+    background: conic-gradient(var(--ring, var(--cream)) calc(var(--p, 0) * 360deg), rgba(250, 240, 201, 0.1) 0);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
+            mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
+    opacity: 0; transition: opacity 0.3s ease;
+    pointer-events: none;
+}
+.buzzer-wrapper.has-timer::before { opacity: 1; }
+.buzzer-wrapper.timer-low { --ring: var(--sun); }
+.buzzer-wrapper.timer-paused::before { opacity: 0.4; }
+.buzzer-wrapper.timer-expired { --ring: var(--ko); }
+.bz-timer {
+    position: absolute; z-index: 2; left: 50%; top: calc(var(--ring-gap) * -1);
+    transform: translate(-50%, -50%);
+    padding: 0.3em 0.9em 0.2em; border-radius: var(--pill);
+    background: var(--navy); box-shadow: inset 0 0 0 1.5px var(--line);
+    color: var(--cream); font-family: var(--font-title); font-size: 1.15rem; line-height: 1.1; white-space: nowrap;
+    pointer-events: none;
+}
+.bz-timer[hidden] { display: none; }
+.timer-low .bz-timer { color: var(--sun); }
+.timer-expired .bz-timer { color: var(--ko); font-family: var(--font-body); font-weight: 700; font-size: 0.95rem; }
+#big-buzzer { position: relative; z-index: 1; }
+
+/* Score et rang de l'équipe */
+.bz-score {
+    padding: 0.35em 1em 0.25em; border-radius: var(--pill);
+    background: var(--surface); color: var(--muted);
+    font-size: 1rem; font-weight: 600;
+}
+.bz-score[hidden] { display: none; }
+.bz-score strong { color: var(--cream); }
 #big-buzzer {
     width: 100%; height: 100%; border-radius: 50%; border: 0; outline: none;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -148,7 +186,7 @@ body[class^="rank-"] .decor { display: none; }
 @media (orientation: landscape) and (max-height: 540px) {
     #buzzer-screen { flex-direction: row; justify-content: center; gap: 6vw; padding-top: calc(48px + env(safe-area-inset-top)); }
     .bz-info { width: auto; max-width: 40vw; }
-    .buzzer-wrapper { --size: min(70dvh, 45vw); }
+    .buzzer-wrapper { --size: min(66dvh, 45vw); }
     #btn-leave { position: fixed; left: 12px; bottom: calc(8px + env(safe-area-inset-bottom)); }
     #login-screen { flex-direction: row; gap: 6vw; }
     .login-logo { width: min(36vw, 300px); }
@@ -164,6 +202,8 @@ body[class^="rank-"] .decor { display: none; }
 @media (min-width: 700px) and (min-height: 700px) {
     #my-team-name { font-size: 2.4rem; }
     #status-text { font-size: 1.7rem; max-width: 32rem; }
+    .bz-score { font-size: 1.25rem; }
+    .bz-timer { font-size: 1.5rem; }
     .status-highlight { font-size: 3rem; }
     .login-card { max-width: 440px; padding: 2rem; }
 }

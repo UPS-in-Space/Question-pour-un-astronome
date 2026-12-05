@@ -44,10 +44,12 @@
     <main id="buzzer-screen" class="screen">
         <div class="bz-info">
             <div id="my-team-name"></div>
+            <div id="bz-score" class="bz-score" hidden></div>
             <div class="status-container"><div id="status-text">En attente…</div></div>
         </div>
 
-        <div class="buzzer-wrapper">
+        <div class="buzzer-wrapper" id="buzzer-wrapper">
+            <span id="bz-timer" class="bz-timer" hidden></span>
             <button id="big-buzzer" class="buzzer-locked" aria-live="polite">
                 <span class="bz-label">Bloqué</span>
             </button>

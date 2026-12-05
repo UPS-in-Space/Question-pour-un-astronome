@@ -7,6 +7,9 @@ let myTeamName = "";
 let joined = false;
 let sendingTimer = null;
 
+// Minuteur de la question (compté localement entre deux messages de l'écran)
+const bzTimer = { total: 0, remaining: 0, running: false, deadline: 0, expired: false, handle: null };
+
 // Identifiant unique et permanent de ce téléphone : permet de retrouver son équipe
 // après une coupure, même si le nom est retapé différemment.
 function getPlayerId() {
@@ -72,6 +75,8 @@ function resetToLogin(errorMessage) {
     joined = false;
     storageRemove(SESSION_KEY);
     document.body.className = '';
+    handleTimer({ total: 0 });
+    document.getElementById('bz-score').hidden = true;
     document.getElementById('buzzer-screen').style.display = 'none';
     document.getElementById('podium-screen').style.display = 'none';
     document.getElementById('login-screen').style.display = 'flex';
@@ -153,7 +158,22 @@ function handleData(data) {
             else setBuzzerLocked('Bloqué');
         }
     }
+    else if (data.type === 'timer') {
+        handleTimer(data);
+    }
+    else if (data.type === 'score') {
+        const el = document.getElementById('bz-score');
+        const score = Number(data.score) || 0;
+        const rank = Number(data.rank) || 1;
+        const rankText = (rank === 1 ? '1er' : rank + 'e') + (data.tied ? ' ex æquo' : '');
+        el.innerHTML = '';
+        const pts = document.createElement('strong');
+        pts.textContent = score + ' pt' + (Math.abs(score) > 1 ? 's' : '');
+        el.append(pts, document.createTextNode(' · ' + rankText + (data.total > 1 ? ' sur ' + data.total : '')));
+        el.hidden = false;
+    }
     else if (data.type === 'podium_result') {
+        handleTimer({ total: 0 });
         document.getElementById('buzzer-screen').style.display = 'none';
         const podScreen = document.getElementById('podium-screen');
         const alreadyShown = podScreen.style.display === 'flex';
@@ -167,6 +187,37 @@ function handleData(data) {
         rText.innerText = data.rank === 1 ? '1er !' : data.rank + 'e';
         if(navigator.vibrate && !alreadyShown) navigator.vibrate([100, 100, 100, 100, 300]); // Célébration
     }
+}
+
+function handleTimer(d) {
+    clearInterval(bzTimer.handle);
+    bzTimer.handle = null;
+    bzTimer.total = Number(d.total) || 0;
+    bzTimer.remaining = Math.max(0, Number(d.remaining) || 0);
+    bzTimer.running = !!d.running && bzTimer.total > 0;
+    bzTimer.expired = !!d.expired;
+    bzTimer.deadline = performance.now() + bzTimer.remaining;
+    if (bzTimer.running) bzTimer.handle = setInterval(renderBzTimer, 200);
+    renderBzTimer();
+}
+
+function renderBzTimer() {
+    const wrap = document.getElementById('buzzer-wrapper');
+    const num = document.getElementById('bz-timer');
+    if (!bzTimer.total) {
+        wrap.classList.remove('has-timer', 'timer-low', 'timer-paused', 'timer-expired');
+        num.hidden = true;
+        return;
+    }
+    const rem = bzTimer.running ? Math.max(0, bzTimer.deadline - performance.now()) : bzTimer.remaining;
+    if (bzTimer.running && rem <= 0) { clearInterval(bzTimer.handle); bzTimer.handle = null; }
+    wrap.style.setProperty('--p', (rem / (bzTimer.total * 1000)).toFixed(4));
+    wrap.classList.add('has-timer');
+    wrap.classList.toggle('timer-low', !bzTimer.expired && rem <= 5000);
+    wrap.classList.toggle('timer-paused', !bzTimer.running && !bzTimer.expired);
+    wrap.classList.toggle('timer-expired', bzTimer.expired);
+    num.hidden = false;
+    num.textContent = bzTimer.expired ? 'Temps écoulé' : Math.ceil(rem / 1000) + ' s';
 }
 
 function setBuzzer(stateClass, label, sub) {

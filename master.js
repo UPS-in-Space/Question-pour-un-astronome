@@ -1,5 +1,9 @@
 const MASTER_SESSION_KEY = 'qpa_master_session';
-let client=null, canSkip=false, p3PointerDown=false, transitionAction=null;
+let client=null, canSkip=false, p3PointerDown=false, transitionAction=null, transitionAlt=null;
+const SETTING_KEYS = ['p1', 'p2', 'p3', 'p2max', 'timer'];
+
+// Minuteur de la question (compté localement entre deux synchronisations)
+const mTimer = { total: 0, remaining: 0, running: false, deadline: 0, expired: false, handle: null };
 
 window.addEventListener('load', () => {
     const saved = storageGet(MASTER_SESSION_KEY);
@@ -89,17 +93,45 @@ function updateSkipButton(){
     btn.disabled=!canSkip; note.innerText = canSkip ? "Réponse révélée : passez à la suite." : "Révélez d'abord la réponse.";
 }
 
-function requestTransition(){
-    if(!transitionAction) return;
-    const action=transitionAction; transitionAction=null;
+function requestTransition(useAlt=false){
+    const action = useAlt ? (transitionAlt && transitionAlt.action) : transitionAction;
+    if(!action) return;
+    transitionAction=null; transitionAlt=null;
     document.getElementById('btn-phase-transition').disabled=true;
+    document.getElementById('btn-phase-alt').disabled=true;
     sendCmd(action);
 }
 
+function updateTimer(t){
+    clearInterval(mTimer.handle); mTimer.handle=null;
+    mTimer.total = (t && Number(t.total)) || 0;
+    mTimer.remaining = (t && Number(t.remaining)) || 0;
+    mTimer.running = !!(t && t.running) && mTimer.total > 0;
+    mTimer.expired = !!(t && t.expired);
+    mTimer.deadline = performance.now() + mTimer.remaining;
+    if (mTimer.running) mTimer.handle = setInterval(renderTimer, 250);
+    renderTimer();
+}
+
+function renderTimer(){
+    const el=document.getElementById('m-timer');
+    if(!mTimer.total){ el.hidden=true; return; }
+    const rem = mTimer.running ? Math.max(0, mTimer.deadline - performance.now()) : mTimer.remaining;
+    el.hidden=false;
+    el.textContent = mTimer.expired ? 'Temps écoulé' : Math.ceil(rem/1000) + ' s' + (mTimer.running ? '' : ' · pause');
+    el.className = 'm-timer' + (mTimer.expired ? ' expired' : (!mTimer.running ? ' paused' : (rem <= 5000 ? ' low' : '')));
+}
+
 function updateMasterUI(data){
-    const names={p1:'Qualifications', p2_q:'À la carte', p3_q:'Jeu décisif', p2_cat:'Choix du thème', pre_podium:'Fin de partie', podium:'Classement final'};
-    document.getElementById('ui-phase').innerText=names[data.phase]||'Préparation';
+    const names={p1:'Qualifications', p2_q:'À la carte', p3_q:'Jeu décisif', p2_cat:'Choix du thème', tiebreak:'Départage', pre_podium:'Fin de partie', podium:'Classement final'};
+    document.getElementById('ui-phase').innerText=(data.practice ? 'Entraînement · ' : '') + (names[data.phase]||'Préparation');
+    updateTimer(data.timer);
     document.getElementById('ui-question').innerHTML=data.question||'En attente…';
+    const qImg=document.getElementById('ui-question-img');
+    if(typeof data.questionImg==='string' && data.questionImg){
+        if(qImg.getAttribute('src')!==data.questionImg){ qImg.onerror=()=>{ qImg.hidden=true; }; qImg.src=data.questionImg; }
+        qImg.hidden=false;
+    } else { qImg.hidden=true; qImg.removeAttribute('src'); }
     document.getElementById('ui-answer').innerHTML=data.answer||'••••••••';
 
     const descBox=document.getElementById('ui-answer-description');
@@ -144,21 +176,29 @@ function updateMasterUI(data){
     }
 
     if(data.settings) {
-        const ep1 = document.getElementById('master-cfg-p1');
-        const ep2 = document.getElementById('master-cfg-p2');
-        const ep3 = document.getElementById('master-cfg-p3');
-        if (document.activeElement !== ep1) ep1.value = data.settings.p1;
-        if (document.activeElement !== ep2) ep2.value = data.settings.p2;
-        if (document.activeElement !== ep3) ep3.value = data.settings.p3;
+        SETTING_KEYS.forEach(k => {
+            const el = document.getElementById('master-cfg-' + k);
+            if (el && document.activeElement !== el && data.settings[k] !== undefined) el.value = data.settings[k];
+        });
     }
 
     const answerRevealed = data.answerRevealed===true || data.canSkip===true;
-    canSkip = answerRevealed && ['p1','p2_q','p3_q'].includes(data.phase);
+    canSkip = answerRevealed && ['p1','p2_q','p3_q','tiebreak'].includes(data.phase);
 
     ['ctrl-standard', 'phase-transition', 'ctrl-p2', 'ctrl-p2-cat', 'ctrl-p3', 'buzz-overlay'].forEach(id => { document.getElementById(id).style.display = 'none'; });
     document.getElementById('btn-reveal').style.display = answerRevealed ? 'none' : 'flex';
 
     transitionAction = data.transitionAction || null;
+    transitionAlt = data.transitionAlt || null;
+
+    // Minuteur et annulation, sous les commandes
+    const showTimerBtn = mTimer.total > 0 && !mTimer.expired && !data.buzzedTeam;
+    const timerBtn = document.getElementById('btn-timer');
+    timerBtn.style.display = showTimerBtn ? 'inline-flex' : 'none';
+    timerBtn.innerText = mTimer.running ? 'Pause minuteur' : 'Reprendre minuteur';
+    document.getElementById('btn-undo').style.display = data.canUndo ? 'inline-flex' : 'none';
+    document.getElementById('btn-undo-overlay').style.display = data.canUndo ? 'inline-flex' : 'none';
+    document.getElementById('ctrl-extra').style.display = (showTimerBtn || data.canUndo) && !transitionAction ? 'flex' : 'none';
 
     if (data.buzzedTeam) {
         document.getElementById('buzz-overlay').style.display='flex';
@@ -169,6 +209,9 @@ function updateMasterUI(data){
         document.getElementById('phase-transition-title').innerText=data.transitionTitle||'Transition';
         const tb = document.getElementById('btn-phase-transition');
         tb.innerText=data.transitionLabel||'Continuer'; tb.disabled=false;
+        const alt = document.getElementById('btn-phase-alt');
+        alt.style.display = transitionAlt ? 'flex' : 'none';
+        alt.innerText = transitionAlt ? transitionAlt.label : ''; alt.disabled=false;
     }
     else if (data.phase==='p2_cat' && data.p2Cats) {
         document.getElementById('ctrl-p2-cat').style.display='block';
@@ -198,10 +241,9 @@ function updateMasterUI(data){
 }
 
 function sendSettings() {
-    const p1 = document.getElementById('master-cfg-p1').value;
-    const p2 = document.getElementById('master-cfg-p2').value;
-    const p3 = document.getElementById('master-cfg-p3').value;
-    if (client) client.send({type: 'master_cmd', action: 'updateSettings', p1: p1, p2: p2, p3: p3});
+    const msg = { type: 'master_cmd', action: 'updateSettings' };
+    SETTING_KEYS.forEach(k => { msg[k] = document.getElementById('master-cfg-' + k).value; });
+    if (client) client.send(msg);
 }
 
 const btnP3 = document.getElementById('btn-p3-anim');

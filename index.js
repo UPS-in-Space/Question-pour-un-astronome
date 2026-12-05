@@ -15,29 +15,74 @@ window.onload = function() {
         `;
         return;
     }
-    
+
     // On affiche l'accueil directement (QUESTIONS sera généré au clic sur "Lancer")
     showHome();
 };
 
-let currentPhase = ''; 
+let currentPhase = '';
 let isAnswerRevealed = false;
-let pendingTransition = null; 
+let pendingTransition = null;
 let currentQuestionIndex = 0;
 let activeCategory = '';
 let activeTeamIndex = -1;
 let categoriesDone = [];
 
-let phase2Order = []; 
-let phase2Turn = 0;   
+let phase2Order = [];
+let phase2Turn = 0;
+let p2PerTheme = 0;        // Questions par thème, fixé au début de la manche 2 selon le nombre d'équipes
+let p2Played = [];         // Thèmes joués : [{ cat, team, questions }] (pour l'export)
+let themesReopened = false;
+
+// Départage des égalités avant la manche 2 (ordre de choix des thèmes)
+// { groups: [[index]], resolved: [[index] | null], gi, pending: [index], decided: [index], q, used: [texte] }
+let tiebreak = null;
 
 let p3RevealInterval = null;
 let p3FullText = "";
 let p3CurrentIndex = 0;
 
+let practiceMode = false;  // Mode entraînement : équipes fictives, rien n'est sauvegardé
+let undoSnapshot = null;   // Dernière décision Vrai / Faux, pour le bouton « Annuler »
+let isRestoring = false;
+
 // Écran affiché (sert à reprendre la partie au bon endroit après un rechargement)
-// 'home' | 'teams' | 'rules' | 'p1' | 'p2_cat' | 'p2_q' | 'p2_theme_done' | 'p3_intro' | 'p3_q' | 'pre_podium' | 'podium'
+// 'home' | 'teams' | 'rules' | 'p1' | 'tiebreak_intro' | 'tiebreak_q' | 'p2_cat' | 'p2_q' | 'p2_theme_done'
+// | 'p3_intro' | 'p3_q' | 'pre_podium' | 'podium'
 let currentScreen = 'home';
+
+// ---------------------------------------------------------------------------
+// RÉGLAGES
+// ---------------------------------------------------------------------------
+// [min, max, valeur par défaut]
+const SETTINGS_LIMITS = {
+    p1: [1, 100, 15],      // Questions de qualification
+    p2: [1, 100, 5],       // Questions par thème (au maximum)
+    p3: [1, 100, 5],       // Questions du jeu décisif
+    p2max: [1, 300, 30],   // Questions « À la carte » au total, toutes équipes confondues
+    timer: [0, 120, 20]    // Minuteur en secondes (0 = sans minuteur)
+};
+
+function readSettings() {
+    const out = {};
+    Object.keys(SETTINGS_LIMITS).forEach(k => {
+        const [min, max, def] = SETTINGS_LIMITS[k];
+        const el = document.getElementById('cfg-' + k);
+        const n = el ? parseInt(el.value, 10) : def;
+        out[k] = Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def;
+    });
+    return out;
+}
+
+function applySettings(values) {
+    if (!values) return;
+    Object.keys(SETTINGS_LIMITS).forEach(k => {
+        const [min, max] = SETTINGS_LIMITS[k];
+        const n = parseInt(values[k], 10);
+        const el = document.getElementById('cfg-' + k);
+        if (el && Number.isFinite(n) && n >= min && n <= max) el.value = n;
+    });
+}
 
 // ---------------------------------------------------------------------------
 // SAUVEGARDE AUTOMATIQUE DE LA PARTIE (survit à un rechargement de la page)
@@ -45,20 +90,16 @@ let currentScreen = 'home';
 const SAVE_KEY = 'qpa_saved_game';
 const SAVE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
-function readSettings() {
-    const val = (id, def) => document.getElementById(id) ? document.getElementById(id).value : def;
-    return { p1: val('cfg-p1', 15), p2: val('cfg-p2', 5), p3: val('cfg-p3', 5) };
-}
-
 function saveGameState() {
-    if (currentScreen === 'home' || !roomCode) return;
+    // L'entraînement n'écrase jamais une vraie partie sauvegardée
+    if (practiceMode || currentScreen === 'home' || !roomCode) return;
     storageSet(SAVE_KEY, {
         v: 1, savedAt: Date.now(), screen: currentScreen,
         roomCode, masterPin,
         teams: teams.map(t => ({ name: t.name, playerId: t.playerId || null, score: t.score, emoji: t.emoji })),
         QUESTIONS: QUESTIONS || null,
         currentPhase, currentQuestionIndex, activeCategory, activeTeamIndex,
-        categoriesDone, phase2Order, phase2Turn,
+        categoriesDone, phase2Order, phase2Turn, p2PerTheme, p2Played, tiebreak,
         settings: readSettings()
     });
 }
@@ -87,9 +128,10 @@ function resumeSavedGame() {
     categoriesDone = s.categoriesDone || [];
     phase2Order = s.phase2Order || [];
     phase2Turn = s.phase2Turn || 0;
-    if (s.settings) {
-        ['p1', 'p2', 'p3'].forEach(k => { const el = document.getElementById('cfg-' + k); if (el) el.value = s.settings[k]; });
-    }
+    p2PerTheme = s.p2PerTheme || 0;
+    p2Played = s.p2Played || [];
+    tiebreak = s.tiebreak || null;
+    applySettings(s.settings);
 
     keepScreenAwake();
     header.classList.remove('header-hidden');
@@ -101,6 +143,8 @@ function resumeSavedGame() {
     switch (screen) {
         case 'rules': showRules(); break;
         case 'p1': renderGeneralPhase("Qualifications", QUESTIONS.phase1, 'startPhase2Categories'); break;
+        case 'tiebreak_intro':
+        case 'tiebreak_q':
         case 'p2_cat':
         case 'p2_theme_done': startPhase2Categories(); break;
         case 'p2_q': renderPhase2Question(); break;
@@ -112,53 +156,61 @@ function resumeSavedGame() {
     }
 }
 
-// Touche « P » : affiche quelques secondes le code de la télécommande (discret)
+// ---------------------------------------------------------------------------
+// CLAVIER
+// ---------------------------------------------------------------------------
 let pinOverlayTimer = null;
 document.addEventListener('keydown', (e) => {
-    if (e.code !== 'KeyP' || !masterPin) return;
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-    const overlay = document.getElementById('pin-overlay');
-    if (!overlay) return;
-    overlay.innerText = '🎮 Code télécommande : ' + masterPin;
-    overlay.style.display = 'block';
-    clearTimeout(pinOverlayTimer);
-    pinOverlayTimer = setTimeout(() => { overlay.style.display = 'none'; }, 6000);
-});
 
-const mainContent = document.getElementById('main-content');
-const scoreboard = document.getElementById('scoreboard');
-const header = document.getElementById('main-header');
+    // Ctrl + Z : annuler la dernière décision Vrai / Faux
+    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); undoLast(); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
 
-document.addEventListener('keydown', (e) => {
-    // AJOUT : on vérifie que personne n'a la main (!currentBuzzedTeam)
+    // P : affiche quelques secondes le code de la télécommande (discret)
+    if (e.code === 'KeyP' && masterPin) {
+        const overlay = document.getElementById('pin-overlay');
+        if (!overlay) return;
+        overlay.innerText = 'Code télécommande : ' + masterPin;
+        overlay.style.display = 'block';
+        clearTimeout(pinOverlayTimer);
+        pinOverlayTimer = setTimeout(() => { overlay.style.display = 'none'; }, 6000);
+        return;
+    }
+
+    // T : mettre en pause / relancer le minuteur
+    if (e.code === 'KeyT') { toggleTimer(); return; }
+
+    // Entraînement : touches 1 à 9 = buzz de l'équipe n°1 à 9
+    const digit = /^(Digit|Numpad)([1-9])$/.exec(e.code);
+    if (practiceMode && digit) {
+        const team = teams[parseInt(digit[2], 10) - 1];
+        if (team) handleIncomingBuzz(team.name, null);
+        return;
+    }
+
+    // Espace (manche 3) : dévoile le texte tant que la touche est enfoncée
     if (currentPhase === 'p3_q' && e.code === 'Space' && !currentBuzzedTeam) {
-        e.preventDefault(); 
-        if (!p3RevealInterval && p3CurrentIndex < p3FullText.length) {
-            p3RevealInterval = setInterval(() => {
-                if (p3CurrentIndex < p3FullText.length) {
-                    const spanLetter = document.getElementById(`p3-l-${p3CurrentIndex}`);
-                    if(spanLetter) spanLetter.classList.add('revealed');
-                    p3CurrentIndex++;
-                } else {
-                    clearInterval(p3RevealInterval);
-                    p3RevealInterval = null;
-                }
-            }, 60); // Vitesse apparition - Phase 3
-        }
+        e.preventDefault();
+        startP3Reveal();
     }
 });
 
 document.addEventListener('keyup', (e) => {
     if (currentPhase === 'p3_q' && e.code === 'Space') {
         e.preventDefault();
-        if (p3RevealInterval) {
-            clearInterval(p3RevealInterval);
-            p3RevealInterval = null;
-        }
+        stopP3Reveal();
     }
 });
 
+const mainContent = document.getElementById('main-content');
+const scoreboard = document.getElementById('scoreboard');
+const header = document.getElementById('main-header');
+
+// ---------------------------------------------------------------------------
+// CLASSEMENT (bandeau du haut + téléphones)
+// ---------------------------------------------------------------------------
 function updateScoreboard() {
     const oldPositions = {};
     Array.from(scoreboard.children).forEach(el => {
@@ -167,11 +219,11 @@ function updateScoreboard() {
     });
 
     const sortedTeams = [...teams].sort((a, b) => b.score - a.score);
-    
+
     // Calculer les vrais rangs pour le Top 3
     let tempRank = 1;
-    for(let i=0; i<sortedTeams.length; i++) {
-        if(i > 0 && sortedTeams[i].score < sortedTeams[i-1].score) tempRank++;
+    for (let i = 0; i < sortedTeams.length; i++) {
+        if (i > 0 && sortedTeams[i].score < sortedTeams[i - 1].score) tempRank++;
         sortedTeams[i].tempRank = tempRank;
     }
 
@@ -179,8 +231,8 @@ function updateScoreboard() {
     sortedTeams.forEach(team => {
         const teamDiv = document.createElement('div');
         teamDiv.className = 'team-score';
-        teamDiv.setAttribute('data-team', team.name); 
-        
+        teamDiv.setAttribute('data-team', team.name);
+
         // Coloration dynamique sur toute la durée du jeu (dès qu'une équipe marque au moins 1 point)
         if (team.score > 0 && team.tempRank <= 3) teamDiv.classList.add('rank-' + team.tempRank);
 
@@ -211,10 +263,53 @@ function updateScoreboard() {
             }
         }
     });
+
+    notifyPhonesScores();
 }
 
+// Score et rang affichés sur les téléphones (une fois la partie lancée)
+function scoresVisibleOnPhones() { return !['home', 'teams', 'rules'].includes(currentScreen); }
+
+function scoreMessageFor(teamName) {
+    const ranks = computeRanks();
+    const r = ranks.find(t => t.name === teamName);
+    if (!r) return null;
+    const tied = ranks.filter(t => t.rank === r.rank).length > 1;
+    return { type: 'score', score: r.score, rank: r.rank, total: teams.length, tied };
+}
+
+function notifyPhonesScores() {
+    if (!scoresVisibleOnPhones()) return;
+    Object.keys(connections).forEach(name => {
+        const msg = scoreMessageFor(name);
+        if (msg) sendToTeam(name, msg);
+    });
+}
+
+// Appelé par network.js après l'état du buzzer (reconnexion d'un téléphone, etc.)
+function extraStateMessagesFor(teamName) {
+    const out = [timerMessage()];
+    if (scoresVisibleOnPhones()) {
+        const s = scoreMessageFor(teamName);
+        if (s) out.push(s);
+    }
+    return out;
+}
+
+// ---------------------------------------------------------------------------
+// AFFICHAGE
+// ---------------------------------------------------------------------------
 function renderView(html) {
+    // Le bouton « Question suivante » ne concerne que la question affichée
+    const skipBtn = document.getElementById('btn-skip-question');
+    if (skipBtn) skipBtn.style.display = 'none';
+    // Changer d'écran ferme la question : plus de minuteur ni d'annulation possible
+    stopQuestionTimer();
+    if (!isRestoring) undoSnapshot = null;
+
     mainContent.innerHTML = `<div class="animate-enter">${html}</div>`;
+    saveGameState();
+    setTimeout(syncMaster, 150); // Léger délai pour s'assurer que les variables sont à jour
 }
 
 function showHome() {
@@ -239,16 +334,52 @@ function showHome() {
             <img src="logo.png" alt="Questions pour un Astronome" class="home-logo">
             ${resumeHtml}
             <button class="btn ${resumeHtml ? 'btn-secondary' : 'btn-primary'} btn-lg" onclick="startGame()">${resumeHtml ? 'Nouvelle partie' : 'Démarrer'}</button>
+            <button class="btn btn-ghost" onclick="startPractice()">Mode entraînement</button>
         </div>
     `);
 }
 
 function startGame() {
+    if (practiceMode) return;
     if (loadSavedGame() && !confirm("Commencer une nouvelle partie ? La partie sauvegardée sera effacée.")) return;
     clearSavedGame();
     keepScreenAwake();
     header.classList.remove('header-hidden');
     showTeamSetup();
+}
+
+// ---------------------------------------------------------------------------
+// MODE ENTRAÎNEMENT
+// ---------------------------------------------------------------------------
+const PRACTICE_TEAMS = ['Pulsars', 'Quasars', 'Nébuleuses', 'Comètes'];
+
+function startPractice() {
+    if (currentScreen !== 'home') return;
+    practiceMode = true;
+    document.body.classList.add('practice');
+    keepScreenAwake();
+    header.classList.remove('header-hidden');
+    applySettings({ p1: 5, p2: 2, p3: 2 }); // Partie courte
+    showTeamSetup();
+    PRACTICE_TEAMS.forEach(name => addTeam(name));
+    renderPracticeBanner();
+}
+
+function renderPracticeBanner() {
+    const el = document.getElementById('practice-banner');
+    if (!el) return;
+    el.style.display = practiceMode ? 'flex' : 'none';
+    if (!practiceMode) return;
+    const keys = teams.slice(0, 9).map((t, i) => `<span><kbd>${i + 1}</kbd> ${escapeHtml(t.name)}</span>`).join('');
+    el.innerHTML = `
+        <strong>Entraînement</strong>
+        <span class="pb-keys">${keys ? 'Simuler un buzz : ' + keys : ''}</span>
+        <button class="btn btn-ghost" onclick="quitPractice()">Quitter</button>`;
+}
+
+function quitPractice() {
+    if (!confirm("Quitter l'entraînement ? Rien n'est conservé.")) return;
+    window.location.reload(); // La vraie partie sauvegardée, s'il y en a une, est intacte
 }
 
 function exportResults() {
@@ -257,12 +388,12 @@ function exportResults() {
     content += "=========================================\n\n";
 
     content += "--- CLASSEMENT FINAL ---\n";
-    
+
     let allRankedTeams = [...teams].sort((a, b) => b.score - a.score);
     let currentRank = 1;
-    for(let i=0; i<allRankedTeams.length; i++) {
-        if(i > 0 && allRankedTeams[i].score < allRankedTeams[i-1].score) {
-            currentRank++; 
+    for (let i = 0; i < allRankedTeams.length; i++) {
+        if (i > 0 && allRankedTeams[i].score < allRankedTeams[i - 1].score) {
+            currentRank++;
         }
         content += `${currentRank}. ${allRankedTeams[i].emoji} ${allRankedTeams[i].name} - ${allRankedTeams[i].score} pts\n`;
     }
@@ -271,29 +402,31 @@ function exportResults() {
     content += "  QUESTIONS & RÉPONSES DU JEU\n";
     content += "=========================================\n\n";
 
-    content += "--- QUALIFICATIONS (Phase 1) ---\n";
-    QUESTIONS.phase1.forEach((q, i) => {
-        content += `Q${i+1} (${q.pts} pts): ${q.q}\nR: ${q.a}\n`;
-        if(q.d) content += `> ${q.d}\n`;
+    const writeQuestion = (q, i) => {
+        content += `Q${i + 1} (${q.pts} pts): ${q.q}\nR: ${q.a}\n`;
+        if (q.d) content += `> ${q.d}\n`;
         content += `\n`;
-    });
+    };
+
+    content += "--- QUALIFICATIONS (Phase 1) ---\n";
+    QUESTIONS.phase1.forEach(writeQuestion);
 
     content += "--- A LA CARTE (Phase 2) ---\n";
-    Object.keys(QUESTIONS.phase2).forEach(cat => {
-        content += `\n[ Thème : ${cat} ]\n`;
-        QUESTIONS.phase2[cat].forEach((q, i) => {
-            content += `Q${i+1} (${q.pts} pts): ${q.q}\nR: ${q.a}\n`;
-            if(q.d) content += `> ${q.d}\n`;
-            content += `\n`;
+    if (p2Played.length > 0) {
+        // Thèmes réellement joués, dans l'ordre, avec l'équipe qui les a choisis
+        p2Played.forEach(p => {
+            content += `\n[ Thème : ${p.cat} · équipe ${p.team} ]\n`;
+            p.questions.forEach(writeQuestion);
         });
-    });
+    } else {
+        Object.keys(QUESTIONS.phase2).forEach(cat => {
+            content += `\n[ Thème : ${cat} ]\n`;
+            p2Questions(cat).forEach(writeQuestion);
+        });
+    }
 
     content += "--- LE JEU DECISIF (Phase 3) ---\n";
-    QUESTIONS.phase3.forEach((q, i) => {
-        content += `Q${i+1} (${q.pts} pts): ${q.q}\nR: ${q.a}\n`;
-        if(q.d) content += `> ${q.d}\n`;
-        content += `\n`;
-    });
+    QUESTIONS.phase3.forEach(writeQuestion);
 
     const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -309,12 +442,13 @@ function exportResults() {
 function showRules() {
     currentScreen = 'rules';
     pendingTransition = { action: 'startPhase1', title: 'Règles du jeu', label: 'Lancer la partie' };
-    
-    // Récupération du nombre de questions
+
+    const settings = readSettings();
     const p1Count = QUESTIONS.phase1 ? QUESTIONS.phase1.length : 0;
     const p2Keys = QUESTIONS.phase2 ? Object.keys(QUESTIONS.phase2) : [];
-    const p2Count = p2Keys.length > 0 ? QUESTIONS.phase2[p2Keys[0]].length : 0;
+    const p2Count = computeP2PerTheme(teams.length);
     const p3Count = QUESTIONS.phase3 ? QUESTIONS.phase3.length : 0;
+    const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
 
     renderView(`
         <div class="screen-head">
@@ -324,7 +458,7 @@ function showRules() {
 
         <p class="rules-intro">
             Chaque manche mélange des questions <b>faciles (1 pt)</b>, <b>moyennes (2 pts)</b> et <b>difficiles (3 pts)</b>.<br>
-            <span>Une seule tentative par équipe et par question.</span>
+            <span>Une seule tentative par équipe et par question${settings.timer ? `, ${settings.timer} secondes pour buzzer` : ''}.</span>
         </p>
 
         <div class="rules-grid">
@@ -332,9 +466,9 @@ function showRules() {
                 <span class="rule-num">1</span>
                 <h3>Qualifications</h3>
                 <ul>
-                    <li><strong>${p1Count} questions</strong> pour tout le monde.</li>
+                    <li><strong>${plural(p1Count, 'question')}</strong> pour tout le monde.</li>
                     <li>La première équipe qui buzze répond.</li>
-                    <li>Le classement donne l'ordre de passage de la manche suivante.</li>
+                    <li>Le classement donne l'ordre de passage de la manche suivante. En cas d'égalité, une question de départage (sans points).</li>
                 </ul>
             </article>
 
@@ -342,9 +476,10 @@ function showRules() {
                 <span class="rule-num">2</span>
                 <h3>À la carte</h3>
                 <ul>
-                    <li><strong>${p2Keys.length} thèmes</strong>, choisis dans l'ordre du classement.</li>
-                    <li><strong>${p2Count} questions</strong> par thème, pour l'équipe qui l'a choisi.</li>
+                    <li><strong>${plural(p2Keys.length, 'thème')}</strong>, choisis dans l'ordre du classement.</li>
+                    <li><strong>${plural(p2Count, 'question')}</strong> par thème, pour l'équipe qui l'a choisi.</li>
                     <li><strong>Le vol :</strong> si l'équipe se trompe, les autres peuvent buzzer pour voler les points. Une seule chance !</li>
+                    ${teams.length > p2Keys.length ? `<li>Plus d'équipes que de thèmes : les thèmes reviennent avec de nouvelles questions.</li>` : ''}
                 </ul>
             </article>
 
@@ -352,7 +487,7 @@ function showRules() {
                 <span class="rule-num">3</span>
                 <h3>Le jeu décisif</h3>
                 <ul>
-                    <li><strong>${p3Count} questions longues</strong> du type « Qui / que suis-je ? ».</li>
+                    <li><strong>${plural(p3Count, 'question')} longue${p3Count > 1 ? 's' : ''}</strong> du type « Qui / que suis-je ? ».</li>
                     <li>Le texte apparaît petit à petit : buzzez dès que vous avez trouvé.</li>
                 </ul>
             </article>
@@ -369,10 +504,10 @@ function showTeamSetup() {
     initNetwork();
     // The pending transition is now to go to the rules
     pendingTransition = { action: 'goToRules', title: 'Équipes', label: 'Voir les règles' };
-    
+
     const btnSettings = document.getElementById('btn-settings-toggle');
     if (btnSettings) btnSettings.style.display = 'block';
-    
+
     renderView(`
         <div class="screen-head">
             <span class="eyebrow">Inscription des équipes</span>
@@ -434,6 +569,7 @@ function renderRoomQr() {
 }
 
 function renderTeamList() {
+    renderPracticeBanner();
     const list = document.getElementById('team-list');
     if (!list) return;
     if (teams.length === 0) {
@@ -446,22 +582,25 @@ function renderTeamList() {
 function revealAnswer() {
     if (!document.getElementById('answer')) return; // Pas de question à l'écran
     isAnswerRevealed = true;
-    isQuestionActive = false; 
-    
+    isQuestionActive = false;
+    stopQuestionTimer();
+
     document.getElementById('answer').classList.add('visible');
     const btnReveal = document.getElementById('btn-reveal');
     if (btnReveal) btnReveal.style.display = 'none';
+    const controls = document.getElementById('active-team-controls');
+    if (controls) controls.style.display = 'none';
     const btnSkip = document.getElementById('btn-skip-question');
     if (btnSkip) btnSkip.style.display = 'block';
-    
-    lockAllBuzzers(); // ➔ NOUVEAU : On verrouille immédiatement tous les téléphones
-    syncMaster(); 
+
+    lockAllBuzzers(); // On verrouille immédiatement tous les téléphones
+    syncMaster();
 }
 
 // Fonction qui sélectionne n questions intelligemment (1/3 de chaque difficulté)
 function selectQuestions(bankArray, totalNeeded) {
     if (!bankArray || bankArray.length === 0) return [];
-    
+
     // Sécurité : on ne peut pas demander plus de questions qu'il n'y en a dans la banque
     totalNeeded = Math.min(totalNeeded, bankArray.length);
 
@@ -469,9 +608,6 @@ function selectQuestions(bankArray, totalNeeded) {
     let diff1 = bankArray.filter(q => q.pts === 1);
     let diff2 = bankArray.filter(q => q.pts === 2);
     let diff3 = bankArray.filter(q => q.pts === 3);
-
-    // Fonction pour mélanger un tableau
-    const shuffle = (array) => array.sort(() => Math.random() - 0.5);
 
     shuffle(diff1); shuffle(diff2); shuffle(diff3);
 
@@ -495,40 +631,45 @@ function selectQuestions(bankArray, totalNeeded) {
     return shuffle(selected);
 }
 
-function buildGameQuestions() {
-    // Récupération des paramètres (ou valeurs par défaut si bug)
-    const p1Count = document.getElementById('cfg-p1') ? parseInt(document.getElementById('cfg-p1').value) : 15;
-    const p2Count = document.getElementById('cfg-p2') ? parseInt(document.getElementById('cfg-p2').value) : 5;
-    const p3Count = document.getElementById('cfg-p3') ? parseInt(document.getElementById('cfg-p3').value) : 5;
+// Mélange de Fisher-Yates (modifie et renvoie le tableau)
+function shuffle(array) {
+    for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+    }
+    return array;
+}
 
-    // ➔ CORRECTION ICI : On utilise bien QUESTIONS (sans window.)
+function buildGameQuestions() {
+    const s = readSettings();
     QUESTIONS = {
-        phase1: selectQuestions(window.QUESTION_BANK.phase1, p1Count),
+        phase1: selectQuestions(window.QUESTION_BANK.phase1, s.p1),
         phase2: {},
-        phase3: selectQuestions(window.QUESTION_BANK.phase3, p3Count)
+        phase3: selectQuestions(window.QUESTION_BANK.phase3, s.p3)
     };
 
     // Boucle sur les catégories de la Phase 2
     Object.keys(window.QUESTION_BANK.phase2).forEach(cat => {
-        QUESTIONS.phase2[cat] = selectQuestions(window.QUESTION_BANK.phase2[cat], p2Count);
+        QUESTIONS.phase2[cat] = selectQuestions(window.QUESTION_BANK.phase2[cat], s.p2);
     });
-    
-    console.log("Questions générées pour la partie :", QUESTIONS);
+
+    // Remise à zéro de la manche 2 (nouvelle partie)
+    phase2Order = []; phase2Turn = 0; categoriesDone = []; p2PerTheme = 0; p2Played = []; tiebreak = null; themesReopened = false;
 }
 
 function startPhase1() {
-    // buildGameQuestions() and hiding settings are now handled in goToRules()
-    
+    if (currentScreen !== 'rules') return;
     currentPhase = 'p1';
     currentQuestionIndex = 0;
     isAnswerRevealed = false;
-    pendingTransition = null; 
-    
+    pendingTransition = null;
+
     // Lancement effectif de la phase
     renderGeneralPhase("Qualifications", QUESTIONS.phase1, 'startPhase2Categories');
+    notifyPhonesScores();
 }
 
-// --- Gabarits communs aux trois manches ---
+// --- Gabarits communs aux manches ---
 function ptsLabel(pts) { return pts + ' pt' + (pts > 1 ? 's' : ''); }
 
 function questionMetaHtml(phaseTitle, index, total, pts, extraHtml = '') {
@@ -542,10 +683,17 @@ function questionMetaHtml(phaseTitle, index, total, pts, extraHtml = '') {
         </div>`;
 }
 
+// Image facultative d'une question (champ « img ») ou de sa réponse (champ « imgAnswer »)
+function imageHtml(src, cls = 'q-img') {
+    if (typeof src !== 'string' || !src.trim()) return '';
+    return `<img class="${cls}" src="${escapeHtml(src.trim())}" alt="" onerror="this.remove()">`;
+}
+
 function answerHtml(q) {
     return `
         <div class="answer-box" id="answer">
             <div class="answer-main">${q.a}</div>
+            ${imageHtml(q.imgAnswer, 'a-img')}
             ${q.d ? `<div class="answer-desc">${q.d}</div>` : ''}
         </div>`;
 }
@@ -554,6 +702,14 @@ function revealButtonHtml(onclick = 'revealAnswer()') {
     return `
         <div id="btn-reveal" class="btn-reveal-container">
             <button class="btn btn-primary btn-lg" onclick="${onclick}">Révéler la réponse</button>
+        </div>`;
+}
+
+function timerHtml() {
+    return `
+        <div class="q-timer" id="q-timer" hidden>
+            <div class="q-timer-track"><span class="q-timer-fill"></span></div>
+            <span class="q-timer-num"></span>
         </div>`;
 }
 
@@ -567,14 +723,18 @@ function transitionHtml(eyebrow, title, buttonLabel, onclick, lead = '') {
         </div>`;
 }
 
+// ---------------------------------------------------------------------------
+// MANCHE 1 : QUALIFICATIONS
+// ---------------------------------------------------------------------------
 function renderGeneralPhase(phaseTitle, questionArray, nextPhaseName) {
     currentScreen = 'p1';
+    currentPhase = 'p1';
     isAnswerRevealed = false;
     pendingTransition = null;
     if (currentQuestionIndex >= questionArray.length) {
         pendingTransition = { action: nextPhaseName, title: 'Manche terminée', label: 'Passer à la suite' };
         renderView(transitionHtml('Manche terminée', phaseTitle, 'Passer à la suite', nextPhaseName + '()', 'Place à la manche suivante : À la carte.'));
-        
+
         // Verrouiller les buzzers pendant la transition
         isQuestionActive = false;
         lockAllBuzzers();
@@ -582,52 +742,215 @@ function renderGeneralPhase(phaseTitle, questionArray, nextPhaseName) {
     }
 
     const q = questionArray[currentQuestionIndex];
-    
-    let html = `
+
+    renderView(`
         ${questionMetaHtml(phaseTitle, currentQuestionIndex, questionArray.length, q.pts)}
+        ${timerHtml()}
         <div class="question-box">
+            ${imageHtml(q.img)}
             <div>${q.q}</div>
             ${answerHtml(q)}
         </div>
-        ${revealButtonHtml()}`;
-        
-    renderView(html);
+        ${revealButtonHtml()}`);
     isQuestionActive = true;
     resetBuzzerBlocks();
     openBuzzers();
+    startQuestionTimer();
 }
 
-function handleGeneralAnswer(teamIndex, isCorrect, phaseTitle, event, points = 1) {
-    if (isCorrect && event && teamIndex !== -1) {
-        const btn = event.currentTarget;
-        btn.classList.add('correct-flash');
-        setTimeout(() => {
-            addPoints(teamIndex, points);
-            currentQuestionIndex++;
-            renderGeneralPhase("Qualifications", QUESTIONS.phase1, 'startPhase2Categories');
-        }, 400);
-    } else {
-        currentQuestionIndex++;
-        renderGeneralPhase("Qualifications", QUESTIONS.phase1, 'startPhase2Categories');
+// ---------------------------------------------------------------------------
+// DÉPARTAGE DES ÉGALITÉS (ordre de choix des thèmes)
+// ---------------------------------------------------------------------------
+// Équipes regroupées par score, du meilleur au moins bon : [[0, 3], [1], [2]]
+function scoreGroups() {
+    const sorted = teams.map((t, i) => ({ score: t.score, index: i })).sort((a, b) => b.score - a.score);
+    const groups = [];
+    sorted.forEach(e => {
+        const last = groups[groups.length - 1];
+        if (last && teams[last[0]].score === e.score) last.push(e.index);
+        else groups.push([e.index]);
+    });
+    return groups;
+}
+
+// Prépare l'ordre de passage de la manche 2. Renvoie false tant qu'une égalité reste à départager.
+function ensurePhase2Order() {
+    if (phase2Order.length > 0 || teams.length === 0) return true;
+    if (!p2PerTheme) p2PerTheme = computeP2PerTheme(teams.length);
+
+    if (!tiebreak) {
+        const groups = scoreGroups();
+        if (!groups.some(g => g.length > 1)) { phase2Order = groups.flat(); return true; }
+        tiebreak = { groups, resolved: groups.map(g => g.length > 1 ? null : g), gi: -1, pending: [], decided: [], q: null, used: [] };
     }
+
+    const gi = tiebreak.resolved.findIndex(r => r === null);
+    if (gi === -1) { phase2Order = tiebreak.resolved.flat(); return true; }
+    if (tiebreak.gi !== gi) {
+        tiebreak.gi = gi;
+        tiebreak.pending = [...tiebreak.groups[gi]];
+        tiebreak.decided = [];
+        tiebreak.q = null;
+    }
+    return false;
+}
+
+// Questions de départage : celles de la banque qui ne sont pas utilisées dans la partie
+function tiebreakPool() {
+    const used = new Set(tiebreak ? tiebreak.used : []);
+    QUESTIONS.phase1.forEach(q => used.add(q.q));
+    QUESTIONS.phase3.forEach(q => used.add(q.q));
+    Object.keys(QUESTIONS.phase2).forEach(cat => p2Questions(cat).forEach(q => used.add(q.q)));
+    const bank = window.QUESTION_BANK;
+    const pools = [bank.phase1, bank.phase3, Object.values(bank.phase2).flat()];
+    for (const pool of pools) {
+        const free = (pool || []).filter(q => !used.has(q.q));
+        if (free.length > 0) return free;
+    }
+    return [];
+}
+
+function showTiebreakIntro() {
+    currentScreen = 'tiebreak_intro';
+    currentPhase = 'tiebreak';
+    isAnswerRevealed = false;
+    isQuestionActive = false;
+    currentBuzzedTeam = null;
+
+    const tb = tiebreak;
+    const place = tb.groups.slice(0, tb.gi).flat().length + tb.decided.length + 1;
+    const hasQuestion = tiebreakPool().length > 0;
+    pendingTransition = hasQuestion
+        ? { action: 'tiebreakQuestion', title: 'Égalité', label: 'Question de départage', alt: { action: 'tiebreakRandom', label: 'Ordre au hasard' } }
+        : { action: 'tiebreakRandom', title: 'Égalité', label: 'Ordre au hasard' };
+
+    const chips = tb.pending.map(i => `<div class="team-chip">${teams[i].emoji} ${escapeHtml(teams[i].name)}</div>`).join('');
+    renderView(`
+        <div class="transition-screen">
+            <span class="eyebrow">Égalité pour la ${place === 1 ? '1re' : place + 'e'} place</span>
+            <h1 class="big-title">Départage</h1>
+            <div class="team-list tie-teams">${chips}</div>
+            <p class="lead">${hasQuestion
+                ? 'Une question sans points : la première équipe qui répond juste choisira son thème avant les autres.'
+                : "Plus de question disponible pour départager : l'ordre sera tiré au hasard."}</p>
+            <div class="screen-actions">
+                ${hasQuestion ? `<button class="btn btn-primary btn-lg" onclick="tiebreakQuestion()">Question de départage</button>` : ''}
+                <button class="btn btn-secondary btn-lg" onclick="tiebreakRandom()">Ordre au hasard</button>
+            </div>
+        </div>
+    `);
+    Object.keys(connections).forEach(sendStateTo);
+}
+
+function tiebreakQuestion() {
+    if (!tiebreak || !['tiebreak_intro', 'tiebreak_q'].includes(currentScreen) || currentBuzzedTeam) return;
+    if (tiebreak.resolved[tiebreak.gi]) { startPhase2Categories(); return; }
+    const pool = tiebreakPool();
+    if (pool.length === 0) { tiebreakRandom(); return; }
+    tiebreak.q = pool[Math.floor(Math.random() * pool.length)];
+    tiebreak.used.push(tiebreak.q.q);
+    renderTiebreakQuestion();
+}
+
+function renderTiebreakQuestion() {
+    currentScreen = 'tiebreak_q';
+    currentPhase = 'tiebreak';
+    isAnswerRevealed = false;
+    pendingTransition = null;
+    const q = tiebreak.q;
+    const names = tiebreak.pending.map(i => escapeHtml(teams[i].name)).join(' · ');
+
+    renderView(`
+        <div class="q-meta">
+            <span class="q-phase">Départage</span>
+            <span class="q-sep"></span>
+            <span class="q-team"><strong>${names}</strong></span>
+            <span class="pts-badge">Sans points</span>
+        </div>
+        ${timerHtml()}
+        <div class="question-box">
+            ${imageHtml(q.img)}
+            <div>${q.q}</div>
+            ${answerHtml(q)}
+        </div>
+        ${revealButtonHtml()}`);
+
+    // Seules les équipes à égalité peuvent buzzer
+    teams.forEach((t, i) => {
+        const inTie = tiebreak.pending.includes(i);
+        t.blocked = !inTie;
+        t.blockedLabel = inTie ? '' : 'Départage en cours';
+    });
+    openBuzzers();
+    startQuestionTimer();
+}
+
+function tiebreakRandom() {
+    if (!tiebreak || !['tiebreak_intro', 'tiebreak_q'].includes(currentScreen) || currentBuzzedTeam) return;
+    if (!tiebreak.resolved[tiebreak.gi]) {
+        tiebreak.resolved[tiebreak.gi] = [...tiebreak.decided, ...shuffle([...tiebreak.pending])];
+        tiebreak.pending = [];
+    }
+    startPhase2Categories();
+}
+
+// Bonne réponse au départage : l'équipe passe devant les autres équipes à égalité
+function tiebreakWinner(teamName) {
+    const idx = teams.findIndex(t => t.name === teamName);
+    if (idx === -1 || !tiebreak) return;
+    tiebreak.decided.push(idx);
+    tiebreak.pending = tiebreak.pending.filter(i => i !== idx);
+    if (tiebreak.pending.length <= 1) {
+        tiebreak.resolved[tiebreak.gi] = [...tiebreak.decided, ...tiebreak.pending];
+        tiebreak.pending = [];
+    }
+}
+
+// ---------------------------------------------------------------------------
+// MANCHE 2 : À LA CARTE
+// ---------------------------------------------------------------------------
+// Questions par thème : on en pose moins quand il y a beaucoup d'équipes
+function computeP2PerTheme(nbTeams) {
+    const s = readSettings();
+    return Math.max(1, Math.min(s.p2, Math.floor(s.p2max / Math.max(1, nbTeams))));
+}
+
+function p2Questions(cat = activeCategory) {
+    const all = (QUESTIONS && QUESTIONS.phase2[cat]) || [];
+    return p2PerTheme > 0 ? all.slice(0, p2PerTheme) : all;
+}
+
+// Plus d'équipes que de thèmes : on rouvre tous les thèmes avec des questions pas encore posées
+function reopenThemes() {
+    const asked = new Set(p2Played.flatMap(p => p.questions.map(q => q.q)));
+    if (tiebreak) tiebreak.used.forEach(t => asked.add(t));
+    const count = Math.max(1, p2PerTheme || readSettings().p2);
+
+    Object.keys(QUESTIONS.phase2).forEach(cat => {
+        const bank = window.QUESTION_BANK.phase2[cat] || [];
+        const fresh = bank.filter(q => !asked.has(q.q));
+        let picked = selectQuestions(fresh, count);
+        if (picked.length < count) {
+            picked = picked.concat(selectQuestions(bank.filter(q => asked.has(q.q)), count - picked.length));
+        }
+        QUESTIONS.phase2[cat] = picked;
+    });
+    categoriesDone = [];
+    themesReopened = true;
 }
 
 function startPhase2Categories() {
+    if (!ensurePhase2Order()) { showTiebreakIntro(); return; }
+
     currentScreen = 'p2_cat';
     currentPhase = 'p2_cat';
     isAnswerRevealed = false;
-    pendingTransition = null; 
-    
-    if (phase2Order.length === 0 && teams.length > 0) {
-        phase2Order = teams.map((t, i) => ({score: t.score, index: i}))
-                            .sort((a, b) => b.score - a.score)
-                            .map(t => t.index);
-    }
+    pendingTransition = null;
 
     if (phase2Turn >= phase2Order.length) {
         pendingTransition = { action: 'startPhase3', title: 'À la carte terminé', label: 'Passer au jeu décisif' };
         renderView(transitionHtml('Manche terminée', 'À la carte', 'Passer au jeu décisif', 'startPhase3()', 'Chaque équipe a joué son thème.'));
-        
+
         // Verrouiller à la fin de la phase 2
         isQuestionActive = false;
         lockAllBuzzers();
@@ -636,6 +959,12 @@ function startPhase2Categories() {
 
     const currentTeamIndex = phase2Order[phase2Turn];
     const currentTeam = teams[currentTeamIndex];
+
+    let reopenedNow = false;
+    if (Object.keys(QUESTIONS.phase2).every(c => categoriesDone.includes(c))) {
+        reopenThemes();
+        reopenedNow = true;
+    }
 
     // Verrouiller pendant que l'équipe réfléchit à son thème
     isQuestionActive = false;
@@ -648,9 +977,12 @@ function startPhase2Categories() {
         </div>
     `);
 
+    const turnAtStart = phase2Turn;
     setTimeout(() => {
+        // L'écran a changé entre-temps (reprise, télécommande…)
+        if (currentScreen !== 'p2_cat' || phase2Turn !== turnAtStart) return;
         let html = `
-            <span class="eyebrow">À la carte</span>
+            <span class="eyebrow">${reopenedNow ? 'Tous les thèmes ont été joués : ils reviennent avec de nouvelles questions' : 'À la carte'}</span>
             <p class="choose-title">À <strong>${escapeHtml(currentTeam.name)}</strong> de choisir un thème</p>
             <div class="category-grid">
         `;
@@ -662,8 +994,8 @@ function startPhase2Categories() {
 
         html += `</div>`;
         renderView(html);
-        syncMaster(); 
-    }, 1200); 
+        syncMaster();
+    }, 1200);
 }
 
 function selectCategory(cat, teamIndex) {
@@ -673,7 +1005,7 @@ function selectCategory(cat, teamIndex) {
     activeCategory = cat;
     activeTeamIndex = teamIndex;
     currentQuestionIndex = 0;
-    renderPhase2Question(); 
+    renderPhase2Question();
 }
 
 function renderPhase2Question() {
@@ -681,15 +1013,16 @@ function renderPhase2Question() {
     pendingTransition = null;
     currentPhase = 'p2_q';
     currentScreen = 'p2_q';
-    const questionArray = QUESTIONS.phase2[activeCategory];
+    const questionArray = p2Questions();
 
     if (currentQuestionIndex >= questionArray.length) {
         currentScreen = 'p2_theme_done';
         categoriesDone.push(activeCategory);
-        phase2Turn++; 
+        p2Played.push({ cat: activeCategory, team: teams[activeTeamIndex] ? teams[activeTeamIndex].name : '', questions: questionArray });
+        phase2Turn++;
         pendingTransition = { action: 'startPhase2Categories', title: 'Thème terminé', label: 'Thème suivant' };
         renderView(transitionHtml('Thème terminé', escapeHtml(activeCategory), 'Thème suivant', 'startPhase2Categories()'));
-        
+
         // Verrouiller entre deux thèmes
         isQuestionActive = false;
         lockAllBuzzers();
@@ -698,10 +1031,12 @@ function renderPhase2Question() {
 
     const q = questionArray[currentQuestionIndex];
     const activeTeamName = teams[activeTeamIndex].name;
-    
-    let html = `
+
+    renderView(`
         ${questionMetaHtml(escapeHtml(activeCategory), currentQuestionIndex, questionArray.length, q.pts, `<span class="q-team">Équipe <strong>${escapeHtml(activeTeamName)}</strong></span>`)}
+        ${timerHtml()}
         <div class="question-box">
+            ${imageHtml(q.img)}
             <div>${q.q}</div>
             ${answerHtml(q)}
         </div>
@@ -710,29 +1045,31 @@ function renderPhase2Question() {
             <button class="btn btn-ok btn-lg" onclick="handleActiveTeamAnswer(true)">Bonne réponse</button>
             <button class="btn btn-ko btn-lg" onclick="handleActiveTeamAnswer(false)">Mauvaise réponse · ouvrir le vol</button>
         </div>
-    `;
-    renderView(html);
+    `);
 
-    isQuestionActive = false; 
+    isQuestionActive = false;
     resetBuzzerBlocks();
-    
+
     currentBuzzedTeam = null;
     buzzQueue = [];
     Object.keys(connections).forEach(teamName => {
         sendToTeam(teamName, { type: 'lock', winner: activeTeamName, hand: true });
     });
+    // Temps de réflexion de l'équipe qui a choisi le thème (sans action automatique à la fin)
+    startQuestionTimer();
 }
 
 function handleActiveTeamAnswer(isCorrect) {
     // Ordre en double ou arrivé trop tard : l'équipe active a déjà été jugée
     const controls = document.getElementById('active-team-controls');
     if (currentScreen !== 'p2_q' || !controls || controls.style.display === 'none' || isAnswerRevealed || isQuestionActive || currentBuzzedTeam) return;
+    takeUndoSnapshot();
     // On cache les boutons de contrôle direct
     controls.style.display = 'none';
-    
+
     // On récupère le vrai NOM de l'équipe active
     let activeTeamName = teams[activeTeamIndex].name;
-    
+
     if (isCorrect) {
         // 1. Ils ont bon : on donne les points (avec le NOM) et on passe à la suite
         addPoints(activeTeamName, getCurrentQuestionPoints());
@@ -742,38 +1079,28 @@ function handleActiveTeamAnswer(isCorrect) {
         // 2. Ils ont faux : ON OUVRE LE VOL AUX AUTRES !
         getTeam(activeTeamName).blocked = true; // Bloque l'équipe active
         sendLockToPhone(activeTeamName);
-        
-        isQuestionActive = true; 
+
+        isQuestionActive = true;
         currentBuzzedTeam = null;
         buzzQueue = [];
         openBuzzers(); // Débloque le bouton de toutes les autres équipes
+        startQuestionTimer(); // Nouveau temps pour le vol
     }
+    syncMaster();
 }
 
-function handlePhase2Answer(isCorrect, event, points = 1) {
-    if (isCorrect && event) {
-        const btn = event.currentTarget;
-        btn.classList.add('correct-flash');
-        setTimeout(() => {
-            addPoints(activeTeamIndex, points);
-            currentQuestionIndex++;
-            renderPhase2Question();
-        }, 400);
-    } else {
-        currentQuestionIndex++;
-        renderPhase2Question();
-    }
-}
-
+// ---------------------------------------------------------------------------
+// MANCHE 3 : LE JEU DÉCISIF
+// ---------------------------------------------------------------------------
 function startPhase3() {
     currentScreen = 'p3_intro';
     currentPhase = 'p3_q';
     currentQuestionIndex = 0;
     isAnswerRevealed = false;
     pendingTransition = { action: 'renderPhase3Question', title: 'Le jeu décisif', label: 'Commencer l\'épreuve' };
-    
+
     renderView(transitionHtml('Manche 3', 'Le jeu décisif', 'Commencer', 'renderPhase3Question()', "C'est l'heure de l'ultime épreuve…"));
-    
+
     // Verrouiller avant le lancement de la 1ère question
     isQuestionActive = false;
     lockAllBuzzers();
@@ -785,7 +1112,7 @@ function renderPhase3Question() {
     currentPhase = 'p3_q';
     currentScreen = 'p3_q';
     if (currentQuestionIndex >= QUESTIONS.phase3.length) {
-        preparePodiumTransition(); // ➔ CORRECTION ICI : On lance le suspense
+        preparePodiumTransition(); // On lance le suspense
         return;
     }
 
@@ -793,15 +1120,12 @@ function renderPhase3Question() {
 
     p3FullText = q.q;
     p3CurrentIndex = 0;
-    if(p3RevealInterval) {
-        clearInterval(p3RevealInterval);
-        p3RevealInterval = null;
-    }
-    
+    stopP3Reveal();
+
     let charSpans = '';
     let words = p3FullText.split(' ');
     let cIndex = 0;
-    
+
     words.forEach((word, wIndex) => {
         charSpans += `<span class="p3-word">`;
         for (let i = 0; i < word.length; i++) {
@@ -809,26 +1133,54 @@ function renderPhase3Question() {
             cIndex++;
         }
         charSpans += `</span>`;
-        
+
         if (wIndex < words.length - 1) {
             charSpans += `<span class="p3-letter" id="p3-l-${cIndex}"> </span>`;
             cIndex++;
         }
     });
 
-    let html = `
+    renderView(`
         ${questionMetaHtml('Le jeu décisif', currentQuestionIndex, QUESTIONS.phase3.length, q.pts)}
         <div class="question-box">
+            ${imageHtml(q.img)}
             <div id="p3-question-text">${charSpans}</div>
             ${answerHtml(q)}
         </div>
-        ${revealButtonHtml('revealAnswerPhase3()')}`;
-        
-    renderView(html);
+        ${revealButtonHtml('revealAnswerPhase3()')}`);
     // On débloque les buzzers pour la Phase 3
     isQuestionActive = true;
     resetBuzzerBlocks();
     openBuzzers();
+}
+
+// Dévoile les lettres jusqu'à la position « upTo » (exclue)
+function revealP3Letters(upTo) {
+    for (let i = 0; i < upTo; i++) {
+        const span = document.getElementById(`p3-l-${i}`);
+        if (span) span.classList.add('revealed');
+    }
+    p3CurrentIndex = Math.max(p3CurrentIndex, upTo);
+}
+
+function startP3Reveal() {
+    if (currentPhase !== 'p3_q' || currentBuzzedTeam || p3RevealInterval || p3CurrentIndex >= p3FullText.length) return;
+    p3RevealInterval = setInterval(() => {
+        if (p3CurrentIndex < p3FullText.length) {
+            const spanLetter = document.getElementById(`p3-l-${p3CurrentIndex}`);
+            if (spanLetter) spanLetter.classList.add('revealed');
+            p3CurrentIndex++;
+        } else {
+            stopP3Reveal();
+        }
+    }, 60); // Vitesse apparition - Phase 3
+}
+
+function stopP3Reveal() {
+    if (p3RevealInterval) {
+        clearInterval(p3RevealInterval);
+        p3RevealInterval = null;
+    }
 }
 
 // Écran de suspense avant le podium
@@ -837,7 +1189,7 @@ function preparePodiumTransition() {
     currentPhase = 'pre_podium';
     isAnswerRevealed = false;
     pendingTransition = { action: 'showPodium', title: 'Fin de partie', label: 'Révéler le podium' };
-    
+
     renderView(transitionHtml('Fin de partie', 'Jeu terminé !', 'Révéler le podium', 'showPodium()', 'Les résultats arrivent…'));
 
     // On verrouille tous les buzzers avec un petit message
@@ -846,27 +1198,8 @@ function preparePodiumTransition() {
 }
 
 function revealAnswerPhase3() {
-    for(let i = p3CurrentIndex; i < p3FullText.length; i++) {
-        const span = document.getElementById(`p3-l-${i}`);
-        if(span) span.classList.add('revealed');
-    }
-    p3CurrentIndex = p3FullText.length;
+    revealP3Letters(p3FullText.length);
     revealAnswer();
-}
-
-function handlePhase3Answer(teamIndex, isCorrect, event, points = 1) {
-    if (isCorrect && event && teamIndex !== -1) {
-        const btn = event.currentTarget;
-        btn.classList.add('correct-flash');
-        setTimeout(() => {
-            addPoints(teamIndex, points);
-            currentQuestionIndex++;
-            renderPhase3Question();
-        }, 400);
-    } else {
-        currentQuestionIndex++;
-        renderPhase3Question();
-    }
 }
 
 function showPodium() {
@@ -877,8 +1210,8 @@ function showPodium() {
 
     let allRankedTeams = [...teams].sort((a, b) => b.score - a.score);
     let rank = 1;
-    for(let i=0; i<allRankedTeams.length; i++) {
-        if(i > 0 && allRankedTeams[i].score < allRankedTeams[i-1].score) {
+    for (let i = 0; i < allRankedTeams.length; i++) {
+        if (i > 0 && allRankedTeams[i].score < allRankedTeams[i - 1].score) {
             rank++;
         }
         allRankedTeams[i].rank = rank;
@@ -896,7 +1229,7 @@ function showPodium() {
     let html = `<span class="eyebrow">Fin de partie</span><h1>Classement final</h1>
                 <div class="podium-container">`;
 
-    if(podium2.length > 0) {
+    if (podium2.length > 0) {
         let rank2 = podium2[0].rank;
         html += `
             <div class="podium-step p-2" id="pod-2">
@@ -905,8 +1238,8 @@ function showPodium() {
                 <span class="podium-points">${ptsLabel(podium2[0].score)}</span>
             </div>`;
     }
-    
-    if(podium1.length > 0) {
+
+    if (podium1.length > 0) {
         html += `
             <div class="podium-step p-1" id="pod-1">
                 <span class="podium-rank">1er</span>
@@ -914,8 +1247,8 @@ function showPodium() {
                 <span class="podium-points">${ptsLabel(podium1[0].score)}</span>
             </div>`;
     }
-    
-    if(podium3.length > 0) {
+
+    if (podium3.length > 0) {
         let rank3 = podium3[0].rank;
         html += `
             <div class="podium-step p-3" id="pod-3">
@@ -930,7 +1263,7 @@ function showPodium() {
     let podiumTeamsNames = [...podium1, ...podium2, ...podium3].map(t => t.name);
     let listTeams = allRankedTeams.filter(t => !podiumTeamsNames.includes(t.name));
 
-    if(listTeams.length > 0) {
+    if (listTeams.length > 0) {
         html += `<div class="leaderboard-list">`;
         listTeams.forEach(t => {
             html += `
@@ -955,10 +1288,10 @@ function showPodium() {
         const p1 = document.getElementById('pod-1');
         const p2 = document.getElementById('pod-2');
         const p3 = document.getElementById('pod-3');
-        if(p1) p1.style.height = '100%';
-        if(p2) p2.style.height = '75%';
-        if(p3) p3.style.height = '50%';
-    }, 100); 
+        if (p1) p1.style.height = '100%';
+        if (p2) p2.style.height = '75%';
+        if (p3) p3.style.height = '50%';
+    }, 100);
 
     setTimeout(() => {
         confetti({
@@ -970,14 +1303,23 @@ function showPodium() {
     }, 500);
 }
 
+// ---------------------------------------------------------------------------
+// DÉROULEMENT D'UNE QUESTION
+// ---------------------------------------------------------------------------
 function getCurrentQuestionPoints() {
     if (currentPhase === 'p1') return QUESTIONS.phase1[currentQuestionIndex].pts;
-    if (currentPhase === 'p2_q') return QUESTIONS.phase2[activeCategory][currentQuestionIndex].pts;
+    if (currentPhase === 'p2_q') return p2Questions()[currentQuestionIndex].pts;
     if (currentPhase === 'p3_q') return QUESTIONS.phase3[currentQuestionIndex].pts;
-    return 1;
+    return 0; // Départage : sans points
 }
 
 function goToNextQuestion() {
+    if (currentPhase === 'tiebreak') {
+        // Égalité réglée : on passe au choix des thèmes, sinon nouvelle question pour les équipes restantes
+        if (tiebreak && !tiebreak.resolved[tiebreak.gi]) tiebreakQuestion();
+        else startPhase2Categories();
+        return;
+    }
     currentQuestionIndex++;
     if (currentPhase === 'p1') {
         renderGeneralPhase("Qualifications", QUESTIONS.phase1, 'startPhase2Categories');
@@ -1001,52 +1343,216 @@ function resolveBuzz(isCorrect) {
     document.getElementById('buzz-popup').style.display = 'none';
     // Double clic, ou ordre de la télécommande arrivé après coup : rien à valider
     if (!currentBuzzedTeam || !getTeam(currentBuzzedTeam)) { currentBuzzedTeam = null; return; }
+    takeUndoSnapshot();
 
     if (isCorrect) {
-        // BONNE RÉPONSE 
-        addPoints(currentBuzzedTeam, getCurrentQuestionPoints()); 
+        // BONNE RÉPONSE
+        if (currentPhase === 'tiebreak') tiebreakWinner(currentBuzzedTeam);
+        else addPoints(currentBuzzedTeam, getCurrentQuestionPoints());
         isQuestionActive = false;
-        buzzQueue = []; 
-        currentBuzzedTeam = null; 
+        buzzQueue = [];
+        currentBuzzedTeam = null;
         if (currentPhase === 'p3_q') {
             revealAnswerPhase3();
         } else {
-            revealAnswer(); 
+            revealAnswer();
         }
-        lockAllBuzzers(); 
+        lockAllBuzzers();
     } else {
         // MAUVAISE RÉPONSE
-        let failedTeam = currentBuzzedTeam; 
-        getTeam(failedTeam).blocked = true; 
-        sendLockToPhone(failedTeam); 
-        
-        currentBuzzedTeam = null; 
+        let failedTeam = currentBuzzedTeam;
+        getTeam(failedTeam).blocked = true;
+        sendLockToPhone(failedTeam);
+
+        currentBuzzedTeam = null;
 
         if (currentPhase === 'p2_q') {
             // LOGIQUE PHASE 2 : VOL ÉCHOUÉ
             isQuestionActive = false;
             revealAnswer();
-            lockAllBuzzers(); 
+            lockAllBuzzers();
+        } else if (buzzQueue.length > 0 && buzzQueue.some(n => getTeam(n) && !getTeam(n).blocked)) {
+            // LOGIQUE PHASES 1, 3 ET DÉPARTAGE : FILE D'ATTENTE
+            processNextInQueue();
+        } else if (currentPhase === 'tiebreak' && teams.every(t => t.blocked)) {
+            // Toutes les équipes à égalité se sont trompées
+            revealAnswer();
         } else {
-            // LOGIQUE PHASES 1 & 3 : FILE D'ATTENTE
-            if (buzzQueue.length > 0) {
-                processNextInQueue(); 
-            } else {
-                openBuzzers(); 
-                
-                // NOUVEAU : On réaffiche le bouton "Révéler" car le jeu reprend !
-                const btnReveal = document.getElementById('btn-reveal');
-                if (btnReveal) btnReveal.style.display = 'flex';
-
-                if (currentPhase === 'p3_q') {
-                    pausePhase3Animation = false; 
-                }
-            }
+            openBuzzers();
+            // On réaffiche le bouton "Révéler" car le jeu reprend !
+            const btnReveal = document.getElementById('btn-reveal');
+            if (btnReveal) btnReveal.style.display = 'flex';
+            resumeQuestionTimer();
         }
     }
+    syncMaster();
 }
 
+// ---------------------------------------------------------------------------
+// ANNULER LA DERNIÈRE DÉCISION (Vrai / Faux)
+// ---------------------------------------------------------------------------
+function takeUndoSnapshot() {
+    const controls = document.getElementById('active-team-controls');
+    undoSnapshot = {
+        screen: currentScreen, phase: currentPhase, qIndex: currentQuestionIndex,
+        scores: teams.map(t => [t.name, t.score]),
+        blocked: teams.filter(t => t.blocked).map(t => t.name),
+        buzzed: currentBuzzedTeam, queue: [...buzzQueue], active: isQuestionActive,
+        p3Index: p3CurrentIndex,
+        p2ControlsVisible: !!(controls && controls.style.display !== 'none'),
+        tiebreak: tiebreak ? JSON.parse(JSON.stringify(tiebreak)) : null,
+        timer: { total: qTimer.total, remaining: timerRemainingMs(), expired: qTimer.expired, manual: qTimer.manualPause }
+    };
+    refreshUndoButton();
+}
+
+function undoLast() {
+    const s = undoSnapshot;
+    undoSnapshot = null;
+    if (!s || s.screen !== currentScreen || s.qIndex !== currentQuestionIndex) { refreshUndoButton(); return; }
+
+    document.getElementById('buzz-popup').style.display = 'none';
+    s.scores.forEach(([name, score]) => { const t = getTeam(name); if (t) t.score = score; });
+    updateScoreboard();
+    if (s.tiebreak) tiebreak = s.tiebreak;
+
+    // On réaffiche la même question, sans prévenir les téléphones (leur état est renvoyé à la fin)
+    isRestoring = true;
+    try {
+        if (s.phase === 'p1') renderGeneralPhase("Qualifications", QUESTIONS.phase1, 'startPhase2Categories');
+        else if (s.phase === 'p2_q') renderPhase2Question();
+        else if (s.phase === 'p3_q') { renderPhase3Question(); revealP3Letters(s.p3Index); }
+        else if (s.phase === 'tiebreak') renderTiebreakQuestion();
+    } finally {
+        isRestoring = false;
+    }
+
+    if (buzzWindow) { clearTimeout(buzzWindow.timer); buzzWindow = null; }
+    teams.forEach(t => { t.blocked = s.blocked.includes(t.name); });
+    if (s.phase === 'p2_q' && !s.p2ControlsVisible) {
+        const controls = document.getElementById('active-team-controls');
+        if (controls) controls.style.display = 'none';
+    }
+    isQuestionActive = s.active;
+    buzzQueue = s.queue.filter(n => getTeam(n));
+    currentBuzzedTeam = null;
+
+    // Minuteur remis où il en était
+    clearInterval(qTimer.handle);
+    Object.assign(qTimer, { total: s.timer.total, remaining: s.timer.remaining, running: false, handle: null, expired: s.timer.expired, manualPause: s.timer.manual });
+    timerChanged();
+
+    if (s.buzzed && getTeam(s.buzzed)) triggerBuzzPopup(s.buzzed);
+    else resumeQuestionTimer();
+
+    Object.keys(connections).forEach(sendStateTo);
+    saveGameState();
+    syncMaster();
+}
+
+function refreshUndoButton() {
+    const btn = document.getElementById('btn-undo');
+    if (btn) btn.style.display = undoSnapshot ? 'inline-flex' : 'none';
+}
+
+// ---------------------------------------------------------------------------
+// MINUTEUR (affiché sur l'écran, les téléphones et la télécommande)
+// ---------------------------------------------------------------------------
+const qTimer = { total: 0, remaining: 0, running: false, deadline: 0, handle: null, expired: false, manualPause: false };
+
+function timerRemainingMs() {
+    return qTimer.running ? Math.max(0, qTimer.deadline - performance.now()) : qTimer.remaining;
+}
+
+function startQuestionTimer() {
+    clearInterval(qTimer.handle);
+    Object.assign(qTimer, { total: readSettings().timer, remaining: 0, running: false, handle: null, expired: false, manualPause: false });
+    if (!qTimer.total) { timerChanged(); return; }
+    qTimer.remaining = qTimer.total * 1000;
+    resumeQuestionTimer();
+}
+
+function resumeQuestionTimer(manual = false) {
+    if (manual) qTimer.manualPause = false;
+    if (!qTimer.total || qTimer.running || qTimer.expired || qTimer.remaining <= 0 || qTimer.manualPause || currentBuzzedTeam) {
+        if (manual) timerChanged();
+        return;
+    }
+    qTimer.running = true;
+    qTimer.deadline = performance.now() + qTimer.remaining;
+    qTimer.handle = setInterval(tickTimer, 200);
+    timerChanged();
+}
+
+function pauseQuestionTimer(manual = false) {
+    if (manual) qTimer.manualPause = true;
+    if (!qTimer.running) { if (manual) timerChanged(); return; }
+    qTimer.remaining = timerRemainingMs();
+    qTimer.running = false;
+    clearInterval(qTimer.handle);
+    qTimer.handle = null;
+    timerChanged();
+}
+
+function stopQuestionTimer() {
+    clearInterval(qTimer.handle);
+    const wasShown = qTimer.total > 0;
+    Object.assign(qTimer, { total: 0, remaining: 0, running: false, handle: null, expired: false, manualPause: false });
+    if (wasShown) timerChanged();
+}
+
+function toggleTimer() {
+    if (!qTimer.total || qTimer.expired) return;
+    if (qTimer.running || !qTimer.manualPause) pauseQuestionTimer(true);
+    else resumeQuestionTimer(true);
+}
+
+function tickTimer() {
+    if (timerRemainingMs() > 0) { renderTimer(); return; }
+    clearInterval(qTimer.handle);
+    Object.assign(qTimer, { handle: null, running: false, remaining: 0, expired: true });
+    timerChanged();
+    onTimerExpired();
+}
+
+function onTimerExpired() {
+    // Une équipe a buzzé juste avant la fin : l'animateur garde la main
+    if (currentBuzzedTeam || buzzWindow || isAnswerRevealed) return;
+    // Manche 2 : la fin du temps de l'équipe qui a choisi le thème est seulement signalée
+    if (currentPhase === 'p1' || currentPhase === 'tiebreak' || (currentPhase === 'p2_q' && isQuestionActive)) revealAnswer();
+}
+
+function timerMessage() {
+    return { type: 'timer', total: qTimer.total, remaining: Math.round(timerRemainingMs()), running: qTimer.running, expired: qTimer.expired };
+}
+
+function timerChanged() {
+    renderTimer();
+    broadcastToTeams(timerMessage());
+    syncMaster();
+}
+
+function renderTimer() {
+    const el = document.getElementById('q-timer');
+    if (!el) return;
+    if (!qTimer.total) { el.hidden = true; return; }
+    const rem = timerRemainingMs();
+    el.hidden = false;
+    el.querySelector('.q-timer-fill').style.transform = `scaleX(${(rem / (qTimer.total * 1000)).toFixed(4)})`;
+    el.querySelector('.q-timer-num').textContent = qTimer.expired ? 'Temps écoulé' : Math.ceil(rem / 1000) + ' s';
+    el.classList.toggle('low', !qTimer.expired && rem <= 5000);
+    el.classList.toggle('paused', !qTimer.running && !qTimer.expired);
+    el.classList.toggle('expired', qTimer.expired);
+}
+
+// ---------------------------------------------------------------------------
+// TÉLÉCOMMANDE
+// ---------------------------------------------------------------------------
 function handleMasterCommand(data) {
+    const transitions = {
+        startGame, showTeamSetup, goToRules, startPhase1, startPhase2Categories, startPhase3,
+        renderPhase3Question, showPodium, exportResults, tiebreakQuestion, tiebreakRandom
+    };
     if (data.action === 'resolve') resolveBuzz(data.isCorrect);
     else if (data.action === 'p2_resolve') handleActiveTeamAnswer(data.isCorrect);
     else if (data.action === 'skip') skipQuestion();
@@ -1054,28 +1560,18 @@ function handleMasterCommand(data) {
         if (currentPhase === 'p3_q') revealAnswerPhase3();
         else revealAnswer();
     }
-    else if (data.action === 'renderPhase3Question') renderPhase3Question();
+    else if (data.action === 'undo') undoLast();
+    else if (data.action === 'toggleTimer') toggleTimer();
     else if (data.action === 'p3_down') simulateSpace(true);
     else if (data.action === 'p3_up') simulateSpace(false);
     else if (data.action === 'selectCategory') selectCategory(data.category, data.teamIndex);
-    else if (data.action === 'startGame') startGame();
-    else if (data.action === 'showTeamSetup') showTeamSetup();
-    else if (data.action === 'goToRules') goToRules();
-    else if (data.action === 'startPhase1') startPhase1();
-    else if (data.action === 'startPhase2Categories') startPhase2Categories();
-    else if (data.action === 'startPhase3') startPhase3();
-    else if (data.action === 'showPodium') showPodium(); 
-    else if (data.action === 'exportResults') exportResults();
+    else if (Object.prototype.hasOwnProperty.call(transitions, data.action)) transitions[data.action]();
     else if (data.action === 'updateScore') {
         const delta = Number(data.delta);
         if (delta === 1 || delta === -1) addPoints(data.teamName, delta);
     }
     else if (data.action === 'updateSettings') {
-        ['p1', 'p2', 'p3'].forEach(k => {
-            const n = parseInt(data[k], 10);
-            const el = document.getElementById('cfg-' + k);
-            if (el && Number.isFinite(n) && n >= 1 && n <= 100) el.value = n;
-        });
+        applySettings(data);
         saveGameState();
     }
     syncMaster();
@@ -1083,87 +1579,71 @@ function handleMasterCommand(data) {
 
 // Simulation de la barre Espace (Phase 3) depuis la télécommande
 function simulateSpace(isDown) {
-    if (isDown) {
-        if (currentPhase === 'p3_q' && !currentBuzzedTeam) {
-            if (!p3RevealInterval && p3CurrentIndex < p3FullText.length) {
-                p3RevealInterval = setInterval(() => {
-                    if (p3CurrentIndex < p3FullText.length) {
-                        const spanLetter = document.getElementById(`p3-l-${p3CurrentIndex}`);
-                        if(spanLetter) spanLetter.classList.add('revealed');
-                        p3CurrentIndex++;
-                    } else {
-                        clearInterval(p3RevealInterval);
-                        p3RevealInterval = null;
-                    }
-                }, 60);
-            }
-        }
-    } else {
-        if (p3RevealInterval) {
-            clearInterval(p3RevealInterval);
-            p3RevealInterval = null;
-        }
-    }
+    if (isDown) startP3Reveal();
+    else stopP3Reveal();
+}
+
+function currentQuestionObject() {
+    if (currentPhase === 'p1') return QUESTIONS.phase1[currentQuestionIndex];
+    if (currentPhase === 'p2_q' && activeCategory) return p2Questions()[currentQuestionIndex];
+    if (currentPhase === 'p3_q') return QUESTIONS.phase3[currentQuestionIndex];
+    if (currentPhase === 'tiebreak' && currentScreen === 'tiebreak_q' && tiebreak) return tiebreak.q;
+    return null;
 }
 
 function syncMaster() {
-    if (masterConns.size > 0) {
-        let qText = "En attente..."; let aText = "..."; let descText = "";
-        let p2Awaiting = false; let p2Cats = null; let currentChoosingTeam = null; let choosingTeamName = null;
+    refreshUndoButton();
+    if (masterConns.size === 0) return;
 
-        if (pendingTransition) {
-            qText = "Prêt pour la suite ?"; aText = "Action requise";
-        } else if (currentPhase === 'p1' && QUESTIONS.phase1[currentQuestionIndex]) {
-            qText = QUESTIONS.phase1[currentQuestionIndex].q; aText = QUESTIONS.phase1[currentQuestionIndex].a; descText = QUESTIONS.phase1[currentQuestionIndex].d || "";
-        } else if (currentPhase === 'pre_podium') { 
-            qText = "Le jeu est terminé !";
-            aText = "Prêts à annoncer les vainqueurs ?";
-        } else if (currentPhase === 'p2_cat') {
-            const tIndex = phase2Order[phase2Turn];
-            if (tIndex !== undefined && teams[tIndex]) {
-                choosingTeamName = teams[tIndex].name;
-                qText = "Phase 2 : À la carte";
-                aText = "Choix du thème...";
-                currentChoosingTeam = tIndex;
-            }
-            p2Cats = Object.keys(QUESTIONS.phase2).map(c => ({ name: c, disabled: categoriesDone.includes(c) }));
-        } else if (currentPhase === 'p2_q' && activeCategory && QUESTIONS.phase2[activeCategory][currentQuestionIndex]) {
-            qText = QUESTIONS.phase2[activeCategory][currentQuestionIndex].q; aText = QUESTIONS.phase2[activeCategory][currentQuestionIndex].a; descText = QUESTIONS.phase2[activeCategory][currentQuestionIndex].d || "";
-            if (!isQuestionActive && !currentBuzzedTeam && !isAnswerRevealed) p2Awaiting = true;
-        } else if (currentPhase === 'p3_q' && QUESTIONS.phase3[currentQuestionIndex]) {
-            qText = QUESTIONS.phase3[currentQuestionIndex].q; aText = QUESTIONS.phase3[currentQuestionIndex].a; descText = QUESTIONS.phase3[currentQuestionIndex].d || "";
-        } 
+    let qText = "En attente..."; let aText = "..."; let descText = ""; let qImg = null;
+    let p2Awaiting = false; let p2Cats = null; let currentChoosingTeam = null; let choosingTeamName = null;
+    const q = currentQuestionObject();
 
-        const msg = {
-            type: 'sync', phase: currentPhase, question: qText, answer: aText, answerDescription: descText,
-            answerRevealed: isAnswerRevealed, canSkip: isAnswerRevealed, buzzedTeam: currentBuzzedTeam,
-            activeTeamName: (currentPhase === 'p2_q' && activeTeamIndex !== -1) ? teams[activeTeamIndex].name : null,
-            isQuestionActive: isQuestionActive, p2AwaitingAnswer: p2Awaiting,
-            transitionAction: pendingTransition ? pendingTransition.action : null, transitionTitle: pendingTransition ? pendingTransition.title : null, transitionLabel: pendingTransition ? pendingTransition.label : null,
-            p2Cats: p2Cats, currentChoosingTeam: currentChoosingTeam, choosingTeamName: choosingTeamName,
-            
-            teamsList: teams.map(t => ({ name: t.name, score: t.score, emoji: t.emoji, online: !isTeamOffline(t.name) })),
-            settings: readSettings()
-        };
-        masterConns.forEach(c => safeSend(c, msg));
+    if (pendingTransition) {
+        qText = "Prêt pour la suite ?"; aText = "Action requise";
+        if (currentScreen === 'tiebreak_intro' && tiebreak) {
+            qText = "Égalité : " + tiebreak.pending.map(i => escapeHtml(teams[i].name)).join(', ');
+            aText = "Départage";
+        }
+    } else if (currentPhase === 'pre_podium') {
+        qText = "Le jeu est terminé !";
+        aText = "Prêts à annoncer les vainqueurs ?";
+    } else if (currentPhase === 'p2_cat') {
+        const tIndex = phase2Order[phase2Turn];
+        if (tIndex !== undefined && teams[tIndex]) {
+            choosingTeamName = teams[tIndex].name;
+            qText = "Phase 2 : À la carte";
+            aText = "Choix du thème...";
+            currentChoosingTeam = tIndex;
+        }
+        p2Cats = Object.keys(QUESTIONS.phase2).map(c => ({ name: c, disabled: categoriesDone.includes(c) }));
+    } else if (q) {
+        qText = q.q; aText = q.a; descText = q.d || ""; qImg = typeof q.img === 'string' ? q.img : null;
+        if (currentPhase === 'p2_q' && !isQuestionActive && !currentBuzzedTeam && !isAnswerRevealed) p2Awaiting = true;
     }
+
+    const msg = {
+        type: 'sync', phase: currentPhase, question: qText, answer: aText, answerDescription: descText, questionImg: qImg,
+        answerRevealed: isAnswerRevealed, canSkip: isAnswerRevealed, buzzedTeam: currentBuzzedTeam,
+        activeTeamName: (currentPhase === 'p2_q' && activeTeamIndex !== -1 && teams[activeTeamIndex]) ? teams[activeTeamIndex].name : null,
+        isQuestionActive: isQuestionActive, p2AwaitingAnswer: p2Awaiting,
+        transitionAction: pendingTransition ? pendingTransition.action : null, transitionTitle: pendingTransition ? pendingTransition.title : null, transitionLabel: pendingTransition ? pendingTransition.label : null,
+        transitionAlt: pendingTransition && pendingTransition.alt ? pendingTransition.alt : null,
+        p2Cats: p2Cats, currentChoosingTeam: currentChoosingTeam, choosingTeamName: choosingTeamName,
+        canUndo: !!undoSnapshot,
+        timer: timerMessage(),
+        practice: practiceMode,
+
+        teamsList: teams.map(t => ({ name: t.name, score: t.score, emoji: t.emoji, online: !isTeamOffline(t.name) })),
+        settings: readSettings()
+    };
+    masterConns.forEach(c => safeSend(c, msg));
 }
 
 function toggleSettings() {
     const popup = document.getElementById('settings-popup');
     popup.style.display = (popup.style.display === 'none' || popup.style.display === '') ? 'flex' : 'none';
 }
-
-// 4. On force la synchronisation à chaque changement d'écran
-const originalRenderView = renderView;
-renderView = function(html) {
-    // Le bouton « Question suivante » ne concerne que la question affichée
-    const skipBtn = document.getElementById('btn-skip-question');
-    if (skipBtn) skipBtn.style.display = 'none';
-    originalRenderView(html);
-    saveGameState();
-    setTimeout(syncMaster, 150); // Léger délai pour s'assurer que les variables sont à jour
-};
 
 function skipQuestion() {
     if (!isAnswerRevealed) return; // On ne passe qu'une fois la réponse révélée
@@ -1172,7 +1652,8 @@ function skipQuestion() {
 }
 
 function goToRules() {
-    buildGameQuestions(); 
+    if (currentScreen !== 'teams') return;
+    buildGameQuestions();
     const btnSettings = document.getElementById('btn-settings-toggle');
     if (btnSettings) btnSettings.style.display = 'none';
     const popupSettings = document.getElementById('settings-popup');

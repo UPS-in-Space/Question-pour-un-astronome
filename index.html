@@ -11,6 +11,9 @@
 </head>
 <body>
 
+    <!-- Bandeau du mode entraînement -->
+    <div id="practice-banner" class="practice-banner" style="display: none;"></div>
+
     <!-- Décor de la charte (derrière tout le reste) -->
     <div class="decor" aria-hidden="true">
         <img class="decor-blob" src="assets/blob.svg" alt="">
@@ -46,6 +49,7 @@
     </div>
 
     <button id="btn-skip-question" class="btn btn-primary btn-lg floating-action" onclick="skipQuestion()" style="display: none;">Question suivante</button>
+    <button id="btn-undo" class="btn btn-secondary undo-action" onclick="undoLast()" style="display: none;" title="Ctrl + Z">Annuler la décision</button>
 
     <!-- Paramètres (visibles pendant l'inscription des équipes) -->
     <button id="btn-settings-toggle" class="btn btn-secondary settings-toggle" onclick="toggleSettings()" style="display: none;">Paramètres</button>
@@ -55,6 +59,10 @@
         <label class="setting-row">Qualifications <input type="number" id="cfg-p1" class="field" value="15" min="3"></label>
         <label class="setting-row">À la carte (par thème) <input type="number" id="cfg-p2" class="field" value="5" min="3"></label>
         <label class="setting-row">Jeu décisif <input type="number" id="cfg-p3" class="field" value="5" min="3"></label>
+        <label class="setting-row">À la carte : maximum au total <input type="number" id="cfg-p2max" class="field" value="30" min="1" max="300"></label>
+        <p class="setting-note">Avec beaucoup d'équipes, chaque thème a moins de questions pour garder une partie courte.</p>
+        <h3>Minuteur</h3>
+        <label class="setting-row">Secondes pour buzzer (0 = sans) <input type="number" id="cfg-timer" class="field" value="20" min="0" max="120"></label>
         <div class="pin-row">
             Code télécommande
             <span id="master-pin-value" class="pin-hidden" onclick="this.classList.toggle('pin-hidden')" title="Cliquer pour afficher / masquer"></span>

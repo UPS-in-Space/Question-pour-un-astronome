@@ -46,6 +46,7 @@
             <div class="m-phase">
                 <span id="conn-status" class="conn-dot" title="Connexion"></span>
                 <span id="ui-phase">En attente…</span>
+                <span id="m-timer" class="m-timer" hidden></span>
             </div>
             <div class="m-actions">
                 <button class="chip-btn" onclick="openOverlay('score-overlay')">Scores</button>
@@ -56,6 +57,7 @@
         <section class="content-area">
             <div class="card">
                 <div class="eyebrow">Question</div>
+                <img id="ui-question-img" class="q-thumb" alt="" hidden>
                 <div class="q-text" id="ui-question">En attente du lancement du jeu…</div>
             </div>
 
@@ -80,7 +82,10 @@
 
             <div id="phase-transition" style="display: none;">
                 <div class="turn-info" id="phase-transition-title">Transition</div>
-                <button id="btn-phase-transition" class="btn btn-primary btn-block btn-lg" onclick="requestTransition()">Continuer</button>
+                <div class="stack">
+                    <button id="btn-phase-transition" class="btn btn-primary btn-block btn-lg" onclick="requestTransition()">Continuer</button>
+                    <button id="btn-phase-alt" class="btn btn-secondary btn-block" onclick="requestTransition(true)" style="display: none;"></button>
+                </div>
             </div>
 
             <div id="ctrl-p2" style="display: none;">
@@ -101,6 +106,11 @@
                 <button class="btn btn-slate btn-block btn-hold" id="btn-p3-anim">Maintenir pour dévoiler</button>
                 <div class="skip-note">Le texte apparaît tant que vous appuyez.</div>
             </div>
+
+            <div id="ctrl-extra" class="ctrl-extra" style="display: none;">
+                <button id="btn-timer" class="btn btn-ghost" onclick="sendCmd('toggleTimer')" style="display: none;">Pause minuteur</button>
+                <button id="btn-undo" class="btn btn-ghost" onclick="sendCmd('undo')" style="display: none;">Annuler la décision</button>
+            </div>
         </section>
     </div>
 
@@ -113,6 +123,7 @@
                 <button class="btn btn-ok btn-lg" onclick="sendCmd('resolve', true)">Vrai</button>
                 <button class="btn btn-ko btn-lg" onclick="sendCmd('resolve', false)">Faux</button>
             </div>
+            <button id="btn-undo-overlay" class="btn btn-ghost overlay-undo" onclick="sendCmd('undo')" style="display: none;">Annuler la décision précédente</button>
         </div>
     </div>
 
@@ -138,6 +149,9 @@
             <label class="setting-row">Qualifications <input type="number" id="master-cfg-p1" class="field" value="15" inputmode="numeric" onchange="sendSettings()"></label>
             <label class="setting-row">À la carte (par thème) <input type="number" id="master-cfg-p2" class="field" value="5" inputmode="numeric" onchange="sendSettings()"></label>
             <label class="setting-row">Jeu décisif <input type="number" id="master-cfg-p3" class="field" value="5" inputmode="numeric" onchange="sendSettings()"></label>
+            <label class="setting-row">À la carte : maximum au total <input type="number" id="master-cfg-p2max" class="field" value="30" inputmode="numeric" onchange="sendSettings()"></label>
+            <p class="sheet-note">Minuteur (s'applique à la question suivante)</p>
+            <label class="setting-row">Secondes pour buzzer (0 = sans) <input type="number" id="master-cfg-timer" class="field" value="20" inputmode="numeric" onchange="sendSettings()"></label>
             <button class="btn btn-secondary btn-block logout-btn" onclick="if(confirm('Déconnecter la télécommande ?')) logoutMaster()">Déconnecter la télécommande</button>
         </div>
     </div>
