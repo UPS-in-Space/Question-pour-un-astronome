@@ -423,3 +423,8 @@ body.practice { padding-top: 2.6rem; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
 .field-select { width: 7.5rem !important; text-align: left; cursor: pointer; appearance: auto; }
+
+/* --- Choix du thème --- */
+.category-btn.selected { background: var(--cream); color: var(--navy); box-shadow: 0 0 0 4px var(--sun); }
+.category-grid.has-choice .category-btn:not(.selected):not(.disabled) { opacity: 0.45; }
+.choose-hint { margin-top: 1.6rem; font-size: 1.1rem; }

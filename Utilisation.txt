@@ -29,6 +29,10 @@ Images dans les questions (facultatif) :
 Manche 2 (À la carte) :
 - Réglage « À la carte : maximum au total » (30 par défaut) : avec beaucoup d'équipes, chaque thème a moins de questions
   (ex. 10 équipes, maximum 30 : 3 questions par thème). Le nombre retenu est affiché sur l'écran des règles.
+- Choix du thème : l'équipe dont c'est le tour voit la liste des thèmes sur son téléphone, touche un thème puis appuie sur
+  « Valider ce thème » (un simple toucher ne suffit pas, pour éviter les erreurs). Le choix s'affiche sur l'écran,
+  la télécommande et les téléphones. L'animateur lance ensuite le thème (« Lancer le thème ») ou le fait changer
+  (« Changer de thème »). L'animateur peut aussi choisir à la place de l'équipe (équipe sans téléphone, souci de connexion).
 - Plus d'équipes que de thèmes : une fois tous les thèmes joués, ils reviennent avec des questions pas encore posées.
 - Égalité au classement avant la manche 2 : une question de départage (sans points), réservée aux équipes à égalité,
   fixe l'ordre de choix des thèmes. Bouton « Ordre au hasard » pour passer directement.
@@ -37,7 +41,8 @@ Minuteur :
 - Réglage « Secondes pour buzzer » (20 par défaut, 0 = pas de minuteur). Affiché sur l'écran, les téléphones et la télécommande.
 - Il s'arrête quand une équipe a la main et repart si elle se trompe.
 - Qualifications et départage : à la fin du temps, la réponse est révélée.
-- À la carte : temps de réflexion de l'équipe (la fin du temps est seulement signalée), puis nouveau décompte pour le vol.
+- À la carte : temps de réflexion de l'équipe (la fin du temps est seulement signalée), puis décompte plus court pour le vol
+  (réglage « Secondes pour voler », 10 par défaut, 0 = sans minuteur). À la fin du temps de vol, la réponse est révélée.
 - Pas de minuteur au jeu décisif (le texte se dévoile à la main).
 - Pause / reprise : touche T sur l'écran de jeu, ou bouton « Pause minuteur » sur la télécommande.
 
@@ -75,7 +80,9 @@ Réseau et connexion :
 - Si l'écran de jeu est rechargé : cliquer sur « Reprendre la partie » (même code de salon, scores et équipes conservés, les téléphones reviennent seuls).
 - Une équipe dont le téléphone est déconnecté apparaît grisée avec 📵 dans le classement.
 - Deux téléphones ne peuvent pas prendre le même nom d'équipe.
-- Buzz quasi simultanés : l'écran départage pendant 0,25 s en tenant compte de la latence de chaque téléphone.
+- Buzz quasi simultanés : dès le premier buzz reçu, les autres téléphones sont verrouillés (« Buzz en cours »).
+  L'écran attend juste le temps nécessaire pour qu'un buzz parti plus tôt d'un téléphone plus lent puisse arriver,
+  calculé d'après la latence mesurée de chaque téléphone (de 0 à 0,25 s ; quelques dizaines de ms sur un bon Wi-Fi).
 - Les librairies et polices sont dans le dossier vendor/ : plus de dépendance aux CDN.
 
 Charte graphique :

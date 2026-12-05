@@ -16,7 +16,10 @@ let currentBuzzedTeam = null;
 
 // Équité du buzz : on attend un court instant après le premier buzz pour départager
 // les buzz quasi simultanés en tenant compte de la latence de chaque téléphone.
-const BUZZ_WINDOW_MS = 250;
+// La durée d'attente est calculée à chaque buzz d'après les latences mesurées :
+// juste le temps qu'un buzz parti plus tôt d'un téléphone plus lent puisse arriver.
+const BUZZ_WINDOW_MAX_MS = 250;
+const BUZZ_WINDOW_MARGIN_MS = 25;      // marge fixe pour les petites variations du réseau
 const MAX_LATENCY_COMPENSATION_MS = 150;
 let buzzWindow = null;
 
@@ -158,6 +161,10 @@ function handleNetworkData(conn, data) {
             // L'équipe est celle de la connexion, jamais celle annoncée dans le message
             if (conn._teamName && connections[conn._teamName] === conn) handleIncomingBuzz(conn._teamName, conn);
             break;
+        case 'choose_theme':
+            // Manche 2 : l'équipe valide son thème depuis son téléphone
+            if (conn._teamName && connections[conn._teamName] === conn && typeof onTeamChoosesTheme === 'function') onTeamChoosesTheme(conn._teamName, data.cat);
+            break;
     }
 }
 
@@ -227,7 +234,30 @@ function handlePong(conn, data) {
     const rtt = Date.now() - data.t;
     if (rtt < 0 || rtt > 10000) return;
     const st = teamNet[name];
+    // Variation de la latence (gigue) : sert à dimensionner la fenêtre d'équité
+    st.jitter = st.rtt == null ? 0 : Math.round((st.jitter || 0) * 0.7 + Math.abs(rtt - st.rtt) * 0.3);
     st.rtt = st.rtt == null ? rtt : Math.round(st.rtt * 0.7 + rtt * 0.3);
+}
+
+// Temps de trajet estimé téléphone -> écran (moitié de l'aller-retour, plafonnée)
+function oneWayMs(name) {
+    const st = teamNet[name];
+    if (!st || st.rtt == null) return MAX_LATENCY_COMPENSATION_MS; // inconnue : on reste prudent
+    return Math.min(MAX_LATENCY_COMPENSATION_MS, st.rtt / 2);
+}
+
+// Durée de la fenêtre d'équité après le premier buzz reçu (celui de « firstTeam »)
+function buzzWindowMs(firstTeam) {
+    let wait = 0;
+    Object.keys(connections).forEach(name => {
+        if (name === firstTeam) return;
+        const t = getTeam(name);
+        if (!t || t.blocked || !isTeamOnline(name)) return; // ne peut pas buzzer
+        const st = teamNet[name];
+        const jitter = st && st.jitter ? Math.min(100, st.jitter) : 0;
+        wait = Math.max(wait, oneWayMs(name) - oneWayMs(firstTeam) + jitter + BUZZ_WINDOW_MARGIN_MS);
+    });
+    return Math.round(Math.min(BUZZ_WINDOW_MAX_MS, Math.max(0, wait)));
 }
 
 function isTeamOnline(name) { return !!(teamNet[name] && teamNet[name].online && connections[name]); }
@@ -282,11 +312,12 @@ function stateMessageFor(teamName) {
     }
     if (['home', 'teams', 'rules'].includes(screen)) return lock('En attente du début…');
     if (screen === 'pre_podium') return lock('Fin du jeu !');
-    if (screen === 'p2_cat') return lock('Choix du thème...');
+    if (screen === 'p2_cat') return (typeof themeMessageFor === 'function' && themeMessageFor(teamName)) || lock('Choix du thème...');
     if (screen === 'tiebreak_intro') return lock('Égalité : départage…');
     if (currentBuzzedTeam === teamName) return { type: 'lock', winner: teamName, hand: true };
     if (team.blocked) return lock(team.blockedLabel || 'Bloqué');
     if (isWaitingInBuzzQueue(teamName)) return lock('⏳ Buzz reçu, en attente…');
+    if (buzzWindow) return lock('Buzz en cours…');
     if (currentBuzzedTeam) return { type: 'lock', winner: currentBuzzedTeam, hand: true };
     if (currentPhase === 'p2_q' && !isQuestionActive && !isAnswerRevealed) {
         const active = activeTeamIndex !== -1 ? teams[activeTeamIndex] : null;
@@ -351,9 +382,23 @@ function handleIncomingBuzz(teamName, conn) {
 
     const rtt = teamNet[teamName] && teamNet[teamName].rtt != null ? teamNet[teamName].rtt : 0;
     const compensation = Math.min(MAX_LATENCY_COMPENSATION_MS, rtt / 2);
-    if (!buzzWindow) buzzWindow = { entries: [], timer: setTimeout(closeBuzzWindow, BUZZ_WINDOW_MS) };
+    const isFirst = !buzzWindow;
+    if (isFirst) {
+        const duration = buzzWindowMs(teamName);
+        buzzWindow = { entries: [], duration, timer: setTimeout(closeBuzzWindow, duration) };
+    }
     buzzWindow.entries.push({ team: teamName, t: performance.now() - compensation });
     safeSend(conn, { type: 'lock', winner: '⏳ Buzz reçu, en attente…' });
+
+    // Premier buzz : on verrouille tout de suite les autres téléphones.
+    // Un buzz déjà parti reste accepté jusqu'à la fin de la fenêtre (équité inchangée).
+    if (isFirst) {
+        Object.keys(connections).forEach(name => {
+            if (name === teamName) return;
+            const t = getTeam(name);
+            if (t && !t.blocked) sendToTeam(name, { type: 'lock', winner: 'Buzz en cours…' });
+        });
+    }
 }
 
 function closeBuzzWindow() {

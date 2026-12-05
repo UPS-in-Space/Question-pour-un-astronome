@@ -1,6 +1,6 @@
 const MASTER_SESSION_KEY = 'qpa_master_session';
 let client=null, canSkip=false, p3PointerDown=false, transitionAction=null, transitionAlt=null;
-const SETTING_KEYS = ['p1', 'p2', 'p3', 'p2max', 'timer', 'answerTime', 'falseStart'];
+const SETTING_KEYS = ['p1', 'p2', 'p3', 'p2max', 'timer', 'stealTimer', 'answerTime', 'falseStart'];
 // Temps pour répondre de l'équipe qui a la main
 const mAnswer = { total: 0, deadline: 0, expired: false, handle: null };
 // Lecture de la question en cours (option faux départ)
@@ -294,7 +294,7 @@ function updateMasterUI(data){
             btn.className = 'btn btn-cat btn-secondary';
             btn.innerText = cat.name;
             if (cat.disabled) btn.disabled = true;
-            else btn.onclick = () => { if(client) client.send({ type: 'master_cmd', action: 'selectCategory', category: cat.name, teamIndex: data.currentChoosingTeam }); };
+            else btn.onclick = () => { if(client && client.send({ type: 'master_cmd', action: 'chooseTheme', category: cat.name }) && navigator.vibrate) navigator.vibrate(30); };
             grid.appendChild(btn);
         });
     }

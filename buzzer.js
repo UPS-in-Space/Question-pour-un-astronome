@@ -6,6 +6,8 @@ let client = null;
 let myTeamName = "";
 let joined = false;
 let sendingTimer = null;
+let selectedTheme = null;   // Thème touché, pas encore validé
+let themeSending = false;
 
 // Minuteur de la question (compté localement entre deux messages de l'écran)
 const bzTimer = { total: 0, remaining: 0, running: false, deadline: 0, expired: false, handle: null };
@@ -81,6 +83,7 @@ function resetToLogin(errorMessage) {
     handleAnswerTimer({ total: 0 });
     document.getElementById('bz-score').hidden = true;
     document.getElementById('buzzer-screen').style.display = 'none';
+    document.getElementById('theme-screen').style.display = 'none';
     document.getElementById('podium-screen').style.display = 'none';
     document.getElementById('login-screen').style.display = 'flex';
     const btn = document.getElementById('btn-connect');
@@ -142,13 +145,18 @@ function handleData(data) {
         };
         resetToLogin(messages[data.reason] || "Connexion refusée.");
     }
+    else if (data.type === 'choose_theme') {
+        renderThemeChoice(data);
+    }
     else if (data.type === 'unlock') {
+        showMainScreen('buzzer');
         clearTimeout(sendingTimer);
         setBuzzer('buzzer-ready', 'BUZZ', 'Appuyez !');
         document.getElementById('status-text').innerText = 'À vous de jouer !';
         if(navigator.vibrate) navigator.vibrate([30, 50, 30]); // Double petite vibration
     }
     else if (data.type === 'lock') {
+        showMainScreen('buzzer');
         clearTimeout(sendingTimer);
         if(data.winner === myTeamName) {
             document.getElementById('status-text').innerHTML = '<span class="status-highlight">C\'est à vous !</span>';
@@ -163,7 +171,8 @@ function handleData(data) {
                 setBuzzer('buzzer-locked buzzer-false-start', 'Faux départ', text.includes('patientez') ? 'Patientez' : 'Trop tôt !');
                 if (navigator.vibrate) navigator.vibrate([300, 80, 300]);
             }
-            else setBuzzerLocked('Bloqué');
+            else if (text.startsWith('Buzz en cours')) setBuzzerLocked('Buzz', 'Une équipe a buzzé');
+            else setBuzzerLocked(typeof data.label === 'string' && data.label ? data.label : 'Bloqué');
         }
     }
     else if (data.type === 'timer') {
@@ -174,6 +183,7 @@ function handleData(data) {
     }
     else if (data.type === 'listen') {
         // Lecture de la question : appuyer maintenant est un faux départ
+        showMainScreen('buzzer');
         clearTimeout(sendingTimer);
         setBuzzer('buzzer-listen', 'Écoutez', 'Attendez la fin');
         document.getElementById('status-text').innerText = 'Écoutez la question…';
@@ -196,6 +206,7 @@ function handleData(data) {
         handleTimer({ total: 0 });
         handleAnswerTimer({ total: 0 });
         document.getElementById('buzzer-screen').style.display = 'none';
+        document.getElementById('theme-screen').style.display = 'none';
         const podScreen = document.getElementById('podium-screen');
         const alreadyShown = podScreen.style.display === 'flex';
         podScreen.style.display = 'flex';
@@ -270,6 +281,77 @@ function renderBzTimer() {
     wrap.classList.toggle('timer-expired', bzTimer.expired);
     num.hidden = false;
     num.textContent = bzTimer.expired ? 'Temps écoulé' : Math.ceil(rem / 1000) + ' s';
+}
+
+// Écran principal pendant la partie : le buzzer, ou le choix du thème (manche 2)
+function showMainScreen(which) {
+    if (!joined || document.getElementById('podium-screen').style.display === 'flex') return;
+    document.getElementById('buzzer-screen').style.display = which === 'buzzer' ? 'flex' : 'none';
+    document.getElementById('theme-screen').style.display = which === 'theme' ? 'flex' : 'none';
+}
+
+function renderThemeChoice(data) {
+    showMainScreen('theme');
+    themeSending = false;
+    document.getElementById('theme-team-name').textContent = myTeamName;
+    const list = document.getElementById('theme-list');
+    const chosenEl = document.getElementById('theme-chosen');
+    const btn = document.getElementById('btn-theme-validate');
+    const title = document.getElementById('theme-title');
+
+    // Thème validé : on attend que l'animateur lance le thème
+    if (typeof data.chosen === 'string' && data.chosen) {
+        selectedTheme = null;
+        title.textContent = 'Thème choisi';
+        list.hidden = true;
+        chosenEl.hidden = false;
+        chosenEl.textContent = data.chosen;
+        btn.hidden = true;
+        document.getElementById('theme-note').textContent = "L'animateur va lancer le thème.";
+        return;
+    }
+
+    title.textContent = 'Choisissez votre thème';
+    list.hidden = false;
+    chosenEl.hidden = true;
+    btn.hidden = false;
+    const themes = Array.isArray(data.themes) ? data.themes : [];
+    if (selectedTheme && !themes.some(t => t.name === selectedTheme && !t.disabled)) selectedTheme = null;
+    list.innerHTML = '';
+    themes.forEach(t => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'theme-btn' + (t.name === selectedTheme ? ' selected' : '');
+        b.textContent = t.name;
+        b.disabled = !!t.disabled;
+        b.addEventListener('click', () => {
+            if (themeSending) return;
+            selectedTheme = t.name;
+            list.querySelectorAll('.theme-btn').forEach(x => x.classList.toggle('selected', x === b));
+            updateThemeValidate();
+            if (navigator.vibrate) navigator.vibrate(15);
+        });
+        list.appendChild(b);
+    });
+    updateThemeValidate();
+}
+
+function updateThemeValidate() {
+    const btn = document.getElementById('btn-theme-validate');
+    btn.disabled = !selectedTheme || themeSending;
+    btn.textContent = themeSending ? 'Envoi…' : 'Valider ce thème';
+    document.getElementById('theme-note').textContent = selectedTheme ? 'Sélectionné : ' + selectedTheme : 'Touchez un thème, puis validez.';
+}
+
+// Le thème n'est envoyé qu'au bouton « Valider » (évite les erreurs de doigt)
+function validateTheme() {
+    if (!selectedTheme || !client || themeSending) return;
+    if (client.send({ type: 'choose_theme', cat: selectedTheme })) {
+        themeSending = true;
+        updateThemeValidate();
+        if (navigator.vibrate) navigator.vibrate(40);
+        setTimeout(() => { if (themeSending) { themeSending = false; updateThemeValidate(); } }, 5000);
+    }
 }
 
 function setBuzzer(stateClass, label, sub) {

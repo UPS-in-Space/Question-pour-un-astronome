@@ -58,6 +58,20 @@
         <button id="btn-leave" class="btn btn-ghost" onclick="leaveGame()">Changer d'équipe</button>
     </main>
 
+    <!-- Manche 2 : choix du thème par l'équipe -->
+    <main id="theme-screen" class="screen">
+        <div class="theme-head">
+            <span class="eyebrow">À la carte · <span id="theme-team-name"></span></span>
+            <h2 id="theme-title" class="theme-title">Choisissez votre thème</h2>
+        </div>
+        <div id="theme-list" class="theme-list"></div>
+        <div id="theme-chosen" class="theme-chosen" hidden></div>
+        <div class="theme-actions">
+            <button id="btn-theme-validate" class="btn btn-primary btn-block btn-lg" onclick="validateTheme()" disabled>Valider ce thème</button>
+            <p id="theme-note" class="theme-note">Touchez un thème, puis validez.</p>
+        </div>
+    </main>
+
     <!-- Résultat final -->
     <main id="podium-screen" class="screen">
         <div class="medal" id="podium-medal" aria-hidden="true"></div>

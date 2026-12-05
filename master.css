@@ -224,3 +224,4 @@ kbd { font: 700 0.85em var(--font-body); padding: 0.1em 0.45em; border-radius: 6
 .score-row.removing { box-shadow: inset 0 0 0 1.5px var(--ko); }
 .field-select { width: 7.5rem !important; text-align: left; cursor: pointer; appearance: auto; padding: 0.55em; }
 #btn-open-now { color: var(--cream); }
+.turn-sub { font-size: 0.85rem; }

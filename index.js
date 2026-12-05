@@ -33,6 +33,9 @@ let phase2Turn = 0;
 let p2PerTheme = 0;        // Questions par thème, fixé au début de la manche 2 selon le nombre d'équipes
 let p2Played = [];         // Thèmes joués : [{ cat, team, questions }] (pour l'export)
 let themesReopened = false;
+let reopenedTurn = -1;     // Tour où les thèmes ont été rouverts (pour l'afficher)
+// Thème choisi pour le tour en cours, en attente du lancement par l'animateur : { turn, cat, by }
+let themeChoice = null;
 
 // Départage des égalités avant la manche 2 (ordre de choix des thèmes)
 // { groups: [[index]], resolved: [[index] | null], gi, pending: [index], decided: [index], q, used: [texte] }
@@ -63,6 +66,7 @@ const SETTINGS_LIMITS = {
     p3: [1, 100, 5],       // Questions du jeu décisif
     p2max: [1, 300, 30],   // Questions « À la carte » au total, toutes équipes confondues
     timer: [0, 120, 20],   // Minuteur en secondes (0 = sans minuteur)
+    stealTimer: [0, 120, 10], // Minuteur du vol en manche 2, plus court (0 = sans minuteur)
     answerTime: [3, 30, 5],// Temps pour répondre après un buzz (toujours actif)
     falseStart: [0, 2, 0]  // Faux départ : 0 = désactivé, 1 = doux (pénalité), 2 = strict (bloqué)
 };
@@ -105,7 +109,7 @@ function saveGameState() {
         teams: teams.map(t => ({ name: t.name, playerId: t.playerId || null, score: t.score, emoji: t.emoji })),
         QUESTIONS: QUESTIONS || null,
         currentPhase, currentQuestionIndex, activeCategory, activeTeamIndex,
-        categoriesDone, phase2Order, phase2Turn, p2PerTheme, p2Played, tiebreak, removedPlayerIds,
+        categoriesDone, phase2Order, phase2Turn, p2PerTheme, p2Played, tiebreak, removedPlayerIds, themeChoice,
         settings: readSettings()
     });
 }
@@ -138,6 +142,7 @@ function resumeSavedGame() {
     p2Played = s.p2Played || [];
     tiebreak = s.tiebreak || null;
     removedPlayerIds = s.removedPlayerIds || [];
+    themeChoice = s.themeChoice || null;
     applySettings(s.settings);
 
     keepScreenAwake();
@@ -492,7 +497,7 @@ function showRules() {
                 <ul>
                     <li><strong>${plural(p2Keys.length, 'thème')}</strong>, choisis dans l'ordre du classement.</li>
                     <li><strong>${plural(p2Count, 'question')}</strong> par thème, pour l'équipe qui l'a choisi.</li>
-                    <li><strong>Le vol :</strong> si l'équipe se trompe, les autres peuvent buzzer pour voler les points. Une seule chance !</li>
+                    <li><strong>Le vol :</strong> si l'équipe se trompe, les autres peuvent buzzer pour voler les points${settings.stealTimer ? ` (${settings.stealTimer} secondes)` : ''}. Une seule chance !</li>
                     ${teams.length > p2Keys.length ? `<li>Plus d'équipes que de thèmes : les thèmes reviennent avec de nouvelles questions.</li>` : ''}
                 </ul>
             </article>
@@ -975,13 +980,13 @@ function startPhase2Categories() {
     const currentTeamIndex = phase2Order[phase2Turn];
     const currentTeam = teams[currentTeamIndex];
 
-    let reopenedNow = false;
     if (Object.keys(QUESTIONS.phase2).every(c => categoriesDone.includes(c))) {
         reopenThemes();
-        reopenedNow = true;
+        reopenedTurn = phase2Turn;
     }
+    if (themeChoice && (themeChoice.turn !== phase2Turn || categoriesDone.includes(themeChoice.cat))) themeChoice = null;
 
-    // Verrouiller pendant que l'équipe réfléchit à son thème
+    // Verrouiller pendant l'annonce de l'équipe
     isQuestionActive = false;
     broadcastToTeams({ type: 'lock', winner: 'Choix du thème...' });
 
@@ -996,21 +1001,106 @@ function startPhase2Categories() {
     setTimeout(() => {
         // L'écran a changé entre-temps (reprise, télécommande…)
         if (currentScreen !== 'p2_cat' || phase2Turn !== turnAtStart) return;
-        let html = `
-            <span class="eyebrow">${reopenedNow ? 'Tous les thèmes ont été joués : ils reviennent avec de nouvelles questions' : 'À la carte'}</span>
-            <p class="choose-title">À <strong>${escapeHtml(currentTeam.name)}</strong> de choisir un thème</p>
-            <div class="category-grid">
-        `;
-
-        Object.keys(QUESTIONS.phase2).forEach(cat => {
-            const isDisabled = categoriesDone.includes(cat);
-            html += `<button class="category-btn${isDisabled ? ' disabled' : ''}" data-cat="${escapeHtml(cat)}" ${isDisabled ? 'disabled' : `onclick="selectCategory(this.dataset.cat, ${currentTeamIndex})"`}>${escapeHtml(cat)}</button>`;
-        });
-
-        html += `</div>`;
-        renderView(html);
-        syncMaster();
+        renderCategoryGrid();
+        Object.keys(connections).forEach(sendStateTo); // L'équipe reçoit la liste des thèmes sur son téléphone
     }, 1200);
+}
+
+// ---------------------------------------------------------------------------
+// CHOIX DU THÈME (par l'équipe sur son téléphone, ou par l'animateur)
+// ---------------------------------------------------------------------------
+function choosingTeam() {
+    if (currentScreen !== 'p2_cat') return null;
+    const idx = phase2Order[phase2Turn];
+    return idx !== undefined && teams[idx] ? teams[idx] : null;
+}
+
+function currentThemeChoice() {
+    return themeChoice && themeChoice.turn === phase2Turn && !categoriesDone.includes(themeChoice.cat) ? themeChoice.cat : null;
+}
+
+function renderCategoryGrid() {
+    const team = choosingTeam();
+    if (!team) return;
+    const chosen = currentThemeChoice();
+    const hasPhone = isTeamOnline(team.name);
+
+    pendingTransition = chosen
+        ? { action: 'launchTheme', title: team.name + ' : ' + chosen, label: 'Lancer le thème', alt: { action: 'cancelThemeChoice', label: 'Changer de thème' } }
+        : null;
+
+    let html = `
+        <span class="eyebrow">${reopenedTurn === phase2Turn ? 'Tous les thèmes ont été joués : ils reviennent avec de nouvelles questions' : 'À la carte'}</span>
+        ${chosen
+            ? `<p class="choose-title"><strong>${escapeHtml(team.name)}</strong> a choisi : <span class="accent">${escapeHtml(chosen)}</span></p>`
+            : `<p class="choose-title">À <strong>${escapeHtml(team.name)}</strong> de choisir un thème</p>`}
+        <div class="category-grid${chosen ? ' has-choice' : ''}">`;
+
+    Object.keys(QUESTIONS.phase2).forEach(cat => {
+        const isDisabled = categoriesDone.includes(cat);
+        const isChosen = cat === chosen;
+        html += `<button class="category-btn${isDisabled ? ' disabled' : ''}${isChosen ? ' selected' : ''}" data-cat="${escapeHtml(cat)}" ${isDisabled ? 'disabled' : 'onclick="chooseThemeAsHost(this.dataset.cat)"'}>${escapeHtml(cat)}</button>`;
+    });
+    html += `</div>`;
+
+    if (chosen) {
+        html += `
+        <div class="screen-actions">
+            <button class="btn btn-primary btn-lg" onclick="launchTheme()">Lancer le thème</button>
+            <button class="btn btn-secondary btn-lg" onclick="cancelThemeChoice()">Changer de thème</button>
+        </div>`;
+    } else {
+        html += `<p class="lead choose-hint">${hasPhone ? "L'équipe choisit sur son téléphone (ou cliquez sur un thème à sa place)." : 'Cliquez sur le thème choisi par l\'équipe.'}</p>`;
+    }
+    renderView(html);
+}
+
+function setThemeChoice(cat, by) {
+    if (!choosingTeam() || typeof cat !== 'string' || !QUESTIONS.phase2[cat] || categoriesDone.includes(cat)) return false;
+    themeChoice = { turn: phase2Turn, cat, by };
+    renderCategoryGrid();
+    Object.keys(connections).forEach(sendStateTo);
+    syncMaster();
+    return true;
+}
+
+// Message du téléphone de l'équipe qui choisit (après son bouton « Valider »)
+function onTeamChoosesTheme(teamName, cat) {
+    const team = choosingTeam();
+    // Pas son tour, ou thème déjà choisi : on renvoie simplement l'état réel au téléphone
+    if (!team || team.name !== teamName || currentThemeChoice() || !setThemeChoice(cat, 'team')) sendStateTo(teamName);
+}
+
+function chooseThemeAsHost(cat) { setThemeChoice(cat, 'host'); }
+
+function cancelThemeChoice() {
+    if (!choosingTeam() || !currentThemeChoice()) return;
+    themeChoice = null;
+    renderCategoryGrid();
+    Object.keys(connections).forEach(sendStateTo);
+    syncMaster();
+}
+
+function launchTheme() {
+    const team = choosingTeam();
+    const cat = currentThemeChoice();
+    if (!team || !cat) return;
+    selectCategory(cat, phase2Order[phase2Turn]);
+}
+
+// État du téléphone pendant le choix du thème (appelé par network.js)
+function themeMessageFor(teamName) {
+    const team = choosingTeam();
+    if (!team) return null;
+    const chosen = currentThemeChoice();
+    if (team.name === teamName) {
+        return {
+            type: 'choose_theme',
+            themes: Object.keys(QUESTIONS.phase2).map(c => ({ name: c, disabled: categoriesDone.includes(c) })),
+            chosen
+        };
+    }
+    return { type: 'lock', label: 'À la carte', winner: chosen ? `${team.name} a choisi : ${chosen}` : `${team.name} choisit son thème…` };
 }
 
 function selectCategory(cat, teamIndex) {
@@ -1020,6 +1110,7 @@ function selectCategory(cat, teamIndex) {
     activeCategory = cat;
     activeTeamIndex = teamIndex;
     currentQuestionIndex = 0;
+    themeChoice = null;
     renderPhase2Question();
 }
 
@@ -1099,7 +1190,7 @@ function handleActiveTeamAnswer(isCorrect) {
         currentBuzzedTeam = null;
         buzzQueue = [];
         openBuzzers(); // Débloque le bouton de toutes les autres équipes
-        startQuestionTimer(); // Nouveau temps pour le vol
+        startQuestionTimer(readSettings().stealTimer); // Minuteur du vol, plus court
     }
     syncMaster();
 }
@@ -1481,9 +1572,10 @@ function timerRemainingMs() {
     return qTimer.running ? Math.max(0, qTimer.deadline - performance.now()) : qTimer.remaining;
 }
 
-function startQuestionTimer() {
+// « seconds » : durée particulière (ex. vol de la manche 2), sinon le réglage de base
+function startQuestionTimer(seconds = readSettings().timer) {
     clearInterval(qTimer.handle);
-    Object.assign(qTimer, { total: readSettings().timer, remaining: 0, running: false, handle: null, expired: false, manualPause: false });
+    Object.assign(qTimer, { total: seconds, remaining: 0, running: false, handle: null, expired: false, manualPause: false });
     if (!qTimer.total) { timerChanged(); return; }
     qTimer.remaining = qTimer.total * 1000;
     resumeQuestionTimer();
@@ -1769,7 +1861,7 @@ function removeTeam(teamName) {
 
     // 4. Écrans qui dépendaient de cette équipe
     if (['tiebreak_intro', 'tiebreak_q'].includes(currentScreen) && !tiebreak) startPhase2Categories();
-    else if (currentScreen === 'p2_cat') startPhase2Categories();
+    else if (currentScreen === 'p2_cat') { themeChoice = null; startPhase2Categories(); }
     else if (currentScreen === 'p2_q' && wasActiveP2) startPhase2Categories(); // Le thème reste disponible
     else saveGameState();
 
@@ -1798,7 +1890,9 @@ function handleMasterCommand(data) {
     else if (data.action === 'removeTeam' && typeof data.teamName === 'string') removeTeam(data.teamName);
     else if (data.action === 'p3_down') simulateSpace(true);
     else if (data.action === 'p3_up') simulateSpace(false);
-    else if (data.action === 'selectCategory') selectCategory(data.category, data.teamIndex);
+    else if (data.action === 'chooseTheme' || data.action === 'selectCategory') setThemeChoice(data.category, 'master');
+    else if (data.action === 'launchTheme') launchTheme();
+    else if (data.action === 'cancelThemeChoice') cancelThemeChoice();
     else if (Object.prototype.hasOwnProperty.call(transitions, data.action)) transitions[data.action]();
     else if (data.action === 'updateScore') {
         const delta = Number(data.delta);
@@ -1835,6 +1929,10 @@ function syncMaster() {
 
     if (pendingTransition) {
         qText = "Prêt pour la suite ?"; aText = "Action requise";
+        if (currentScreen === 'p2_cat' && currentThemeChoice() && choosingTeam()) {
+            qText = 'Thème choisi par ' + escapeHtml(choosingTeam().name);
+            aText = escapeHtml(currentThemeChoice());
+        }
         if (currentScreen === 'tiebreak_intro' && tiebreak) {
             qText = "Égalité : " + tiebreak.pending.map(i => escapeHtml(teams[i].name)).join(', ');
             aText = "Départage";
