@@ -1,0 +1,703 @@
+// quiz-format.js
+// ---------------------------------------------------------------------------
+// Format de fichier des quiz personnalisés (.quiz.zip) : modèle, valeurs par
+// défaut, validation, lecture / écriture du zip, mise en forme du texte.
+// Partagé entre l'éditeur (editor.html) et, plus tard, le jeu lui-même.
+//
+// Un .quiz.zip contient :
+//   quiz.json          la description du quiz (voir FORMAT-QUIZ.md)
+//   images/…           les images affichées sur l'écran principal
+//   phone/…            les images allégées envoyées aux téléphones (épingle)
+//
+// Dépend de vendor/fflate.min.js (global `fflate`) pour le zip.
+// ---------------------------------------------------------------------------
+(function () {
+    'use strict';
+
+    const FORMAT = 'qpa-quiz';
+    const VERSION = 1;
+
+    // Limites de sécurité à la lecture d'un zip (évite les « bombes zip »)
+    const MAX_FILES = 2000;
+    const MAX_TOTAL_BYTES = 300 * 1024 * 1024;
+    const MAX_JSON_BYTES = 5 * 1024 * 1024;
+
+    const IMAGE_TYPES = {
+        png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp',
+        gif: 'image/gif', svg: 'image/svg+xml', avif: 'image/avif'
+    };
+
+    // Types de manche. `perQuestionTime` : la question a sa propre durée de réponse
+    // (tout le monde répond en même temps sur son téléphone).
+    const TYPES = {
+        buzzer: {
+            label: 'Buzzer classique', short: 'Buzzer',
+            desc: "La question est lue, le premier qui buzze répond. Le maître du jeu valide la réponse à l'oral.",
+            hasAnswerText: true, buzzer: true
+        },
+        carte: {
+            label: 'À la carte', short: 'À la carte',
+            desc: "Des thèmes choisis à tour de rôle. Les questions du thème sont réservées à celui qui l'a choisi, les autres peuvent voler les points.",
+            hasAnswerText: true, buzzer: true, themes: true
+        },
+        progressive: {
+            label: 'Texte progressif', short: 'Progressif',
+            desc: "La question s'écrit lettre par lettre : plus on buzze tôt, plus c'est risqué.",
+            hasAnswerText: true, buzzer: true, plainText: true
+        },
+        qcm: {
+            label: 'QCM rapide', short: 'QCM',
+            desc: 'De 2 à 4 propositions. Tout le monde répond sur son téléphone, la rapidité peut rapporter un bonus.',
+            perQuestionTime: true
+        },
+        truefalse: {
+            label: 'Vrai ou faux', short: 'Vrai / Faux',
+            desc: 'Une affirmation, tout le monde répond vrai ou faux sur son téléphone.',
+            perQuestionTime: true
+        },
+        estimate: {
+            label: 'Estimation', short: 'Estimation',
+            desc: 'Une valeur numérique à estimer (distance, date, masse…). Le plus proche gagne, ou tous ceux dans la marge.',
+            perQuestionTime: true
+        },
+        image: {
+            label: "Placer sur l'image", short: 'Image',
+            desc: "Une image sur l'écran : chacun choisit une case de la grille ou place une épingle sur son téléphone.",
+            perQuestionTime: true
+        }
+    };
+    const TYPE_KEYS = Object.keys(TYPES);
+
+    const DIFFICULTY_LABELS = { 1: 'Facile', 2: 'Moyenne', 3: 'Difficile' };
+
+    // Qualité des images envoyées aux téléphones (variante « épingle »)
+    const PHONE_QUALITY = {
+        tiny: { label: 'Très légère', maxSide: 480, quality: 0.5 },
+        light: { label: 'Légère', maxSide: 800, quality: 0.62 }
+    };
+
+    // ---------------------------------------------------------------- utilitaires
+    function uid(prefix) {
+        const rnd = (window.crypto && crypto.getRandomValues)
+            ? Array.from(crypto.getRandomValues(new Uint8Array(6)), b => (b % 36).toString(36)).join('')
+            : Math.random().toString(36).slice(2, 8);
+        return (prefix || 'x') + rnd;
+    }
+
+    function clone(obj) { return JSON.parse(JSON.stringify(obj)); }
+
+    function isPlainObject(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+
+    function clampInt(v, min, max, fallback) {
+        const n = Math.round(Number(v));
+        if (!Number.isFinite(n)) return fallback;
+        return Math.min(max, Math.max(min, n));
+    }
+
+    function str(v) { return typeof v === 'string' ? v : (v == null ? '' : String(v)); }
+
+    function nowIso() { return new Date().toISOString(); }
+
+    // ------------------------------------------------------------------- modèles
+    function newQuiz() {
+        const t = nowIso();
+        return {
+            format: FORMAT,
+            version: VERSION,
+            meta: { title: '', author: '', description: '', cover: null, playMode: 'teams', created: t, updated: t },
+            settings: { timer: 20, stealTimer: 10, answerTime: 5, falseStart: 0 },
+            rounds: []
+        };
+    }
+
+    function defaultRoundSettings(type) {
+        switch (type) {
+            case 'carte': return { perTheme: 5, maxTotal: 30, steal: true };
+            case 'qcm': return { duration: 20, speedBonus: true };
+            case 'truefalse': return { duration: 10, speedBonus: false };
+            case 'estimate': return { duration: 30 };
+            case 'image': return { duration: 30 };
+            default: return {};
+        }
+    }
+
+    function newRound(type) {
+        if (!TYPES[type]) type = 'buzzer';
+        const round = {
+            id: uid('r'),
+            type,
+            title: TYPES[type].label,
+            intro: '',
+            draw: { mode: 'all', count: 10 },
+            settings: defaultRoundSettings(type)
+        };
+        if (TYPES[type].themes) round.themes = [];
+        else round.questions = [];
+        return round;
+    }
+
+    function newTheme(name) {
+        return { id: uid('t'), name: name || '', questions: [] };
+    }
+
+    function newQuestion(type) {
+        const q = { id: uid('q'), q: '', a: '', d: '', difficulty: 1, points: null, img: null, imgAnswer: null };
+        switch (type) {
+            case 'qcm':
+                q.choices = [
+                    { text: '', correct: true }, { text: '', correct: false },
+                    { text: '', correct: false }, { text: '', correct: false }
+                ];
+                q.duration = null;
+                break;
+            case 'truefalse':
+                q.answer = true;
+                q.duration = null;
+                break;
+            case 'estimate':
+                q.value = null;
+                q.unit = '';
+                q.scoring = { mode: 'closest', tolerance: 10, toleranceType: 'pct' };
+                q.duration = null;
+                break;
+            case 'image':
+                q.variant = 'grid';
+                q.grid = { rows: 3, cols: 4, cells: [] };
+                q.pin = { x: null, y: null, radius: 0.06, quality: 'tiny' };
+                q.phoneImg = null;
+                q.scoring = { mode: 'closest' };
+                q.duration = null;
+                break;
+        }
+        return q;
+    }
+
+    // --------------------------------------------------------------- normalisation
+    // Complète un quiz lu depuis un fichier avec les valeurs par défaut, corrige les
+    // valeurs hors bornes. Les champs inconnus sont conservés (compatibilité future).
+    function normalizeQuiz(raw) {
+        if (!isPlainObject(raw)) throw new Error("Le fichier quiz.json n'est pas un objet JSON.");
+        const base = newQuiz();
+        const quiz = Object.assign({}, raw);
+        quiz.format = FORMAT;
+        quiz.version = VERSION;
+        quiz.meta = Object.assign(base.meta, isPlainObject(raw.meta) ? raw.meta : {});
+        quiz.meta.title = str(quiz.meta.title);
+        quiz.meta.author = str(quiz.meta.author);
+        quiz.meta.description = str(quiz.meta.description);
+        quiz.meta.cover = cleanPath(quiz.meta.cover);
+        quiz.meta.playMode = quiz.meta.playMode === 'solo' ? 'solo' : 'teams';
+
+        const s = Object.assign(base.settings, isPlainObject(raw.settings) ? raw.settings : {});
+        s.timer = clampInt(s.timer, 0, 120, 20);
+        s.stealTimer = clampInt(s.stealTimer, 0, 120, 10);
+        s.answerTime = clampInt(s.answerTime, 3, 30, 5);
+        s.falseStart = clampInt(s.falseStart, 0, 2, 0);
+        quiz.settings = s;
+
+        quiz.rounds = Array.isArray(raw.rounds) ? raw.rounds.filter(isPlainObject).map(normalizeRound) : [];
+        return quiz;
+    }
+
+    function normalizeRound(raw) {
+        const type = TYPES[raw.type] ? raw.type : 'buzzer';
+        const base = newRound(type);
+        const r = Object.assign({}, raw);
+        r.id = str(raw.id) || base.id;
+        r.type = type;
+        r.title = str(raw.title);
+        r.intro = str(raw.intro);
+        r.draw = Object.assign(base.draw, isPlainObject(raw.draw) ? raw.draw : {});
+        r.draw.mode = r.draw.mode === 'random' ? 'random' : 'all';
+        r.draw.count = clampInt(r.draw.count, 1, 500, 10);
+        r.settings = Object.assign(base.settings, isPlainObject(raw.settings) ? raw.settings : {});
+        if ('duration' in r.settings) r.settings.duration = clampInt(r.settings.duration, 3, 300, base.settings.duration);
+        if ('perTheme' in r.settings) r.settings.perTheme = clampInt(r.settings.perTheme, 0, 50, 5);
+        if ('maxTotal' in r.settings) r.settings.maxTotal = clampInt(r.settings.maxTotal, 1, 300, 30);
+        if ('speedBonus' in r.settings) r.settings.speedBonus = !!r.settings.speedBonus;
+        if ('steal' in r.settings) r.settings.steal = r.settings.steal !== false;
+
+        if (TYPES[type].themes) {
+            r.themes = (Array.isArray(raw.themes) ? raw.themes : []).filter(isPlainObject).map(t => ({
+                ...t,
+                id: str(t.id) || uid('t'),
+                name: str(t.name),
+                questions: (Array.isArray(t.questions) ? t.questions : []).filter(isPlainObject).map(q => normalizeQuestion(q, type))
+            }));
+            delete r.questions;
+        } else {
+            r.questions = (Array.isArray(raw.questions) ? raw.questions : []).filter(isPlainObject).map(q => normalizeQuestion(q, type));
+            delete r.themes;
+        }
+        return r;
+    }
+
+    function normalizeQuestion(raw, type) {
+        const base = newQuestion(type);
+        const q = Object.assign({}, base, raw);
+        q.id = str(raw.id) || base.id;
+        q.q = str(raw.q);
+        q.a = str(raw.a);
+        q.d = str(raw.d);
+        q.difficulty = clampInt(raw.difficulty != null ? raw.difficulty : raw.pts, 1, 3, 1);
+        q.points = (raw.points == null || raw.points === '') ? null : clampInt(raw.points, 0, 1000, null);
+        q.img = cleanPath(raw.img);
+        q.imgAnswer = cleanPath(raw.imgAnswer);
+        delete q.pts;
+        if ('duration' in base) q.duration = (raw.duration == null || raw.duration === '') ? null : clampInt(raw.duration, 3, 300, null);
+
+        switch (type) {
+            case 'qcm':
+                q.choices = (Array.isArray(raw.choices) ? raw.choices : base.choices)
+                    .filter(c => c != null)
+                    .slice(0, 4)
+                    .map(c => isPlainObject(c) ? { text: str(c.text), correct: !!c.correct } : { text: str(c), correct: false });
+                while (q.choices.length < 2) q.choices.push({ text: '', correct: false });
+                break;
+            case 'truefalse':
+                q.answer = raw.answer !== false && raw.answer !== 'false';
+                break;
+            case 'estimate': {
+                const v = Number(raw.value);
+                q.value = (raw.value === null || raw.value === '' || !Number.isFinite(v)) ? null : v;
+                q.unit = str(raw.unit);
+                q.scoring = Object.assign(base.scoring, isPlainObject(raw.scoring) ? raw.scoring : {});
+                q.scoring.mode = q.scoring.mode === 'zone' ? 'zone' : 'closest';
+                q.scoring.toleranceType = q.scoring.toleranceType === 'abs' ? 'abs' : 'pct';
+                const tol = Number(q.scoring.tolerance);
+                q.scoring.tolerance = Number.isFinite(tol) && tol >= 0 ? tol : 10;
+                break;
+            }
+            case 'image': {
+                q.variant = raw.variant === 'pin' ? 'pin' : 'grid';
+                const g = Object.assign(base.grid, isPlainObject(raw.grid) ? raw.grid : {});
+                g.rows = clampInt(g.rows, 1, 12, 3);
+                g.cols = clampInt(g.cols, 1, 12, 4);
+                g.cells = (Array.isArray(g.cells) ? g.cells : [])
+                    .map(n => Math.round(Number(n)))
+                    .filter((n, i, arr) => Number.isFinite(n) && n >= 0 && n < g.rows * g.cols && arr.indexOf(n) === i);
+                q.grid = g;
+                const p = Object.assign(base.pin, isPlainObject(raw.pin) ? raw.pin : {});
+                p.x = normCoord(p.x);
+                p.y = normCoord(p.y);
+                const rad = Number(p.radius);
+                p.radius = Number.isFinite(rad) ? Math.min(0.5, Math.max(0.005, rad)) : 0.06;
+                p.quality = PHONE_QUALITY[p.quality] ? p.quality : 'tiny';
+                q.pin = p;
+                q.phoneImg = cleanPath(raw.phoneImg);
+                q.scoring = Object.assign(base.scoring, isPlainObject(raw.scoring) ? raw.scoring : {});
+                q.scoring.mode = q.scoring.mode === 'zone' ? 'zone' : 'closest';
+                break;
+            }
+        }
+        return q;
+    }
+
+    function normCoord(v) {
+        if (v === null || v === undefined || v === '') return null;
+        const n = Number(v);
+        return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : null;
+    }
+
+    // Chemin interne au zip : relatif, sans « .. », avec une extension d'image connue
+    function cleanPath(p) {
+        if (typeof p !== 'string' || !p) return null;
+        const path = p.replace(/\\/g, '/').replace(/^\.\//, '');
+        if (path.startsWith('/') || path.split('/').some(seg => seg === '..' || seg === '') || /^[a-z]+:/i.test(path)) return null;
+        return IMAGE_TYPES[extOf(path)] ? path : null;
+    }
+
+    function extOf(path) {
+        const m = /\.([a-z0-9]+)$/i.exec(path || '');
+        return m ? m[1].toLowerCase() : '';
+    }
+
+    // ---------------------------------------------------------------- parcours
+    // Appelle fn(question, round, theme) pour chaque question du quiz
+    function forEachQuestion(quiz, fn) {
+        quiz.rounds.forEach(round => {
+            if (round.themes) round.themes.forEach(theme => theme.questions.forEach(q => fn(q, round, theme)));
+            else (round.questions || []).forEach(q => fn(q, round, null));
+        });
+    }
+
+    function roundQuestions(round) {
+        return round.themes ? round.themes.flatMap(t => t.questions) : (round.questions || []);
+    }
+
+    function countQuestions(quiz) {
+        return quiz.rounds.reduce((n, r) => n + roundQuestions(r).length, 0);
+    }
+
+    // Toutes les images utilisées par le quiz (chemins internes au zip)
+    function collectImagePaths(quiz) {
+        const paths = new Set();
+        if (quiz.meta.cover) paths.add(quiz.meta.cover);
+        forEachQuestion(quiz, q => {
+            if (q.img) paths.add(q.img);
+            if (q.imgAnswer) paths.add(q.imgAnswer);
+            if (q.phoneImg) paths.add(q.phoneImg);
+        });
+        return paths;
+    }
+
+    // Points d'une question : points libres s'ils sont renseignés, sinon la difficulté
+    function questionPoints(q) {
+        return (q.points != null && q.points !== '') ? Number(q.points) : q.difficulty;
+    }
+
+    // Nombre de questions jouées dans une manche
+    function playedCount(round) {
+        const all = roundQuestions(round).length;
+        if (round.themes) return all;
+        return round.draw.mode === 'random' ? Math.min(round.draw.count, all) : all;
+    }
+
+    // Tirage équilibré : 1/3 de chaque difficulté, complété au hasard, puis mélangé
+    function drawQuestions(list, count) {
+        const shuffle = arr => {
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        };
+        count = Math.min(count, list.length);
+        const byDiff = [1, 2, 3].map(d => shuffle(list.filter(q => q.difficulty === d)));
+        const third = Math.floor(count / 3);
+        const picked = [];
+        byDiff.forEach(pool => picked.push(...pool.splice(0, Math.min(third, pool.length))));
+        const rest = shuffle(byDiff.flat());
+        picked.push(...rest.slice(0, count - picked.length));
+        return shuffle(picked);
+    }
+
+    // ----------------------------------------------------------------- texte
+    // Mini-balisage : **gras**, *italique*, retours à la ligne. Tout le reste est échappé.
+    function escapeHtml(s) {
+        return str(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function formatText(s) {
+        return escapeHtml(s)
+            .replace(/\*\*(\S(?:[\s\S]*?\S)?)\*\*/g, '<strong>$1</strong>')
+            .replace(/\*(\S(?:[\s\S]*?\S)?)\*/g, '<em>$1</em>')
+            .replace(/\r?\n/g, '<br>');
+    }
+
+    function plainText(s) {
+        return str(s).replace(/\*\*(\S(?:[\s\S]*?\S)?)\*\*/g, '$1').replace(/\*(\S(?:[\s\S]*?\S)?)\*/g, '$1').replace(/\s*\r?\n\s*/g, ' ');
+    }
+
+    function hasMarkup(s) { return /\*|\n/.test(str(s)); }
+
+    // Réponse affichée au tableau pour les types où elle se déduit des données
+    function answerText(q, type) {
+        switch (type) {
+            case 'qcm': return q.choices.filter(c => c.correct).map(c => c.text).join(' / ');
+            case 'truefalse': return q.answer ? 'Vrai' : 'Faux';
+            case 'estimate': return q.value == null ? '' : formatNumber(q.value) + (q.unit ? ' ' + q.unit : '');
+            default: return q.a;
+        }
+    }
+
+    function formatNumber(n) {
+        return Number(n).toLocaleString('fr-FR', { maximumFractionDigits: 6 });
+    }
+
+    // --------------------------------------------------------------- validation
+    // Renvoie une liste de { level: 'error'|'warning', msg, roundId, themeId, questionId }.
+    // `hasImage(path)` indique si une image existe dans le paquet.
+    function validateQuiz(quiz, hasImage) {
+        hasImage = hasImage || (() => true);
+        const issues = [];
+        const add = (level, msg, where) => issues.push(Object.assign({ level, msg }, where || {}));
+
+        if (!quiz.meta.title.trim()) add('warning', 'Le quiz n\'a pas de titre.');
+        if (quiz.meta.cover && !hasImage(quiz.meta.cover)) add('error', 'L\'image de couverture est introuvable.');
+        if (!quiz.rounds.length) add('error', 'Le quiz ne contient aucune manche.');
+
+        quiz.rounds.forEach((round, ri) => {
+            const where = { roundId: round.id };
+            const name = `Manche ${ri + 1}`;
+            const questions = roundQuestions(round);
+            if (!round.title.trim()) add('warning', `${name} : pas de titre.`, where);
+
+            if (round.themes) {
+                if (!round.themes.length) add('error', `${name} : aucun thème.`, where);
+                round.themes.forEach((theme, ti) => {
+                    const tw = { roundId: round.id, themeId: theme.id };
+                    const tname = theme.name.trim() || `thème ${ti + 1}`;
+                    if (!theme.name.trim()) add('error', `${name} : le thème ${ti + 1} n'a pas de nom.`, tw);
+                    if (!theme.questions.length) add('error', `${name} : le thème « ${tname} » est vide.`, tw);
+                    else if (round.settings.perTheme > 0 && theme.questions.length < round.settings.perTheme) {
+                        add('warning', `${name} : « ${tname} » n'a que ${theme.questions.length} question(s) pour ${round.settings.perTheme} prévue(s) par thème.`, tw);
+                    }
+                });
+                const names = round.themes.map(t => t.name.trim().toLowerCase()).filter(Boolean);
+                if (new Set(names).size !== names.length) add('warning', `${name} : deux thèmes portent le même nom.`, where);
+            } else {
+                if (!questions.length) add('error', `${name} : aucune question.`, where);
+                else if (round.draw.mode === 'random' && round.draw.count > questions.length) {
+                    add('warning', `${name} : tirage de ${round.draw.count} questions demandé, seulement ${questions.length} disponible(s).`, where);
+                }
+            }
+
+            const forEach = round.themes
+                ? fn => round.themes.forEach(t => t.questions.forEach((q, i) => fn(q, i, t)))
+                : fn => round.questions.forEach((q, i) => fn(q, i, null));
+            forEach((q, i, theme) => {
+                validateQuestion(q, round.type, hasImage).forEach(issue => {
+                    const label = theme ? `${name}, « ${theme.name.trim() || 'thème'} » Q${i + 1}` : `${name}, Q${i + 1}`;
+                    add(issue.level, `${label} : ${issue.msg}`, { roundId: round.id, themeId: theme ? theme.id : undefined, questionId: q.id });
+                });
+            });
+        });
+        return issues;
+    }
+
+    function validateQuestion(q, type, hasImage) {
+        hasImage = hasImage || (() => true);
+        const out = [];
+        const err = msg => out.push({ level: 'error', msg });
+        const warn = msg => out.push({ level: 'warning', msg });
+
+        if (!q.q.trim()) err(type === 'truefalse' ? "l'affirmation est vide." : 'la question est vide.');
+        if (TYPES[type].hasAnswerText && !q.a.trim()) err('la réponse est vide.');
+        if (TYPES[type].plainText && (hasMarkup(q.q))) warn("le texte progressif s'affiche sans mise en forme (gras, italique et retours à la ligne ignorés).");
+        if (q.points != null && !(q.points >= 0)) err('points invalides.');
+        if (q.img && !hasImage(q.img)) err("l'image de la question est introuvable.");
+        if (q.imgAnswer && !hasImage(q.imgAnswer)) err("l'image de la réponse est introuvable.");
+
+        switch (type) {
+            case 'qcm': {
+                const filled = q.choices.filter(c => c.text.trim());
+                if (filled.length < 2) err('il faut au moins 2 propositions remplies.');
+                if (q.choices.some(c => !c.text.trim() && c.correct)) err('une bonne réponse est vide.');
+                if (!q.choices.some(c => c.correct && c.text.trim())) err('aucune proposition n\'est marquée comme bonne réponse.');
+                const texts = filled.map(c => c.text.trim().toLowerCase());
+                if (new Set(texts).size !== texts.length) warn('deux propositions sont identiques.');
+                break;
+            }
+            case 'estimate':
+                if (q.value == null || !Number.isFinite(q.value)) err('la valeur exacte est manquante.');
+                if (q.scoring.mode === 'zone' && !(q.scoring.tolerance > 0)) err('la marge doit être supérieure à 0.');
+                break;
+            case 'image':
+                if (!q.img) err("il faut une image sur laquelle placer la réponse.");
+                if (q.variant === 'grid') {
+                    if (!q.grid.cells.length) err('aucune case correcte n\'est sélectionnée sur la grille.');
+                    if (q.grid.rows * q.grid.cols < 2) err('la grille doit avoir au moins 2 cases.');
+                } else if (q.pin.x == null || q.pin.y == null) {
+                    err("la position correcte n'est pas placée sur l'image.");
+                }
+                break;
+        }
+        return out;
+    }
+
+    // ------------------------------------------------------- import de la banque de base
+    // Convertit window.QUESTION_BANK (questions.js) en quiz au nouveau format
+    function fromQuestionBank(bank) {
+        const quiz = newQuiz();
+        quiz.meta.title = 'Questions pour un Astronome';
+        quiz.meta.author = 'UPS in Space';
+        quiz.meta.description = 'Le quiz de base : qualifications, à la carte et jeu décisif.';
+        const toQ = (src, type) => normalizeQuestion({ q: src.q, a: src.a, d: src.d, difficulty: src.pts }, type);
+
+        const r1 = newRound('buzzer');
+        r1.title = 'Qualifications';
+        r1.intro = 'La première équipe qui buzze répond. Le classement donne l\'ordre de passage de la manche suivante.';
+        r1.draw = { mode: 'random', count: 15 };
+        r1.questions = (bank.phase1 || []).map(q => toQ(q, 'buzzer'));
+
+        const r2 = newRound('carte');
+        r2.title = 'À la carte';
+        r2.intro = 'Chaque équipe choisit un thème à son tour. En cas d\'erreur, les autres peuvent voler les points.';
+        r2.settings = { perTheme: 5, maxTotal: 30, steal: true };
+        r2.themes = Object.keys(bank.phase2 || {}).map(name => {
+            const t = newTheme(name);
+            t.questions = bank.phase2[name].map(q => toQ(q, 'carte'));
+            return t;
+        });
+
+        const r3 = newRound('progressive');
+        r3.title = 'Le jeu décisif';
+        r3.intro = 'La question s\'écrit lettre par lettre : buzzez dès que vous avez la réponse.';
+        r3.draw = { mode: 'random', count: 5 };
+        r3.questions = (bank.phase3 || []).map(q => toQ(q, 'progressive'));
+
+        quiz.rounds = [r1, r2, r3];
+        return quiz;
+    }
+
+    // ------------------------------------------------------------------ zip
+    function requireZipLib() {
+        if (typeof fflate === 'undefined') throw new Error('La bibliothèque zip (vendor/fflate.min.js) n\'est pas chargée.');
+    }
+
+    // Lit un .quiz.zip. Renvoie { quiz, images: Map(chemin → Blob), warnings: [] }
+    async function readQuizZip(input) {
+        requireZipLib();
+        const buf = input instanceof Uint8Array ? input
+            : new Uint8Array(input instanceof Blob ? await input.arrayBuffer() : input);
+
+        let count = 0;
+        let total = 0;
+        const files = fflate.unzipSync(buf, {
+            filter(file) {
+                if (file.name.endsWith('/')) return false;
+                if (/(^|\/)(__MACOSX|\.DS_Store)/.test(file.name)) return false;
+                count++;
+                total += file.originalSize || 0;
+                if (count > MAX_FILES) throw new Error('Le zip contient trop de fichiers.');
+                if (total > MAX_TOTAL_BYTES) throw new Error('Le zip est trop volumineux une fois décompressé.');
+                const name = file.name.replace(/\\/g, '/');
+                return /(^|\/)quiz\.json$/i.test(name) || !!IMAGE_TYPES[extOf(name)];
+            }
+        });
+
+        // quiz.json à la racine, ou dans un unique dossier (zip créé « à la main »)
+        const jsonNames = Object.keys(files).filter(n => /(^|\/)quiz\.json$/i.test(n.replace(/\\/g, '/')));
+        if (!jsonNames.length) throw new Error('Ce zip ne contient pas de fichier quiz.json : ce n\'est pas un quiz.');
+        jsonNames.sort((a, b) => a.split('/').length - b.split('/').length);
+        const jsonName = jsonNames[0];
+        const prefix = jsonName.replace(/\\/g, '/').replace(/quiz\.json$/i, '');
+        if (files[jsonName].length > MAX_JSON_BYTES) throw new Error('Le fichier quiz.json est trop volumineux.');
+
+        let raw;
+        try {
+            raw = JSON.parse(fflate.strFromU8(files[jsonName]).replace(/^﻿/, ''));
+        } catch (e) {
+            throw new Error('Le fichier quiz.json est illisible (JSON invalide) : ' + e.message);
+        }
+        const warnings = [];
+        if (raw && raw.format && raw.format !== FORMAT) throw new Error('Ce fichier n\'est pas un quiz « Questions pour un Astronome ».');
+        if (raw && raw.version > VERSION) warnings.push(`Ce quiz a été créé avec une version plus récente du format (v${raw.version}). Certaines options peuvent être ignorées.`);
+        const quiz = normalizeQuiz(raw);
+
+        const images = new Map();
+        Object.keys(files).forEach(name => {
+            const norm = name.replace(/\\/g, '/');
+            if (norm === jsonName.replace(/\\/g, '/') || !norm.startsWith(prefix)) return;
+            const path = cleanPath(norm.slice(prefix.length));
+            if (!path) return;
+            images.set(path, new Blob([files[name]], { type: IMAGE_TYPES[extOf(path)] }));
+        });
+
+        // Références vers des images absentes : on les signale (la validation les listera)
+        collectImagePaths(quiz).forEach(p => {
+            if (!images.has(p)) warnings.push(`Image manquante dans le zip : ${p}`);
+        });
+        return { quiz, images, warnings };
+    }
+
+    // Écrit le .quiz.zip. `images` : Map(chemin → Blob). Seules les images
+    // utilisées par le quiz sont incluses. Renvoie un Uint8Array.
+    async function writeQuizZip(quiz, images) {
+        requireZipLib();
+        const out = clone(quiz);
+        out.format = FORMAT;
+        out.version = VERSION;
+        out.meta.updated = nowIso();
+
+        const entries = {
+            'quiz.json': [fflate.strToU8(JSON.stringify(out, null, 2)), { level: 6 }]
+        };
+        for (const path of collectImagePaths(out)) {
+            const blob = images.get(path);
+            if (!blob) continue;
+            const data = new Uint8Array(await blob.arrayBuffer());
+            // Les images sont déjà compressées : on les stocke telles quelles (sauf SVG)
+            entries[path] = [data, { level: extOf(path) === 'svg' ? 6 : 0 }];
+        }
+        return fflate.zipSync(entries, { mtime: new Date() });
+    }
+
+    // ------------------------------------------------------------- images (navigateur)
+    function loadBitmap(blob) {
+        // createImageBitmap ne sait pas décoder les SVG : on passe alors par <img>
+        if (window.createImageBitmap && blob.type !== 'image/svg+xml') return createImageBitmap(blob);
+        return new Promise((resolve, reject) => {
+            const url = URL.createObjectURL(blob);
+            const img = new Image();
+            img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+            img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Image illisible.')); };
+            img.src = url;
+        });
+    }
+
+    function canvasToBlob(canvas, type, quality) {
+        return new Promise(resolve => canvas.toBlob(resolve, type, quality));
+    }
+
+    async function encode(bitmap, maxSide, quality) {
+        const w0 = bitmap.width, h0 = bitmap.height;
+        const scale = Math.min(1, maxSide / Math.max(w0, h0));
+        const w = Math.max(1, Math.round(w0 * scale)), h = Math.max(1, Math.round(h0 * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(bitmap, 0, 0, w, h);
+        let blob = await canvasToBlob(canvas, 'image/webp', quality);
+        let ext = 'webp';
+        if (!blob || blob.type !== 'image/webp') {
+            blob = await canvasToBlob(canvas, 'image/jpeg', quality);
+            ext = 'jpg';
+        }
+        return { blob, ext, width: w, height: h };
+    }
+
+    // Prépare une image importée : redimensionnée à 1920 px max et compressée.
+    // Les SVG et GIF (animés) sont gardés tels quels.
+    async function prepareImage(file) {
+        const ext = extOf(file.name || '') || ({ 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/svg+xml': 'svg' }[file.type] || '');
+        if (!IMAGE_TYPES[ext]) throw new Error('Format d\'image non pris en charge (PNG, JPG, WebP, GIF, SVG, AVIF).');
+        if (file.size > 40 * 1024 * 1024) throw new Error('Image trop lourde (40 Mo maximum).');
+        const typed = new Blob([file], { type: IMAGE_TYPES[ext] });
+        const bitmap = await loadBitmap(typed);
+        const size = { width: bitmap.width, height: bitmap.height };
+        if (ext === 'svg' || ext === 'gif') {
+            if (bitmap.close) bitmap.close();
+            return { blob: typed, ext, ...size };
+        }
+        const res = await encode(bitmap, 1920, 0.85);
+        if (bitmap.close) bitmap.close();
+        // Si l'original est déjà petit et plus léger, on le garde
+        if (Math.max(size.width, size.height) <= 1920 && typed.size <= res.blob.size && ext !== 'avif') {
+            return { blob: typed, ext, ...size };
+        }
+        return res;
+    }
+
+    // Version allégée pour les téléphones (variante épingle)
+    async function makePhoneImage(blob, qualityKey) {
+        const preset = PHONE_QUALITY[qualityKey] || PHONE_QUALITY.tiny;
+        const bitmap = await loadBitmap(blob);
+        const res = await encode(bitmap, preset.maxSide, preset.quality);
+        if (bitmap.close) bitmap.close();
+        return res;
+    }
+
+    function formatBytes(n) {
+        if (n < 1024) return n + ' o';
+        if (n < 1024 * 1024) return Math.round(n / 1024) + ' Ko';
+        return (n / 1024 / 1024).toFixed(1).replace('.', ',') + ' Mo';
+    }
+
+    window.QuizFormat = {
+        FORMAT, VERSION, TYPES, TYPE_KEYS, DIFFICULTY_LABELS, PHONE_QUALITY, IMAGE_TYPES,
+        uid, clone, extOf, cleanPath,
+        newQuiz, newRound, newTheme, newQuestion,
+        normalizeQuiz, normalizeRound, normalizeQuestion,
+        forEachQuestion, roundQuestions, countQuestions, collectImagePaths,
+        questionPoints, playedCount, drawQuestions,
+        escapeHtml, formatText, plainText, hasMarkup, answerText, formatNumber, formatBytes,
+        validateQuiz, validateQuestion,
+        fromQuestionBank,
+        readQuizZip, writeQuizZip,
+        prepareImage, makePhoneImage
+    };
+})();

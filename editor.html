@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Éditeur de quiz · Questions pour un Astronome</title>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link href="vendor/fonts/fonts.css" rel="stylesheet">
+    <link rel="stylesheet" href="theme.css">
+    <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+    <header class="ed-header">
+        <a class="ed-brand" href="index.html" title="Retour au jeu">
+            <img src="logo.png" alt="">
+            <span>
+                <span class="eyebrow">Questions pour un Astronome</span>
+                <strong>Éditeur de quiz</strong>
+            </span>
+        </a>
+        <span id="save-status" class="save-status" aria-live="polite"></span>
+        <nav class="ed-actions">
+            <button class="btn btn-ghost btn-sm" onclick="newQuizAction()">Nouveau</button>
+            <button class="btn btn-ghost btn-sm" onclick="document.getElementById('open-zip').click()">Ouvrir un .zip</button>
+            <button class="btn btn-ghost btn-sm" onclick="importBaseQuiz()">Importer le quiz de base</button>
+            <button class="btn btn-secondary btn-sm" onclick="showCheck()">Vérifier <span id="check-count" class="count-pill"></span></button>
+            <button class="btn btn-primary btn-sm" onclick="exportZip()">Exporter le .zip</button>
+        </nav>
+        <input type="file" id="open-zip" accept=".zip,application/zip" hidden onchange="openZipFromInput(this)">
+    </header>
+
+    <div class="ed-layout">
+        <aside class="ed-sidebar" id="sidebar"></aside>
+        <main class="ed-main" id="main"></main>
+    </div>
+
+    <div id="modal-root"></div>
+    <div id="drop-hint" class="drop-hint" hidden><span>Déposez le .quiz.zip pour l'ouvrir</span></div>
+    <div id="toast" class="ed-toast" role="status"></div>
+    <input type="file" id="image-input" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/avif" hidden>
+
+    <script src="vendor/fflate.min.js"></script>
+    <script src="quiz-format.js"></script>
+    <script src="editor.js"></script>
+</body>
+</html>

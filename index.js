@@ -351,7 +351,10 @@ function showHome() {
             <img src="logo.png" alt="Questions pour un Astronome" class="home-logo">
             ${resumeHtml}
             <button class="btn ${resumeHtml ? 'btn-secondary' : 'btn-primary'} btn-lg" onclick="startGame()">${resumeHtml ? 'Nouvelle partie' : 'Démarrer'}</button>
-            <button class="btn btn-ghost" onclick="startPractice()">Mode entraînement</button>
+            <div class="home-links">
+                <button class="btn btn-ghost" onclick="startPractice()">Mode entraînement</button>
+                <a class="btn btn-ghost" href="editor.html" target="_blank" rel="noopener">Éditeur de quiz</a>
+            </div>
         </div>
     `);
 }

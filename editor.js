@@ -1,0 +1,1546 @@
+// editor.js : éditeur de quiz personnalisés (.quiz.zip)
+// Le brouillon est enregistré automatiquement dans le navigateur (IndexedDB).
+// Le quiz se partage en exportant un .quiz.zip (quiz.json + images).
+'use strict';
+
+const QF = window.QuizFormat;
+const TYPES = QF.TYPES;
+const esc = QF.escapeHtml;
+
+const state = {
+    quiz: QF.newQuiz(),
+    images: new Map(),      // chemin → { blob, url }
+    view: 'quiz',           // 'quiz' ou id de manche
+    open: new Set(),        // questions dépliées
+    dirty: false,           // modifié depuis le dernier export / ouverture
+    issues: []
+};
+
+const phoneCache = new Map();   // `${chemin}|${qualité}` → { blob, ext }
+const CHOICE_LETTERS = ['A', 'B', 'C', 'D'];
+
+// =====================================================================
+// Outils
+// =====================================================================
+const $ = sel => document.querySelector(sel);
+
+function words() {
+    return state.quiz.meta.playMode === 'solo'
+        ? { one: 'joueur', many: 'joueurs', each: 'chaque joueur', the: 'le joueur' }
+        : { one: 'équipe', many: 'équipes', each: 'chaque équipe', the: "l'équipe" };
+}
+
+function plural(n, word) { return `${n} ${word}${n > 1 ? 's' : ''}`; }
+
+function findRound(id) { return state.quiz.rounds.find(r => r.id === id); }
+
+function findTheme(id) {
+    for (const round of state.quiz.rounds) {
+        const theme = (round.themes || []).find(t => t.id === id);
+        if (theme) return { round, theme };
+    }
+    return null;
+}
+
+function findQuestion(id) {
+    for (const round of state.quiz.rounds) {
+        const lists = round.themes ? round.themes.map(t => [t.questions, t]) : [[round.questions, null]];
+        for (const [list, theme] of lists) {
+            const index = list.findIndex(q => q.id === id);
+            if (index >= 0) return { q: list[index], list, index, round, theme };
+        }
+    }
+    return null;
+}
+
+function scopeObject(scope, id) {
+    switch (scope) {
+        case 'quiz': return state.quiz;
+        case 'round': return findRound(id);
+        case 'theme': { const f = findTheme(id); return f && f.theme; }
+        case 'question': { const f = findQuestion(id); return f && f.q; }
+    }
+    return null;
+}
+
+function getPath(obj, path) {
+    return path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
+}
+
+function setPath(obj, path, value) {
+    const keys = path.split('.');
+    const last = keys.pop();
+    const target = keys.reduce((o, k) => o[k], obj);
+    target[last] = value;
+}
+
+function moveItem(list, index, delta) {
+    const to = index + delta;
+    if (to < 0 || to >= list.length) return false;
+    const [item] = list.splice(index, 1);
+    list.splice(to, 0, item);
+    return true;
+}
+
+function parseNumber(v) {
+    const s = String(v).trim().replace(/\s/g, '').replace(',', '.');
+    if (s === '') return null;
+    const n = Number(s);
+    return Number.isFinite(n) ? n : NaN;
+}
+
+function hasImage(path) { return !!path && state.images.has(path); }
+function imageUrl(path) { const im = state.images.get(path); return im ? im.url : ''; }
+
+function addImage(blob, ext) {
+    const path = `images/${QF.uid('i')}.${ext}`;
+    state.images.set(path, { blob, url: URL.createObjectURL(blob) });
+    return path;
+}
+
+function clearImages() {
+    state.images.forEach(im => URL.revokeObjectURL(im.url));
+    state.images.clear();
+    phoneCache.clear();
+}
+
+function showToast(text, kind) {
+    const el = $('#toast');
+    el.textContent = text;
+    el.className = 'ed-toast show' + (kind ? ' ' + kind : '');
+    clearTimeout(showToast.t);
+    showToast.t = setTimeout(() => { el.className = 'ed-toast'; }, kind === 'error' ? 6000 : 3200);
+}
+
+function slugify(s) {
+    return (s || 'quiz').normalize('NFD').replace(/[̀-ͯ]/g, '')
+        .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'quiz';
+}
+
+// =====================================================================
+// Sauvegarde automatique (IndexedDB)
+// =====================================================================
+const DB_NAME = 'qpa-editor';
+const DB_STORE = 'drafts';
+let dbPromise = null;
+
+function openDb() {
+    if (!dbPromise) {
+        dbPromise = new Promise((resolve, reject) => {
+            if (!window.indexedDB) return reject(new Error('IndexedDB indisponible'));
+            const req = indexedDB.open(DB_NAME, 1);
+            req.onupgradeneeded = () => req.result.createObjectStore(DB_STORE);
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+        });
+    }
+    return dbPromise;
+}
+
+async function dbPut(key, value) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(DB_STORE, 'readwrite');
+        tx.objectStore(DB_STORE).put(value, key);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+    });
+}
+
+async function dbGet(key) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+        const req = db.transaction(DB_STORE).objectStore(DB_STORE).get(key);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+    });
+}
+
+let saveTimer = null;
+function scheduleSave() {
+    setSaveStatus('pending');
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveDraft, 600);
+}
+
+async function saveDraft() {
+    clearTimeout(saveTimer);
+    // On ne garde que les images encore utilisées
+    const used = QF.collectImagePaths(state.quiz);
+    [...state.images.keys()].forEach(path => {
+        if (!used.has(path)) {
+            URL.revokeObjectURL(state.images.get(path).url);
+            state.images.delete(path);
+        }
+    });
+    try {
+        await dbPut('current', {
+            quiz: state.quiz,
+            images: [...state.images].map(([path, im]) => ({ path, blob: im.blob })),
+            dirty: state.dirty,
+            view: state.view,
+            savedAt: Date.now()
+        });
+        setSaveStatus('saved');
+    } catch (e) {
+        console.error(e);
+        setSaveStatus('error');
+    }
+}
+
+function setSaveStatus(kind) {
+    const el = $('#save-status');
+    const time = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    const exported = state.dirty ? ' · <b>non exporté</b>' : '';
+    if (kind === 'pending') el.innerHTML = 'Enregistrement…';
+    else if (kind === 'saved') el.innerHTML = `Brouillon enregistré dans ce navigateur à ${time}${exported}`;
+    else if (kind === 'error') el.innerHTML = '<b>Sauvegarde locale impossible</b> : pensez à exporter le .zip';
+    el.dataset.kind = kind;
+}
+
+async function loadDraft() {
+    try {
+        const draft = await dbGet('current');
+        if (!draft || !draft.quiz) return false;
+        clearImages();
+        state.quiz = QF.normalizeQuiz(draft.quiz);
+        (draft.images || []).forEach(({ path, blob }) => state.images.set(path, { blob, url: URL.createObjectURL(blob) }));
+        state.dirty = !!draft.dirty;
+        state.view = (draft.view === 'quiz' || findRound(draft.view)) ? draft.view : 'quiz';
+        return true;
+    } catch (e) {
+        console.error(e);
+        setSaveStatus('error');
+        return false;
+    }
+}
+
+// Appelé après chaque modification
+function touch() {
+    state.dirty = true;
+    state.quiz.meta.updated = new Date().toISOString();
+    scheduleSave();
+    scheduleValidation();
+}
+
+let validationTimer = null;
+function scheduleValidation() {
+    clearTimeout(validationTimer);
+    validationTimer = setTimeout(refreshValidation, 250);
+}
+
+function refreshValidation() {
+    state.issues = QF.validateQuiz(state.quiz, hasImage);
+    const errors = state.issues.filter(i => i.level === 'error').length;
+    const warnings = state.issues.length - errors;
+    const pill = $('#check-count');
+    pill.textContent = errors ? errors : (warnings ? warnings : '✓');
+    pill.className = 'count-pill ' + (errors ? 'error' : warnings ? 'warning' : 'ok');
+    pill.title = `${plural(errors, 'erreur')}, ${plural(warnings, 'avertissement')}`;
+    renderSidebar();
+    document.querySelectorAll('.q-card').forEach(card => refreshCardHead(card.dataset.qid));
+}
+
+function issuesFor(filter) {
+    const list = state.issues.filter(filter);
+    return { errors: list.filter(i => i.level === 'error').length, warnings: list.filter(i => i.level === 'warning').length };
+}
+
+// =====================================================================
+// Rendu : barre latérale
+// =====================================================================
+function renderSidebar() {
+    const quiz = state.quiz;
+    const total = QF.countQuestions(quiz);
+    const quizIssues = issuesFor(i => !i.roundId);
+    const items = quiz.rounds.map((r, i) => {
+        const n = QF.roundQuestions(r).length;
+        const iss = issuesFor(x => x.roundId === r.id);
+        const sub = r.themes ? `${plural(r.themes.length, 'thème')} · ${n} q.` : (r.draw.mode === 'random' ? `${QF.playedCount(r)} tirées sur ${n}` : plural(n, 'question'));
+        return `
+            <li class="round-item ${state.view === r.id ? 'active' : ''}" data-act="nav" data-id="${r.id}">
+                <span class="round-num">${i + 1}</span>
+                <span class="round-body">
+                    <span class="round-title">${esc(r.title) || '<i>Sans titre</i>'}</span>
+                    <span class="round-meta"><span class="type-chip type-${r.type}">${TYPES[r.type].short}</span>${sub}</span>
+                </span>
+                ${dotHtml(iss)}
+                <span class="round-move">
+                    <button class="icon-btn" data-act="round-move" data-id="${r.id}" data-delta="-1" title="Monter" ${i === 0 ? 'disabled' : ''}>${ICON.up}</button>
+                    <button class="icon-btn" data-act="round-move" data-id="${r.id}" data-delta="1" title="Descendre" ${i === quiz.rounds.length - 1 ? 'disabled' : ''}>${ICON.down}</button>
+                </span>
+            </li>`;
+    }).join('');
+
+    setHtml($('#sidebar'), `
+        <button class="quiz-item ${state.view === 'quiz' ? 'active' : ''}" data-act="nav" data-id="quiz">
+            <span class="eyebrow">Le quiz</span>
+            <span class="quiz-item-title">${esc(quiz.meta.title) || '<i>Quiz sans titre</i>'}</span>
+            <span class="quiz-item-sub">${plural(quiz.rounds.length, 'manche')} · ${plural(total, 'question')} · ${quiz.meta.playMode === 'solo' ? 'Chacun pour soi' : 'Par équipes'}</span>
+            ${dotHtml(quizIssues)}
+        </button>
+        <div class="side-head"><span class="eyebrow">Manches</span></div>
+        <ol class="round-list">${items || '<li class="side-empty">Aucune manche pour l\'instant.</li>'}</ol>
+        <button class="btn btn-secondary btn-block btn-sm" data-act="add-round">${ICON.plus} Ajouter une manche</button>
+    `);
+}
+
+// Ne remplace le contenu que s'il a changé (évite de perdre un clic en cours)
+function setHtml(el, html) {
+    if (el._html === html) return;
+    el._html = html;
+    el.innerHTML = html;
+}
+
+function dotHtml(iss) {
+    if (iss.errors) return `<span class="issue-dot error" title="${plural(iss.errors, 'erreur')}">${iss.errors}</span>`;
+    if (iss.warnings) return `<span class="issue-dot warning" title="${plural(iss.warnings, 'avertissement')}">${iss.warnings}</span>`;
+    return '';
+}
+
+// =====================================================================
+// Rendu : zone principale
+// =====================================================================
+function renderMain() {
+    const main = $('#main');
+    if (state.view !== 'quiz' && !findRound(state.view)) state.view = 'quiz';
+    main.innerHTML = state.view === 'quiz' ? quizViewHtml() : roundViewHtml(findRound(state.view));
+    main.querySelectorAll('[data-phone-weight]').forEach(updatePhoneWeight);
+}
+
+function renderAll() {
+    renderSidebar();
+    renderMain();
+    refreshValidation();
+}
+
+function navigate(view) {
+    state.view = view;
+    renderSidebar();
+    renderMain();
+    $('#main').scrollTop = 0;
+    window.scrollTo(0, 0);
+    scheduleSave();
+}
+
+// Attributs de liaison d'un champ à une donnée du quiz
+function bind(scope, id, path, kind, extra) {
+    return `data-scope="${scope}" data-id="${id || ''}" data-path="${path}" data-kind="${kind || 'text'}"${extra ? ' ' + extra : ''}`;
+}
+
+function valueAttr(v) { return v == null ? '' : esc(String(v)); }
+
+// --- Vue « le quiz »
+function quizViewHtml() {
+    const quiz = state.quiz;
+    const m = quiz.meta;
+    const s = quiz.settings;
+    const empty = !quiz.rounds.length;
+
+    const welcome = empty ? `
+        <section class="panel welcome">
+            <span class="eyebrow">Bienvenue</span>
+            <h1>Créer un quiz</h1>
+            <p>Un quiz est une suite de <b>manches</b>. Chaque manche a son type de questions : buzzer classique, à la carte, texte progressif, QCM rapide, vrai ou faux, estimation, placer sur l'image.</p>
+            <div class="welcome-actions">
+                <button class="welcome-card" data-act="add-round"><strong>${ICON.plus} Partir de zéro</strong><span>Choisir le type de la première manche.</span></button>
+                <button class="welcome-card" data-act="open-zip"><strong>${ICON.open} Ouvrir un .zip</strong><span>Modifier un quiz déjà exporté.</span></button>
+                <button class="welcome-card" data-act="import-base"><strong>${ICON.star} Partir du quiz de base</strong><span>Les 3 manches et toutes les questions du jeu actuel.</span></button>
+            </div>
+            <p class="hint">Votre travail est enregistré automatiquement dans ce navigateur. Pour le garder ou le partager, exportez le <b>.zip</b>.</p>
+        </section>` : '';
+
+    const roundsSummary = quiz.rounds.map((r, i) => {
+        const n = QF.roundQuestions(r).length;
+        const played = r.themes
+            ? `${plural(r.themes.length, 'thème')}, ${r.settings.perTheme || 'auto'} q. par thème`
+            : `${QF.playedCount(r)} jouée${QF.playedCount(r) > 1 ? 's' : ''} sur ${n}`;
+        return `<li data-act="nav" data-id="${r.id}"><span class="round-num">${i + 1}</span><span class="type-chip type-${r.type}">${TYPES[r.type].short}</span><strong>${esc(r.title) || 'Sans titre'}</strong><span class="muted">${played}</span></li>`;
+    }).join('');
+
+    return `
+        ${welcome}
+        <section class="panel">
+            <div class="panel-head"><span class="eyebrow">Informations</span><h1>Le quiz</h1></div>
+            <div class="form-grid">
+                <label class="f f-wide"><span class="f-label">Titre</span>
+                    <input class="input input-lg" ${bind('quiz', '', 'meta.title')} value="${valueAttr(m.title)}" placeholder="ex. Spécial Système solaire" maxlength="120"></label>
+                <label class="f"><span class="f-label">Auteur</span>
+                    <input class="input" ${bind('quiz', '', 'meta.author')} value="${valueAttr(m.author)}" placeholder="ex. UPS in Space" maxlength="80"></label>
+                <div class="f"><span class="f-label">Mode de jeu</span>
+                    <div class="seg">
+                        ${segBtn('quiz', '', 'meta.playMode', 'teams', 'Par équipes', m.playMode, 'str', 'all')}
+                        ${segBtn('quiz', '', 'meta.playMode', 'solo', 'Chacun pour soi', m.playMode, 'str', 'all')}
+                    </div>
+                    <small class="hint">Ne change que les textes affichés (« équipe » ou « joueur »).</small>
+                </div>
+                <label class="f f-wide"><span class="f-label">Description</span>
+                    <textarea class="input" rows="2" ${bind('quiz', '', 'meta.description')} placeholder="Quelques mots sur le quiz (facultatif)" maxlength="500">${esc(m.description)}</textarea></label>
+                <div class="f f-wide"><span class="f-label">Image de couverture <span class="muted">(facultatif, affichée sur l'écran d'accueil)</span></span>
+                    ${imageFieldHtml('quiz', '', 'meta.cover', 'Ajouter une couverture')}</div>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-head"><span class="eyebrow">Réglages par défaut</span><h2>Manches à buzzer</h2></div>
+            <p class="hint">Utilisés par les manches Buzzer classique, À la carte et Texte progressif. Le maître du jeu peut toujours les changer pendant la partie.</p>
+            <div class="form-grid cols-4">
+                <label class="f"><span class="f-label">Temps pour buzzer (s)</span>
+                    <input class="input" type="number" min="0" max="120" ${bind('quiz', '', 'settings.timer', 'int')} value="${s.timer}"><small class="hint">0 = sans limite</small></label>
+                <label class="f"><span class="f-label">Temps pour voler (s)</span>
+                    <input class="input" type="number" min="0" max="120" ${bind('quiz', '', 'settings.stealTimer', 'int')} value="${s.stealTimer}"><small class="hint">0 = sans limite</small></label>
+                <label class="f"><span class="f-label">Temps pour répondre (s)</span>
+                    <input class="input" type="number" min="3" max="30" ${bind('quiz', '', 'settings.answerTime', 'int')} value="${s.answerTime}"><small class="hint">après un buzz</small></label>
+                <label class="f"><span class="f-label">Faux départ</span>
+                    <select class="input" ${bind('quiz', '', 'settings.falseStart', 'int')}>
+                        ${[[0, 'Désactivé'], [1, 'Doux (2 s de pénalité)'], [2, 'Strict (bloqué)']].map(([v, l]) => `<option value="${v}" ${s.falseStart === v ? 'selected' : ''}>${l}</option>`).join('')}
+                    </select></label>
+            </div>
+        </section>
+
+        ${empty ? '' : `
+        <section class="panel">
+            <div class="panel-head"><span class="eyebrow">Déroulé</span><h2>${plural(quiz.rounds.length, 'manche')}</h2></div>
+            <ol class="summary-list">${roundsSummary}</ol>
+            <button class="btn btn-secondary btn-sm" data-act="add-round">${ICON.plus} Ajouter une manche</button>
+        </section>`}
+    `;
+}
+
+// --- Vue d'une manche
+function roundViewHtml(round) {
+    const t = TYPES[round.type];
+    const idx = state.quiz.rounds.indexOf(round);
+    const st = round.settings;
+    const total = QF.roundQuestions(round).length;
+    const w = words();
+
+    let settings = '';
+    if (!round.themes) {
+        settings += `
+            <div class="f"><span class="f-label">Questions jouées</span>
+                <div class="seg">
+                    ${segBtn('round', round.id, 'draw.mode', 'all', 'Toutes, dans l\'ordre', round.draw.mode, 'str', 'main')}
+                    ${segBtn('round', round.id, 'draw.mode', 'random', 'Tirage au sort', round.draw.mode, 'str', 'main')}
+                </div>
+            </div>
+            ${round.draw.mode === 'random' ? `
+            <label class="f"><span class="f-label">Nombre tiré</span>
+                <input class="input" type="number" min="1" max="500" ${bind('round', round.id, 'draw.count', 'int', 'data-refresh="side"')} value="${round.draw.count}">
+                <small class="hint">Équilibré : 1/3 de chaque difficulté (sur ${total} question${total > 1 ? 's' : ''})</small></label>` : ''}`;
+    } else {
+        settings += `
+            <label class="f"><span class="f-label">Questions par thème</span>
+                <input class="input" type="number" min="0" max="50" ${bind('round', round.id, 'settings.perTheme', 'int')} value="${st.perTheme}">
+                <small class="hint">0 = toutes les questions du thème</small></label>
+            <label class="f"><span class="f-label">Maximum au total</span>
+                <input class="input" type="number" min="1" max="300" ${bind('round', round.id, 'settings.maxTotal', 'int')} value="${st.maxTotal}">
+                <small class="hint">Le nombre par thème baisse s'il y a beaucoup de ${w.many}</small></label>
+            <label class="f check"><input type="checkbox" ${bind('round', round.id, 'settings.steal', 'bool')} ${st.steal ? 'checked' : ''}>
+                <span><b>Vol autorisé</b><small class="hint">En cas d'erreur, les autres peuvent buzzer</small></span></label>`;
+    }
+    if (t.perQuestionTime) {
+        settings += `
+            <label class="f"><span class="f-label">Temps pour répondre (s)</span>
+                <input class="input" type="number" min="3" max="300" ${bind('round', round.id, 'settings.duration', 'int')} value="${st.duration}">
+                <small class="hint">Par défaut, modifiable par question</small></label>`;
+    }
+    if ('speedBonus' in st) {
+        settings += `
+            <label class="f check"><input type="checkbox" ${bind('round', round.id, 'settings.speedBonus', 'bool')} ${st.speedBonus ? 'checked' : ''}>
+                <span><b>Bonus de rapidité</b><small class="hint">Plus on répond vite, plus on gagne de points</small></span></label>`;
+    }
+
+    let list;
+    if (round.themes) {
+        const themes = round.themes.map((theme, ti) => `
+            <section class="theme-block" id="theme-${theme.id}">
+                <header class="theme-head">
+                    <span class="theme-num">${ti + 1}</span>
+                    <input class="input theme-name" ${bind('theme', theme.id, 'name', 'text', 'data-refresh="side"')} value="${valueAttr(theme.name)}" placeholder="Nom du thème" maxlength="60">
+                    <span class="muted">${plural(theme.questions.length, 'question')}</span>
+                    <span class="tools">
+                        <button class="icon-btn" data-act="theme-move" data-id="${theme.id}" data-delta="-1" title="Monter" ${ti === 0 ? 'disabled' : ''}>${ICON.up}</button>
+                        <button class="icon-btn" data-act="theme-move" data-id="${theme.id}" data-delta="1" title="Descendre" ${ti === round.themes.length - 1 ? 'disabled' : ''}>${ICON.down}</button>
+                        <button class="btn btn-ghost btn-xs danger" data-act="theme-del" data-id="${theme.id}" data-confirm="Supprimer le thème ?">Supprimer</button>
+                    </span>
+                </header>
+                <div class="q-list">${theme.questions.map((q, i) => questionCardHtml(q, i, round)).join('')}</div>
+                <button class="btn btn-ghost btn-sm add-q" data-act="add-question" data-id="${round.id}" data-theme="${theme.id}">${ICON.plus} Question dans « ${esc(theme.name) || 'ce thème'} »</button>
+            </section>`).join('');
+        list = `${themes || '<p class="empty">Aucun thème. Ajoutez-en un pour commencer.</p>'}
+            <button class="btn btn-secondary" data-act="add-theme" data-id="${round.id}">${ICON.plus} Ajouter un thème</button>`;
+    } else {
+        list = `<div class="q-list">${round.questions.map((q, i) => questionCardHtml(q, i, round)).join('') || '<p class="empty">Aucune question pour l\'instant.</p>'}</div>
+            <button class="btn btn-secondary" data-act="add-question" data-id="${round.id}">${ICON.plus} Ajouter une question</button>`;
+    }
+
+    return `
+        <section class="panel round-panel">
+            <div class="round-top">
+                <span class="eyebrow">Manche ${idx + 1}</span>
+                <span class="type-chip type-${round.type}">${t.label}</span>
+                <span class="tools">
+                    <button class="btn btn-ghost btn-xs" data-act="round-dup" data-id="${round.id}">Dupliquer</button>
+                    <button class="btn btn-ghost btn-xs danger" data-act="round-del" data-id="${round.id}" data-confirm="Supprimer la manche ?">Supprimer la manche</button>
+                </span>
+            </div>
+            <input class="input title-input" ${bind('round', round.id, 'title', 'text', 'data-refresh="side"')} value="${valueAttr(round.title)}" placeholder="Titre de la manche" maxlength="80">
+            <p class="type-desc">${t.desc}</p>
+            <div class="form-grid">
+                <label class="f f-wide"><span class="f-label">Texte d'introduction <span class="muted">(affiché avant la manche, facultatif)</span></span>
+                    <textarea class="input" rows="2" ${bind('round', round.id, 'intro')} maxlength="600" placeholder="ex. Attention, chaque bonne réponse rapporte double !">${esc(round.intro)}</textarea></label>
+            </div>
+            <div class="form-grid cols-4 settings-row">${settings}</div>
+        </section>
+
+        <section class="questions-section">
+            <div class="list-head">
+                <h2>${round.themes ? 'Thèmes' : 'Questions'} <span class="muted">(${total} question${total > 1 ? 's' : ''})</span></h2>
+                <span class="tools">
+                    <button class="btn btn-ghost btn-xs" data-act="expand-all" data-id="${round.id}">Tout déplier</button>
+                    <button class="btn btn-ghost btn-xs" data-act="collapse-all">Tout replier</button>
+                </span>
+            </div>
+            ${list}
+        </section>
+    `;
+}
+
+// --- Carte d'une question
+function questionCardHtml(q, i, round) {
+    const open = state.open.has(q.id);
+    return `
+        <article class="q-card ${open ? 'open' : ''}" id="card-${q.id}" data-qid="${q.id}">
+            <header class="q-head" data-act="toggle-q" data-id="${q.id}" tabindex="0" aria-expanded="${open}">${cardHeadInner(q, i, round)}</header>
+            ${open ? `<div class="q-body">${questionFormHtml(q, round)}</div>` : ''}
+        </article>`;
+}
+
+function questionIssues(q, round) { return QF.validateQuestion(q, round.type, hasImage); }
+
+function cardHeadInner(q, i, round) {
+    const list = questionIssues(q, round);
+    const iss = { errors: list.filter(x => x.level === 'error').length, warnings: list.filter(x => x.level === 'warning').length };
+    const answer = QF.answerText(q, round.type);
+    const pts = QF.questionPoints(q);
+    const badges = [];
+    if (q.img && round.type !== 'image') badges.push('<span class="badge">Image</span>');
+    if (round.type === 'image') badges.push(`<span class="badge">${q.variant === 'pin' ? 'Épingle' : `Grille ${q.grid.rows}×${q.grid.cols}`}</span>`);
+    if (iss.errors) badges.push(`<span class="badge badge-error">${plural(iss.errors, 'erreur')}</span>`);
+    else if (iss.warnings) badges.push(`<span class="badge badge-warning">${plural(iss.warnings, 'remarque')}</span>`);
+    return `
+        <span class="q-num">${i + 1}</span>
+        <span class="diff-pill d${q.difficulty}" title="${QF.DIFFICULTY_LABELS[q.difficulty]}${q.points != null ? ', points libres' : ''}">${pts} pt${pts > 1 ? 's' : ''}${q.points != null ? '*' : ''}</span>
+        <span class="q-summary">
+            <span class="q-text">${esc(QF.plainText(q.q)) || '<i>Nouvelle question</i>'}</span>
+            ${answer ? `<span class="q-answer">${esc(QF.plainText(answer))}</span>` : ''}
+        </span>
+        <span class="q-badges">${badges.join('')}</span>
+        <span class="tools">
+            <button class="icon-btn" data-act="q-preview" data-id="${q.id}" title="Aperçu">${ICON.eye}</button>
+            <button class="icon-btn" data-act="q-move" data-id="${q.id}" data-delta="-1" title="Monter">${ICON.up}</button>
+            <button class="icon-btn" data-act="q-move" data-id="${q.id}" data-delta="1" title="Descendre">${ICON.down}</button>
+            <button class="icon-btn" data-act="q-dup" data-id="${q.id}" title="Dupliquer">${ICON.copy}</button>
+            <button class="icon-btn danger" data-act="q-del" data-id="${q.id}" data-confirm="Supprimer ?" title="Supprimer">${ICON.trash}</button>
+        </span>`;
+}
+
+function refreshCardHead(qid) {
+    const card = document.getElementById('card-' + qid);
+    const found = findQuestion(qid);
+    if (!card || !found) return;
+    setHtml(card.querySelector('.q-head'), cardHeadInner(found.q, found.index, found.round));
+    // Problèmes détaillés dans le corps de la carte
+    const box = card.querySelector('.q-issues');
+    if (box) setHtml(box, issuesListHtml(questionIssues(found.q, found.round)));
+}
+
+function rerenderCard(qid) {
+    const card = document.getElementById('card-' + qid);
+    const found = findQuestion(qid);
+    if (!card || !found) return renderMain();
+    card.outerHTML = questionCardHtml(found.q, found.index, found.round);
+    const fresh = document.getElementById('card-' + qid);
+    fresh.querySelectorAll('[data-phone-weight]').forEach(updatePhoneWeight);
+}
+
+function issuesListHtml(list) {
+    if (!list.length) return '';
+    return `<ul class="issues">${list.map(i => `<li class="${i.level}">${esc(i.msg.charAt(0).toUpperCase() + i.msg.slice(1))}</li>`).join('')}</ul>`;
+}
+
+function segBtn(scope, id, path, value, label, current, kind, refresh) {
+    const on = String(current) === String(value);
+    return `<button type="button" class="seg-btn ${on ? 'on' : ''}" aria-pressed="${on}" data-act="set" data-scope="${scope}" data-id="${id}" data-path="${path}" data-value="${esc(String(value))}" data-kind="${kind || 'str'}" data-refresh="${refresh || 'card'}">${label}</button>`;
+}
+
+function questionFormHtml(q, round) {
+    const type = round.type;
+    const t = TYPES[type];
+    const B = (path, kind, extra) => bind('question', q.id, path, kind, extra);
+    const w = words();
+    const parts = [];
+
+    const qLabel = type === 'truefalse' ? 'Affirmation' : 'Question';
+    parts.push(`
+        <label class="f f-wide"><span class="f-label">${qLabel}</span>
+            <textarea class="input q-input" rows="3" ${B('q')} maxlength="1000" placeholder="${type === 'truefalse' ? 'ex. La Lune possède une atmosphère.' : 'ex. Quelle est la plus grande planète du Système solaire ?'}">${esc(q.q)}</textarea>
+            <small class="hint">${t.plainText ? 'Texte simple (il s\'affiche lettre par lettre).' : 'Mise en forme : <code>**gras**</code>, <code>*italique*</code>, retour à la ligne.'}</small></label>`);
+
+    if (t.hasAnswerText) {
+        parts.push(`
+            <label class="f f-wide"><span class="f-label">Réponse attendue</span>
+                <input class="input" ${B('a')} value="${valueAttr(q.a)}" maxlength="300" placeholder="ex. Jupiter"></label>`);
+    }
+
+    if (type === 'qcm') parts.push(qcmBlockHtml(q));
+    if (type === 'truefalse') {
+        parts.push(`
+            <div class="f"><span class="f-label">Bonne réponse</span>
+                <div class="seg seg-tf">
+                    ${segBtn('question', q.id, 'answer', 'true', 'Vrai', q.answer, 'bool')}
+                    ${segBtn('question', q.id, 'answer', 'false', 'Faux', q.answer, 'bool')}
+                </div></div>`);
+    }
+    if (type === 'estimate') parts.push(estimateBlockHtml(q));
+    if (type === 'image') parts.push(imageBlockHtml(q));
+
+    parts.push(`
+        <label class="f f-wide"><span class="f-label">Anecdote / explication <span class="muted">(affichée avec la réponse, facultatif)</span></span>
+            <textarea class="input" rows="2" ${B('d')} maxlength="1500">${esc(q.d)}</textarea></label>`);
+
+    parts.push(`
+        <div class="f"><span class="f-label">Difficulté</span>
+            <div class="seg seg-diff">
+                ${[1, 2, 3].map(d => segBtn('question', q.id, 'difficulty', d, QF.DIFFICULTY_LABELS[d], q.difficulty, 'int')).join('')}
+            </div>
+            <small class="hint">Sert au tirage équilibré${round.themes ? '' : ' et aux points'}.</small></div>
+        <label class="f"><span class="f-label">Points libres <span class="muted">(facultatif)</span></span>
+            <input class="input" type="number" min="0" max="1000" ${B('points', 'intnull', 'data-refresh="head"')} value="${valueAttr(q.points)}" placeholder="= ${q.difficulty} (difficulté)">
+            <small class="hint">Remplace la difficulté pour le score.</small></label>`);
+
+    if (t.perQuestionTime) {
+        parts.push(`
+            <label class="f"><span class="f-label">Temps pour répondre (s)</span>
+                <input class="input" type="number" min="3" max="300" ${B('duration', 'intnull')} value="${valueAttr(q.duration)}" placeholder="${round.settings.duration} (manche)"></label>`);
+    }
+
+    if (type !== 'image') {
+        parts.push(`
+            <div class="f f-half"><span class="f-label">Image de la question <span class="muted">(écran principal)</span></span>
+                ${imageFieldHtml('question', q.id, 'img', 'Ajouter une image')}</div>`);
+    }
+    parts.push(`
+        <div class="f f-half"><span class="f-label">Image de la réponse <span class="muted">(montrée avec la réponse)</span></span>
+            ${imageFieldHtml('question', q.id, 'imgAnswer', 'Ajouter une image')}</div>`);
+
+    return `
+        <div class="q-issues">${issuesListHtml(questionIssues(q, round))}</div>
+        <div class="form-grid">${parts.join('')}</div>
+        <p class="hint who-hint">${t.buzzer ? `Le premier ${w.one === 'équipe' ? 'qui buzze' : 'joueur qui buzze'} répond à l'oral, le maître du jeu valide.` : `${w.each[0].toUpperCase() + w.each.slice(1)} répond sur son téléphone.`}</p>`;
+}
+
+function qcmBlockHtml(q) {
+    const rows = q.choices.map((c, i) => `
+        <div class="choice c${i} ${c.correct ? 'correct' : ''}">
+            <button type="button" class="choice-check" data-act="choice-correct" data-id="${q.id}" data-i="${i}" aria-pressed="${c.correct}" title="${c.correct ? 'Bonne réponse' : 'Marquer comme bonne réponse'}">${c.correct ? ICON.check : ''}</button>
+            <span class="choice-letter">${CHOICE_LETTERS[i]}</span>
+            <input class="input" ${bind('question', q.id, `choices.${i}.text`)} value="${valueAttr(c.text)}" maxlength="120" placeholder="Proposition ${CHOICE_LETTERS[i]}">
+            <button type="button" class="icon-btn" data-act="choice-del" data-id="${q.id}" data-i="${i}" title="Retirer" ${q.choices.length <= 2 ? 'disabled' : ''}>${ICON.x}</button>
+        </div>`).join('');
+    return `
+        <div class="f f-wide"><span class="f-label">Propositions <span class="muted">(cliquez la case pour marquer la ou les bonnes réponses)</span></span>
+            <div class="choices">${rows}</div>
+            ${q.choices.length < 4 ? `<button type="button" class="btn btn-ghost btn-xs" data-act="choice-add" data-id="${q.id}">${ICON.plus} Ajouter une proposition</button>` : ''}
+        </div>`;
+}
+
+function estimateBlockHtml(q) {
+    const B = (path, kind, extra) => bind('question', q.id, path, kind, extra);
+    const sc = q.scoring;
+    return `
+        <label class="f"><span class="f-label">Valeur exacte</span>
+            <input class="input" inputmode="decimal" ${B('value', 'numnull', 'data-refresh="head"')} value="${q.value == null ? '' : esc(String(q.value).replace('.', ','))}" placeholder="ex. 384400"></label>
+        <label class="f"><span class="f-label">Unité <span class="muted">(facultatif)</span></span>
+            <input class="input" ${B('unit', 'text', 'data-refresh="head"')} value="${valueAttr(q.unit)}" maxlength="30" placeholder="ex. km"></label>
+        <div class="f"><span class="f-label">Qui marque ?</span>
+            <div class="seg">
+                ${segBtn('question', q.id, 'scoring.mode', 'closest', 'Le plus proche', sc.mode)}
+                ${segBtn('question', q.id, 'scoring.mode', 'zone', 'Tous dans la marge', sc.mode)}
+            </div>
+            <small class="hint">${sc.mode === 'closest' ? 'En cas d\'égalité, tous les ex æquo marquent.' : 'Chaque réponse dans la marge marque les points.'}</small></div>
+        ${sc.mode === 'zone' ? `
+        <div class="f"><span class="f-label">Marge acceptée</span>
+            <div class="inline">
+                <input class="input" type="number" min="0" step="any" ${B('scoring.tolerance', 'num')} value="${sc.tolerance}">
+                <select class="input" ${B('scoring.toleranceType', 'str')}>
+                    <option value="pct" ${sc.toleranceType === 'pct' ? 'selected' : ''}>%</option>
+                    <option value="abs" ${sc.toleranceType === 'abs' ? 'selected' : ''}>${esc(q.unit) || 'unités'}</option>
+                </select>
+            </div></div>` : ''}`;
+}
+
+function imageBlockHtml(q) {
+    const B = (path, kind, extra) => bind('question', q.id, path, kind, extra);
+    const variantSeg = `
+        <div class="f"><span class="f-label">Variante</span>
+            <div class="seg">
+                ${segBtn('question', q.id, 'variant', 'grid', 'Grille', q.variant)}
+                ${segBtn('question', q.id, 'variant', 'pin', 'Épingle', q.variant)}
+            </div>
+            <small class="hint">${q.variant === 'grid'
+                ? 'Les téléphones affichent seulement une grille de cases (aucune image envoyée).'
+                : 'Une image très allégée est envoyée aux téléphones pour placer l\'épingle.'}</small></div>`;
+
+    if (!q.img) {
+        return `${variantSeg}
+            <div class="f f-wide"><span class="f-label">Image du plateau</span>
+                ${imageFieldHtml('question', q.id, 'img', 'Ajouter l\'image sur laquelle placer la réponse')}</div>`;
+    }
+
+    let controls, overlay;
+    if (q.variant === 'grid') {
+        const g = q.grid;
+        const cells = [];
+        for (let i = 0; i < g.rows * g.cols; i++) {
+            cells.push(`<button type="button" class="cell ${g.cells.includes(i) ? 'on' : ''}" data-act="grid-cell" data-id="${q.id}" data-i="${i}">${cellLabel(i, g.cols)}</button>`);
+        }
+        overlay = `<div class="grid-overlay" style="grid-template-columns: repeat(${g.cols}, 1fr); grid-template-rows: repeat(${g.rows}, 1fr);">${cells.join('')}</div>`;
+        controls = `
+            <label class="f"><span class="f-label">Lignes</span>
+                <input class="input" type="number" min="1" max="12" ${B('grid.rows', 'int', 'data-refresh="card"')} value="${g.rows}"></label>
+            <label class="f"><span class="f-label">Colonnes</span>
+                <input class="input" type="number" min="1" max="12" ${B('grid.cols', 'int', 'data-refresh="card" data-hook="grid-cols"')} value="${g.cols}"></label>
+            <p class="hint f-wide">Cliquez les cases correctes sur l'image (plusieurs possibles). ${words().each[0].toUpperCase() + words().each.slice(1)} choisit une case ; tous ceux sur une case correcte marquent.</p>`;
+    } else {
+        const p = q.pin;
+        const placed = p.x != null && p.y != null;
+        overlay = `<div class="pin-overlay" data-act="pin-place" data-id="${q.id}">
+            ${placed ? `<span class="pin-zone ${q.scoring.mode === 'zone' ? 'scoring' : ''}" style="left:${p.x * 100}%;top:${p.y * 100}%;width:${p.radius * 200}%"></span>
+                        <span class="pin-mark" style="left:${p.x * 100}%;top:${p.y * 100}%"></span>` : '<span class="pin-help">Cliquez à l\'endroit de la bonne réponse</span>'}
+        </div>`;
+        controls = `
+            <div class="f"><span class="f-label">Qui marque ?</span>
+                <div class="seg">
+                    ${segBtn('question', q.id, 'scoring.mode', 'closest', 'Le plus proche', q.scoring.mode)}
+                    ${segBtn('question', q.id, 'scoring.mode', 'zone', 'Tous dans le cercle', q.scoring.mode)}
+                </div></div>
+            <label class="f"><span class="f-label">Rayon du cercle : <b data-radius-label="${q.id}">${Math.round(p.radius * 1000) / 10} %</b></span>
+                <input type="range" min="0.5" max="25" step="0.5" ${B('pin.radius', 'pct', 'data-live="pin"')} value="${p.radius * 100}">
+                <small class="hint">${q.scoring.mode === 'zone' ? 'Toute épingle dans le cercle marque.' : 'Indicatif : montré au tableau avec la réponse.'}</small></label>
+            <div class="f"><span class="f-label">Image envoyée aux téléphones</span>
+                <div class="seg">
+                    ${Object.entries(QF.PHONE_QUALITY).map(([k, v]) => segBtn('question', q.id, 'pin.quality', k, `${v.label} (${v.maxSide} px)`, p.quality)).join('')}
+                </div>
+                <small class="hint" data-phone-weight="${q.id}">Calcul du poids…</small></div>`;
+    }
+
+    return `${variantSeg}
+        <div class="f f-wide"><span class="f-label">Image du plateau
+            <span class="tools inline-tools">
+                <button type="button" class="btn btn-ghost btn-xs" data-act="img-pick" data-scope="question" data-id="${q.id}" data-path="img">Remplacer</button>
+                <button type="button" class="btn btn-ghost btn-xs danger" data-act="img-remove" data-scope="question" data-id="${q.id}" data-path="img">Retirer</button>
+            </span></span>
+            <div class="board-wrap"><div class="board" id="board-${q.id}"><img src="${imageUrl(q.img)}" alt="" draggable="false">${overlay}</div></div>
+        </div>
+        ${controls}`;
+}
+
+function cellLabel(i, cols) {
+    return String.fromCharCode(65 + (i % cols)) + (Math.floor(i / cols) + 1);
+}
+
+function imageFieldHtml(scope, id, path, emptyLabel) {
+    const obj = scopeObject(scope, id);
+    const value = obj ? getPath(obj, path) : null;
+    const attrs = `data-scope="${scope}" data-id="${id}" data-path="${path}"`;
+    if (value && hasImage(value)) {
+        const im = state.images.get(value);
+        return `
+            <div class="img-field has" ${attrs}>
+                <img src="${im.url}" alt="">
+                <div class="img-field-info">
+                    <span>${QF.extOf(value).toUpperCase()} · ${QF.formatBytes(im.blob.size)}</span>
+                    <span class="tools">
+                        <button type="button" class="btn btn-ghost btn-xs" data-act="img-pick" ${attrs}>Remplacer</button>
+                        <button type="button" class="btn btn-ghost btn-xs danger" data-act="img-remove" ${attrs}>Retirer</button>
+                    </span>
+                </div>
+            </div>`;
+    }
+    const missing = value && !hasImage(value);
+    return `
+        <button type="button" class="img-field drop ${missing ? 'missing' : ''}" data-act="img-pick" ${attrs}>
+            ${ICON.image}
+            <span>${missing ? `Image introuvable (${esc(value)}) : cliquez pour la remplacer` : emptyLabel}</span>
+            <small>Cliquer ou déposer une image (PNG, JPG, WebP, SVG…)</small>
+        </button>`;
+}
+
+async function updatePhoneWeight(el) {
+    const found = findQuestion(el.dataset.phoneWeight);
+    if (!found || !found.q.img || !hasImage(found.q.img)) return;
+    const q = found.q;
+    try {
+        const res = await phoneImageFor(q.img, q.pin.quality);
+        if (el.isConnected) el.textContent = `≈ ${QF.formatBytes(res.blob.size)} envoyés à chaque téléphone (${res.width}×${res.height} px).`;
+    } catch (e) {
+        if (el.isConnected) el.textContent = 'Impossible de calculer l\'image allégée.';
+    }
+}
+
+async function phoneImageFor(path, quality) {
+    const key = `${path}|${quality}`;
+    if (!phoneCache.has(key)) {
+        phoneCache.set(key, QF.makePhoneImage(state.images.get(path).blob, quality).catch(e => { phoneCache.delete(key); throw e; }));
+    }
+    return phoneCache.get(key);
+}
+
+// =====================================================================
+// Modales
+// =====================================================================
+function openModal(html, opts = {}) {
+    const root = $('#modal-root');
+    root.innerHTML = `
+        <div class="modal-backdrop" data-act="${opts.locked ? '' : 'modal-close'}"></div>
+        <div class="modal ${opts.wide ? 'modal-wide' : ''}" role="dialog" aria-modal="true">${html}</div>`;
+    root.classList.add('open');
+    const first = root.querySelector('[autofocus]') || root.querySelector('.modal button');
+    if (first) first.focus();
+}
+
+function closeModal() {
+    const root = $('#modal-root');
+    root.classList.remove('open');
+    root.innerHTML = '';
+    if (closeModal.onClose) { const f = closeModal.onClose; closeModal.onClose = null; f(); }
+}
+
+function confirmModal({ title, text, ok = 'Confirmer', danger = false }) {
+    return new Promise(resolve => {
+        closeModal.onClose = () => resolve(false);
+        openModal(`
+            <h2>${title}</h2>
+            <p>${text}</p>
+            <div class="modal-actions">
+                <button class="btn btn-ghost" data-act="modal-close">Annuler</button>
+                <button class="btn ${danger ? 'btn-ko' : 'btn-primary'}" id="confirm-ok" autofocus>${ok}</button>
+            </div>`);
+        $('#confirm-ok').onclick = () => { closeModal.onClose = null; closeModal(); resolve(true); };
+    });
+}
+
+function showTypePicker() {
+    const cards = QF.TYPE_KEYS.map(k => `
+        <button class="type-card" data-act="create-round" data-type="${k}">
+            <span class="type-chip type-${k}">${TYPES[k].short}</span>
+            <strong>${TYPES[k].label}</strong>
+            <span>${TYPES[k].desc}</span>
+        </button>`).join('');
+    openModal(`
+        <h2>Nouvelle manche</h2>
+        <p class="muted">Choisissez le type de questions de la manche.</p>
+        <div class="type-grid">${cards}</div>
+        <div class="modal-actions"><button class="btn btn-ghost" data-act="modal-close">Annuler</button></div>`, { wide: true });
+}
+
+function showCheck(forExport) {
+    refreshValidation();
+    const errors = state.issues.filter(i => i.level === 'error');
+    const warnings = state.issues.filter(i => i.level === 'warning');
+    const item = i => `<li class="${i.level}" data-act="goto-issue" data-round="${i.roundId || ''}" data-q="${i.questionId || ''}" data-theme="${i.themeId || ''}">${esc(i.msg)}</li>`;
+    const body = !state.issues.length
+        ? '<p class="all-good">Tout est en ordre : le quiz est prêt à être exporté.</p>'
+        : `${errors.length ? `<h3>${plural(errors.length, 'erreur')}</h3><ul class="issue-list">${errors.map(item).join('')}</ul>` : ''}
+           ${warnings.length ? `<h3>${plural(warnings.length, 'remarque')}</h3><ul class="issue-list">${warnings.map(item).join('')}</ul>` : ''}`;
+    const stats = quizStatsHtml();
+    openModal(`
+        <h2>${forExport ? 'Avant d\'exporter' : 'Vérification du quiz'}</h2>
+        ${stats}
+        ${forExport && errors.length ? '<p>Le quiz contient des erreurs : il risque de ne pas fonctionner correctement en jeu.</p>' : ''}
+        <div class="check-body">${body}</div>
+        <div class="modal-actions">
+            <button class="btn btn-ghost" data-act="modal-close">Fermer</button>
+            ${forExport ? `<button class="btn ${errors.length ? 'btn-secondary' : 'btn-primary'}" data-act="export-anyway">${errors.length ? 'Exporter quand même' : 'Exporter'}</button>` : (!errors.length ? '<button class="btn btn-primary" data-act="export-anyway">Exporter le .zip</button>' : '')}
+        </div>`, { wide: true });
+}
+
+function quizStatsHtml() {
+    const quiz = state.quiz;
+    const total = QF.countQuestions(quiz);
+    const used = QF.collectImagePaths(quiz);
+    let bytes = 0;
+    used.forEach(p => { if (state.images.has(p)) bytes += state.images.get(p).blob.size; });
+    return `<div class="stats">
+        <span><b>${quiz.rounds.length}</b> manche${quiz.rounds.length > 1 ? 's' : ''}</span>
+        <span><b>${total}</b> question${total > 1 ? 's' : ''}</span>
+        <span><b>${used.size}</b> image${used.size > 1 ? 's' : ''} · ${QF.formatBytes(bytes)}</span>
+    </div>`;
+}
+
+// --- Aperçu façon écran principal
+let previewState = null;
+
+function showPreview(qid, reveal = false) {
+    const found = findQuestion(qid);
+    if (!found) return;
+    const { q, round, theme, list, index } = found;
+    previewState = { qid, reveal };
+    const type = round.type;
+    const pts = QF.questionPoints(q);
+    const w = words();
+
+    let middle = '';
+    if (type === 'qcm') {
+        middle = `<div class="pv-choices">${q.choices.map((c, i) => c.text.trim() ? `
+            <div class="pv-choice c${i} ${reveal ? (c.correct ? 'right' : 'wrong') : ''}"><span class="choice-letter">${CHOICE_LETTERS[i]}</span>${esc(c.text)}</div>` : '').join('')}</div>`;
+    } else if (type === 'truefalse') {
+        middle = `<div class="pv-choices tf">
+            <div class="pv-choice c2 ${reveal ? (q.answer ? 'right' : 'wrong') : ''}">Vrai</div>
+            <div class="pv-choice c3 ${reveal ? (!q.answer ? 'right' : 'wrong') : ''}">Faux</div></div>`;
+    } else if (type === 'image' && q.img) {
+        let overlay = '';
+        if (q.variant === 'grid') {
+            const g = q.grid;
+            const cells = [];
+            for (let i = 0; i < g.rows * g.cols; i++) cells.push(`<span class="cell ${reveal && g.cells.includes(i) ? 'on' : ''}">${cellLabel(i, g.cols)}</span>`);
+            overlay = `<div class="grid-overlay static" style="grid-template-columns: repeat(${g.cols}, 1fr); grid-template-rows: repeat(${g.rows}, 1fr);">${cells.join('')}</div>`;
+        } else if (reveal && q.pin.x != null) {
+            overlay = `<div class="pin-overlay static"><span class="pin-zone" style="left:${q.pin.x * 100}%;top:${q.pin.y * 100}%;width:${q.pin.radius * 200}%"></span><span class="pin-mark" style="left:${q.pin.x * 100}%;top:${q.pin.y * 100}%"></span></div>`;
+        }
+        middle = `<div class="board-wrap"><div class="board"><img src="${imageUrl(q.img)}" alt="">${overlay}</div></div>`;
+    }
+    const qImg = type !== 'image' && q.img && hasImage(q.img) ? `<img class="pv-img" src="${imageUrl(q.img)}" alt="">` : '';
+    const answer = QF.answerText(q, type);
+    const answerBlock = reveal ? `
+        <div class="pv-answer">
+            ${type === 'image' && q.variant === 'grid' ? `<span class="eyebrow">Réponse</span><strong>${q.grid.cells.map(i => cellLabel(i, q.grid.cols)).join(', ') || '?'}${q.a ? ' · ' + esc(q.a) : ''}</strong>`
+            : `<span class="eyebrow">Réponse</span><strong>${esc(answer) || '?'}</strong>`}
+            ${type === 'estimate' && q.scoring.mode === 'zone' ? `<small>Marge : ± ${QF.formatNumber(q.scoring.tolerance)} ${q.scoring.toleranceType === 'pct' ? '%' : esc(q.unit)}</small>` : ''}
+            ${q.d ? `<p>${QF.formatText(q.d)}</p>` : ''}
+            ${q.imgAnswer && hasImage(q.imgAnswer) ? `<img class="pv-img" src="${imageUrl(q.imgAnswer)}" alt="">` : ''}
+        </div>` : '';
+
+    const questionHtml = TYPES[type].plainText ? esc(q.q) : QF.formatText(q.q);
+    openModal(`
+        <div class="preview">
+            <div class="pv-screen">
+                <div class="pv-meta">
+                    <span class="eyebrow">${esc(round.title)}${theme ? ' · ' + esc(theme.name) : ''} · Question ${index + 1}/${list.length}</span>
+                    <span class="pts-badge">${pts} pt${pts > 1 ? 's' : ''}</span>
+                </div>
+                <h2 class="pv-question">${questionHtml || '<i>Question vide</i>'}</h2>
+                ${qImg}
+                ${middle}
+                ${type === 'estimate' ? `<p class="pv-hint">${w.each[0].toUpperCase() + w.each.slice(1)} donne sa valeur${q.unit ? ' en <b>' + esc(q.unit) + '</b>' : ''} sur son téléphone.</p>` : ''}
+                ${answerBlock}
+            </div>
+            <div class="pv-phone">
+                <span class="eyebrow">Sur les téléphones</span>
+                <div class="phone">${phoneMockHtml(q, type)}</div>
+            </div>
+        </div>
+        <div class="modal-actions">
+            <button class="btn btn-ghost" data-act="preview-nav" data-delta="-1" ${index === 0 ? 'disabled' : ''}>${ICON.left} Précédente</button>
+            <button class="btn btn-ghost" data-act="preview-nav" data-delta="1" ${index === list.length - 1 ? 'disabled' : ''}>Suivante ${ICON.right}</button>
+            <span class="spacer"></span>
+            <button class="btn btn-secondary" data-act="preview-reveal">${reveal ? 'Masquer la réponse' : 'Afficher la réponse'}</button>
+            <button class="btn btn-primary" data-act="modal-close">Fermer</button>
+        </div>`, { wide: true });
+}
+
+function phoneMockHtml(q, type) {
+    if (TYPES[type].buzzer) return '<div class="ph-buzzer">BUZZ</div>';
+    if (type === 'qcm') return `<div class="ph-choices">${q.choices.map((c, i) => c.text.trim() ? `<span class="pv-choice c${i}"><span class="choice-letter">${CHOICE_LETTERS[i]}</span>${esc(c.text)}</span>` : '').join('')}</div>`;
+    if (type === 'truefalse') return '<div class="ph-choices"><span class="pv-choice c2">Vrai</span><span class="pv-choice c3">Faux</span></div>';
+    if (type === 'estimate') return `<div class="ph-estimate"><span class="ph-input">…</span>${q.unit ? `<span>${esc(q.unit)}</span>` : ''}</div><span class="ph-btn">Valider</span>`;
+    if (type === 'image') {
+        if (q.variant === 'grid') {
+            const g = q.grid;
+            const cells = [];
+            for (let i = 0; i < g.rows * g.cols; i++) cells.push(`<span>${cellLabel(i, g.cols)}</span>`);
+            return `<div class="ph-grid" style="grid-template-columns: repeat(${g.cols}, 1fr)">${cells.join('')}</div><span class="ph-btn">Valider</span>`;
+        }
+        return `${q.img ? `<img class="ph-img" src="${imageUrl(q.img)}" alt="">` : ''}<span class="ph-note">Toucher pour placer l'épingle, pincer pour zoomer</span><span class="ph-btn">Valider</span>`;
+    }
+    return '';
+}
+
+// =====================================================================
+// Actions
+// =====================================================================
+const ACTIONS = {
+    'nav': el => navigate(el.dataset.id),
+    'add-round': () => showTypePicker(),
+    'open-zip': () => $('#open-zip').click(),
+    'import-base': () => importBaseQuiz(),
+    'modal-close': () => closeModal(),
+
+    'create-round': el => {
+        const round = QF.newRound(el.dataset.type);
+        if (round.themes) round.themes.push(QF.newTheme(''));
+        state.quiz.rounds.push(round);
+        closeModal();
+        touch();
+        navigate(round.id);
+        const input = $('.title-input');
+        if (input) { input.focus(); input.select(); }
+    },
+
+    'round-move': el => {
+        const list = state.quiz.rounds;
+        if (moveItem(list, list.findIndex(r => r.id === el.dataset.id), Number(el.dataset.delta))) { touch(); renderAll(); }
+    },
+    'round-dup': el => {
+        const src = findRound(el.dataset.id);
+        const copy = QF.clone(src);
+        copy.id = QF.uid('r');
+        copy.title = src.title + ' (copie)';
+        (copy.themes || []).forEach(t => { t.id = QF.uid('t'); });
+        QF.roundQuestions(copy).forEach(q => { q.id = QF.uid('q'); });
+        state.quiz.rounds.splice(state.quiz.rounds.indexOf(src) + 1, 0, copy);
+        touch();
+        navigate(copy.id);
+        showToast('Manche dupliquée.');
+    },
+    'round-del': el => {
+        const list = state.quiz.rounds;
+        const i = list.findIndex(r => r.id === el.dataset.id);
+        list.splice(i, 1);
+        touch();
+        navigate(list[Math.min(i, list.length - 1)] ? list[Math.min(i, list.length - 1)].id : 'quiz');
+        showToast('Manche supprimée.');
+    },
+
+    'add-theme': el => {
+        const round = findRound(el.dataset.id);
+        const theme = QF.newTheme('');
+        round.themes.push(theme);
+        touch();
+        renderMain();
+        const input = document.querySelector(`#theme-${theme.id} .theme-name`);
+        if (input) { input.focus(); input.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+    },
+    'theme-move': el => {
+        const { round } = findTheme(el.dataset.id);
+        if (moveItem(round.themes, round.themes.findIndex(t => t.id === el.dataset.id), Number(el.dataset.delta))) { touch(); renderMain(); }
+    },
+    'theme-del': el => {
+        const { round } = findTheme(el.dataset.id);
+        round.themes.splice(round.themes.findIndex(t => t.id === el.dataset.id), 1);
+        touch();
+        renderMain();
+    },
+
+    'add-question': el => {
+        const round = findRound(el.dataset.id);
+        const q = QF.newQuestion(round.type);
+        const list = el.dataset.theme ? findTheme(el.dataset.theme).theme.questions : round.questions;
+        // On reprend la difficulté de la question précédente : pratique pour saisir à la chaîne
+        if (list.length) q.difficulty = list[list.length - 1].difficulty;
+        list.push(q);
+        state.open.add(q.id);
+        touch();
+        renderMain();
+        const card = document.getElementById('card-' + q.id);
+        if (card) {
+            card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            const input = card.querySelector('.q-input');
+            if (input) input.focus({ preventScroll: true });
+        }
+    },
+    'toggle-q': el => {
+        const id = el.dataset.id;
+        if (state.open.has(id)) state.open.delete(id); else state.open.add(id);
+        rerenderCard(id);
+        if (state.open.has(id)) {
+            const input = document.querySelector(`#card-${id} .q-input`);
+            if (input) input.focus({ preventScroll: true });
+        }
+    },
+    'expand-all': el => { QF.roundQuestions(findRound(el.dataset.id)).forEach(q => state.open.add(q.id)); renderMain(); },
+    'collapse-all': () => { state.open.clear(); renderMain(); },
+    'q-move': el => {
+        const f = findQuestion(el.dataset.id);
+        if (moveItem(f.list, f.index, Number(el.dataset.delta))) { touch(); renderMain(); }
+    },
+    'q-dup': el => {
+        const f = findQuestion(el.dataset.id);
+        const copy = QF.clone(f.q);
+        copy.id = QF.uid('q');
+        f.list.splice(f.index + 1, 0, copy);
+        state.open.add(copy.id);
+        touch();
+        renderMain();
+        const card = document.getElementById('card-' + copy.id);
+        if (card) card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    },
+    'q-del': el => {
+        const f = findQuestion(el.dataset.id);
+        f.list.splice(f.index, 1);
+        state.open.delete(f.q.id);
+        touch();
+        renderMain();
+    },
+    'q-preview': el => showPreview(el.dataset.id),
+    'preview-reveal': () => showPreview(previewState.qid, !previewState.reveal),
+    'preview-nav': el => {
+        const f = findQuestion(previewState.qid);
+        const next = f.list[f.index + Number(el.dataset.delta)];
+        if (next) showPreview(next.id, false);
+    },
+
+    // Valeur fixée par un bouton (contrôle segmenté)
+    'set': el => {
+        const obj = scopeObject(el.dataset.scope, el.dataset.id);
+        if (!obj) return;
+        let v = el.dataset.value;
+        if (el.dataset.kind === 'int') v = Number(v);
+        if (el.dataset.kind === 'bool') v = v === 'true';
+        setPath(obj, el.dataset.path, v);
+        touch();
+        afterChange(el);
+    },
+
+    'choice-correct': el => {
+        const q = findQuestion(el.dataset.id).q;
+        const c = q.choices[Number(el.dataset.i)];
+        c.correct = !c.correct;
+        touch();
+        rerenderCard(q.id);
+    },
+    'choice-add': el => {
+        const q = findQuestion(el.dataset.id).q;
+        if (q.choices.length < 4) q.choices.push({ text: '', correct: false });
+        touch();
+        rerenderCard(q.id);
+        const inputs = document.querySelectorAll(`#card-${q.id} .choice input`);
+        if (inputs.length) inputs[inputs.length - 1].focus();
+    },
+    'choice-del': el => {
+        const q = findQuestion(el.dataset.id).q;
+        if (q.choices.length > 2) q.choices.splice(Number(el.dataset.i), 1);
+        touch();
+        rerenderCard(q.id);
+    },
+
+    'grid-cell': el => {
+        const q = findQuestion(el.dataset.id).q;
+        const i = Number(el.dataset.i);
+        const k = q.grid.cells.indexOf(i);
+        if (k >= 0) q.grid.cells.splice(k, 1); else q.grid.cells.push(i);
+        q.grid.cells.sort((a, b) => a - b);
+        el.classList.toggle('on', k < 0);
+        touch();
+    },
+    'pin-place': (el, e) => {
+        const q = findQuestion(el.dataset.id).q;
+        const rect = el.getBoundingClientRect();
+        q.pin.x = Math.round(Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width)) * 10000) / 10000;
+        q.pin.y = Math.round(Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height)) * 10000) / 10000;
+        touch();
+        rerenderCard(q.id);
+    },
+
+    'img-pick': el => {
+        pendingImageTarget = { scope: el.dataset.scope, id: el.dataset.id, path: el.dataset.path };
+        const input = $('#image-input');
+        input.value = '';
+        input.click();
+    },
+    'img-remove': el => {
+        const obj = scopeObject(el.dataset.scope, el.dataset.id);
+        setPath(obj, el.dataset.path, null);
+        touch();
+        refreshAfterImage(el.dataset.scope, el.dataset.id);
+    },
+
+    'goto-issue': el => {
+        closeModal();
+        const roundId = el.dataset.round;
+        if (!roundId) return navigate('quiz');
+        if (el.dataset.q) state.open.add(el.dataset.q);
+        navigate(roundId);
+        const target = el.dataset.q ? document.getElementById('card-' + el.dataset.q)
+            : el.dataset.theme ? document.getElementById('theme-' + el.dataset.theme) : null;
+        if (target) {
+            target.scrollIntoView({ block: 'center' });
+            target.classList.add('flash');
+            setTimeout(() => target.classList.remove('flash'), 1600);
+        }
+    },
+    'export-anyway': () => { closeModal(); doExport(); }
+};
+
+// Boutons « Supprimer » : premier clic = demande de confirmation, second clic = action
+function armConfirm(el) {
+    if (el.classList.contains('armed')) return true;
+    el.classList.add('armed');
+    el.dataset.label = el.innerHTML;
+    el.innerHTML = esc(el.dataset.confirm);
+    clearTimeout(el._armTimer);
+    el._armTimer = setTimeout(() => {
+        el.classList.remove('armed');
+        el.innerHTML = el.dataset.label;
+    }, 4000);
+    return false;
+}
+
+document.addEventListener('click', e => {
+    const el = e.target.closest('[data-act]');
+    if (!el || !el.dataset.act || el.disabled) return;
+    const fn = ACTIONS[el.dataset.act];
+    if (!fn) return;
+    if (el.dataset.confirm && !armConfirm(el)) { e.preventDefault(); return; }
+    e.preventDefault();
+    fn(el, e);
+});
+
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && $('#modal-root').classList.contains('open')) closeModal();
+    // Entrée sur un en-tête de carte = déplier
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('q-head')) {
+        e.preventDefault();
+        ACTIONS['toggle-q'](e.target);
+    }
+});
+
+// --- Champs liés aux données
+function readInput(el) {
+    const kind = el.dataset.kind;
+    if (kind === 'bool') return el.checked;
+    const v = el.value;
+    switch (kind) {
+        case 'int': {
+            const n = parseNumber(v);
+            return n == null || Number.isNaN(n) ? undefined : Math.round(n);
+        }
+        case 'intnull': {
+            const n = parseNumber(v);
+            return n == null ? null : (Number.isNaN(n) ? undefined : Math.max(0, Math.round(n)));
+        }
+        case 'num': {
+            const n = parseNumber(v);
+            return n == null || Number.isNaN(n) ? undefined : n;
+        }
+        case 'numnull': {
+            const n = parseNumber(v);
+            return n == null ? null : (Number.isNaN(n) ? undefined : n);
+        }
+        case 'pct': return Number(v) / 100;
+        default: return v;
+    }
+}
+
+function clampToInput(el, v) {
+    if (typeof v !== 'number') return v;
+    const min = el.min !== '' ? Number(el.min) : -Infinity;
+    const max = el.max !== '' ? Number(el.max) : Infinity;
+    return Math.min(max, Math.max(min, v));
+}
+
+const HOOKS = {
+    // Changement du nombre de colonnes : on garde les cases cochées à la même place
+    'grid-cols': (obj, oldCols) => {
+        const g = obj.grid;
+        g.cells = g.cells.map(i => ({ r: Math.floor(i / oldCols), c: i % oldCols }))
+            .filter(p => p.c < g.cols && p.r < g.rows)
+            .map(p => p.r * g.cols + p.c);
+    }
+};
+
+function applyInput(el, final) {
+    const obj = scopeObject(el.dataset.scope, el.dataset.id);
+    if (!obj) return;
+    let v = readInput(el);
+    if (v === undefined) return;                       // saisie incomplète : on attend
+    if (el.dataset.kind !== 'pct') {
+        if (final) v = clampToInput(el, v);
+        else if (typeof v === 'number' && clampToInput(el, v) !== v) return;   // hors bornes pendant la frappe
+    }
+    const old = getPath(obj, el.dataset.path);
+    if (old === v) { if (final) afterChange(el, true); return; }
+    setPath(obj, el.dataset.path, v);
+    if (el.dataset.hook && HOOKS[el.dataset.hook]) HOOKS[el.dataset.hook](obj, old);
+    // Lignes : on retire les cases hors grille
+    if (el.dataset.path === 'grid.rows') obj.grid.cells = obj.grid.cells.filter(i => i < obj.grid.rows * obj.grid.cols);
+    touch();
+    afterChange(el, final);
+}
+
+function afterChange(el, final) {
+    const scope = el.dataset.scope;
+    const id = el.dataset.id;
+    const refresh = el.dataset.refresh;
+    if (el.dataset.live === 'pin') return updatePinLive(id);
+    if (refresh === 'all') return renderAll();
+    if (refresh === 'main') { renderSidebar(); return renderMain(); }
+    if (refresh === 'side') renderSidebar();
+    if (scope === 'question') {
+        if (refresh === 'card' && (final || el.tagName === 'BUTTON' || el.tagName === 'SELECT')) rerenderCard(id);
+        else refreshCardHead(id);
+    }
+    if (scope === 'quiz') renderSidebar();
+    if (el.tagName === 'SELECT' && scope === 'question') rerenderCard(id);
+}
+
+function updatePinLive(qid) {
+    const q = findQuestion(qid).q;
+    const zone = document.querySelector(`#board-${qid} .pin-zone`);
+    if (zone) zone.style.width = (q.pin.radius * 200) + '%';
+    const label = document.querySelector(`[data-radius-label="${qid}"]`);
+    if (label) label.textContent = `${Math.round(q.pin.radius * 1000) / 10} %`;
+}
+
+document.addEventListener('input', e => {
+    const el = e.target;
+    if (!el.dataset || !el.dataset.path || !el.dataset.scope || el.dataset.act) return;
+    if (el.type === 'checkbox' || el.tagName === 'SELECT') return;
+    if (el.dataset.refresh === 'card') return;   // grille : appliqué à la validation du champ
+    applyInput(el, false);
+});
+
+document.addEventListener('change', e => {
+    const el = e.target;
+    if (!el.dataset || !el.dataset.path || !el.dataset.scope || el.dataset.act) return;
+    applyInput(el, true);
+    // On réaffiche la valeur bornée / normalisée
+    const obj = scopeObject(el.dataset.scope, el.dataset.id);
+    if (obj && el.type === 'number') {
+        const v = getPath(obj, el.dataset.path);
+        el.value = v == null ? '' : v;
+    }
+});
+
+// =====================================================================
+// Images
+// =====================================================================
+let pendingImageTarget = null;
+
+$('#image-input').addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (file && pendingImageTarget) setImageFromFile(pendingImageTarget, file);
+});
+
+async function setImageFromFile(target, file) {
+    const obj = scopeObject(target.scope, target.id);
+    if (!obj) return;
+    showToast('Préparation de l\'image…');
+    try {
+        const res = await QF.prepareImage(file);
+        const path = addImage(res.blob, res.ext);
+        setPath(obj, target.path, path);
+        touch();
+        refreshAfterImage(target.scope, target.id);
+        showToast(`Image ajoutée (${res.width}×${res.height} px, ${QF.formatBytes(res.blob.size)}).`, 'ok');
+    } catch (err) {
+        showToast(err.message || 'Image illisible.', 'error');
+    }
+}
+
+function refreshAfterImage(scope, id) {
+    if (scope === 'question') rerenderCard(id);
+    else renderMain();
+}
+
+// =====================================================================
+// Glisser-déposer : image sur une zone d'image, .zip n'importe où
+// =====================================================================
+let dragDepth = 0;
+window.addEventListener('dragenter', e => {
+    if (!e.dataTransfer || ![...e.dataTransfer.types].includes('Files')) return;
+    dragDepth++;
+    document.body.classList.add('dragging');
+});
+window.addEventListener('dragleave', () => {
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (!dragDepth) document.body.classList.remove('dragging');
+});
+window.addEventListener('dragover', e => {
+    if (!e.dataTransfer) return;
+    e.preventDefault();
+    if (!document.body.classList.contains('dragging')) return;
+    document.querySelectorAll('.drag-over').forEach(x => x.classList.remove('drag-over'));
+    const field = e.target.closest && e.target.closest('.img-field, .board');
+    if (field) field.classList.add('drag-over');
+    $('#drop-hint').hidden = !!field;
+});
+window.addEventListener('drop', e => {
+    e.preventDefault();
+    dragDepth = 0;
+    document.body.classList.remove('dragging');
+    $('#drop-hint').hidden = true;
+    document.querySelectorAll('.drag-over').forEach(x => x.classList.remove('drag-over'));
+    const file = e.dataTransfer && e.dataTransfer.files[0];
+    if (!file) return;
+    if (/\.zip$/i.test(file.name) || file.type === 'application/zip' || file.type === 'application/x-zip-compressed') {
+        openZipFile(file);
+        return;
+    }
+    let field = e.target.closest && e.target.closest('.img-field');
+    if (!field && e.target.closest && e.target.closest('.board')) {
+        const card = e.target.closest('.q-card');
+        if (card) field = { dataset: { scope: 'question', id: card.dataset.qid, path: 'img' } };
+    }
+    if (field && /^image\//.test(file.type || 'image/')) {
+        setImageFromFile({ scope: field.dataset.scope, id: field.dataset.id, path: field.dataset.path }, file);
+    } else {
+        showToast('Déposez une image sur une zone « image », ou un .quiz.zip pour l\'ouvrir.');
+    }
+});
+
+// =====================================================================
+// Nouveau / ouvrir / importer / exporter
+// =====================================================================
+function isEmptyQuiz() {
+    return !state.quiz.rounds.length && !state.quiz.meta.title.trim();
+}
+
+async function confirmReplace(what) {
+    if (isEmptyQuiz()) return true;
+    return confirmModal({
+        title: 'Remplacer le quiz en cours ?',
+        text: `${what} remplacera le brouillon actuel « ${esc(state.quiz.meta.title) || 'sans titre'} ».${state.dirty ? ' <b>Il a été modifié depuis le dernier export</b> : exportez-le d\'abord si vous voulez le garder.' : ''}`,
+        ok: 'Remplacer',
+        danger: state.dirty
+    });
+}
+
+function loadQuiz(quiz, images) {
+    clearImages();
+    state.quiz = quiz;
+    images.forEach((blob, path) => state.images.set(path, { blob, url: URL.createObjectURL(blob) }));
+    state.open.clear();
+    state.view = 'quiz';
+    renderAll();
+    saveDraft();
+}
+
+async function newQuizAction() {
+    if (!(await confirmReplace('Un nouveau quiz'))) return;
+    state.dirty = false;
+    loadQuiz(QF.newQuiz(), new Map());
+    showToast('Nouveau quiz.');
+}
+
+function openZipFromInput(input) {
+    const file = input.files[0];
+    input.value = '';
+    if (file) openZipFile(file);
+}
+
+async function openZipFile(file) {
+    if (!(await confirmReplace(`L'ouverture de « ${esc(file.name)} »`))) return;
+    try {
+        const { quiz, images, warnings } = await QF.readQuizZip(file);
+        // Les images allégées pour téléphones sont recalculées à l'export
+        QF.forEachQuestion(quiz, q => { if ('phoneImg' in q) q.phoneImg = null; });
+        state.dirty = false;
+        loadQuiz(quiz, images);
+        if (warnings.length) {
+            openModal(`<h2>Quiz ouvert, avec des remarques</h2><ul class="issue-list">${warnings.map(w => `<li class="warning">${esc(w)}</li>`).join('')}</ul>
+                <div class="modal-actions"><button class="btn btn-primary" data-act="modal-close">OK</button></div>`);
+        } else {
+            showToast(`« ${state.quiz.meta.title || file.name} » ouvert : ${plural(QF.countQuestions(quiz), 'question')}.`, 'ok');
+        }
+    } catch (err) {
+        showToast('Impossible d\'ouvrir ce fichier : ' + (err.message || err), 'error');
+    }
+}
+
+function loadScript(src) {
+    return new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.onload = resolve;
+        s.onerror = () => reject(new Error('Fichier introuvable : ' + src));
+        document.head.appendChild(s);
+    });
+}
+
+async function importBaseQuiz() {
+    if (!(await confirmReplace('Le quiz de base'))) return;
+    try {
+        if (!window.QUESTION_BANK) await loadScript('questions.js');
+        state.dirty = true;
+        loadQuiz(QF.fromQuestionBank(window.QUESTION_BANK), new Map());
+        showToast(`Quiz de base importé : ${plural(QF.countQuestions(state.quiz), 'question')}.`, 'ok');
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+}
+
+function exportZip() {
+    refreshValidation();
+    if (state.issues.length) showCheck(true);
+    else doExport();
+}
+
+async function doExport() {
+    showToast('Création du .zip…');
+    try {
+        const quiz = QF.clone(state.quiz);
+        const images = new Map([...state.images].map(([p, im]) => [p, im.blob]));
+        // Images allégées pour l'épingle, générées à partir de l'image du plateau
+        const tasks = [];
+        QF.forEachQuestion(quiz, (q, round) => {
+            if (round.type !== 'image') return;
+            q.phoneImg = null;
+            if (q.variant === 'pin' && q.img && images.has(q.img)) {
+                tasks.push(phoneImageFor(q.img, q.pin.quality).then(res => {
+                    q.phoneImg = `phone/${q.id}.${res.ext}`;
+                    images.set(q.phoneImg, res.blob);
+                }));
+            }
+        });
+        await Promise.all(tasks);
+        const data = await QF.writeQuizZip(quiz, images);
+        const name = slugify(quiz.meta.title) + '.quiz.zip';
+        const url = URL.createObjectURL(new Blob([data], { type: 'application/zip' }));
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        state.dirty = false;
+        saveDraft();
+        showToast(`Exporté : ${name} (${QF.formatBytes(data.length)}).`, 'ok');
+    } catch (err) {
+        console.error(err);
+        showToast('Échec de l\'export : ' + (err.message || err), 'error');
+    }
+}
+
+// =====================================================================
+// Icônes (SVG en ligne, couleur = currentColor)
+// =====================================================================
+const svg = d => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICON = {
+    up: svg('<path d="M6 15l6-6 6 6"/>'),
+    down: svg('<path d="M6 9l6 6 6-6"/>'),
+    left: svg('<path d="M15 6l-6 6 6 6"/>'),
+    right: svg('<path d="M9 6l6 6-6 6"/>'),
+    plus: svg('<path d="M12 5v14M5 12h14"/>'),
+    x: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
+    check: svg('<path d="M5 12.5l4.5 4.5L19 7"/>'),
+    copy: svg('<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),
+    trash: svg('<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/>'),
+    eye: svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+    image: svg('<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/>'),
+    open: svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
+    star: svg('<path d="M12 2c.9 7.2 4.8 9.1 10 10-5.2.9-9.1 2.8-10 10-.9-7.2-4.8-9.1-10-10 5.2-.9 9.1-2.8 10-10z"/>')
+};
+
+// =====================================================================
+// Démarrage
+// =====================================================================
+(async function init() {
+    const restored = await loadDraft();
+    renderAll();
+    if (restored) setSaveStatus('saved');
+    else $('#save-status').textContent = '';
+})();

@@ -90,3 +90,24 @@ Charte graphique :
 - Images facultatives à déposer dans assets/ (elles s'affichent automatiquement si présentes) :
   - assets/ups-in-space.png : logo de l'asso, en haut à droite de l'écran d'accueil
   - assets/mascotte.png : mascotte, en bas à droite de l'écran public
+
+Éditeur de quiz (editor.html, lien « Éditeur de quiz » sur l'accueil) :
+- Sert à créer des quiz personnalisés. Le jeu ne sait pas encore les lancer (prochaine étape) : le quiz de base reste inchangé.
+- Un quiz = une suite de manches. Types de manche : Buzzer classique, À la carte (thèmes), Texte progressif,
+  QCM rapide, Vrai ou faux, Estimation, Placer sur l'image (grille ou épingle).
+- Pour commencer : « Partir de zéro », « Ouvrir un .zip » (modifier un quiz déjà exporté, ou glisser le .zip sur la page),
+  ou « Importer le quiz de base » (les 3 manches et toutes les questions de questions.js).
+- Chaque question : texte (**gras**, *italique*), réponse, anecdote, difficulté (1 à 3, sert au tirage équilibré),
+  points libres facultatifs (remplacent la difficulté pour le score), image de la question et image de la réponse.
+- Placer sur l'image :
+  - Grille : choisir le nombre de lignes et colonnes, puis cliquer la ou les cases correctes. Rien n'est envoyé aux téléphones.
+  - Épingle : cliquer l'endroit exact sur l'image, régler le rayon du cercle, choisir l'image envoyée aux téléphones
+    (très légère 480 px ou légère 800 px ; son poids est affiché).
+  - En cas d'égalité, toutes les équipes à égalité marquent.
+- Mode de jeu par quiz : « Par équipes » ou « Chacun pour soi » (ne change que les textes).
+- Les images sont redimensionnées et compressées automatiquement à l'import. Elles ne s'affichent que sur l'écran principal
+  (sauf l'image allégée de l'épingle).
+- « Vérifier » liste les erreurs (question vide, pas de bonne réponse, image manquante…) ; cliquer une ligne y emmène.
+- « Exporter le .zip » télécharge le quiz (quiz.json + images). C'est ce fichier qu'il faut garder et partager.
+- Le brouillon est enregistré automatiquement dans le navigateur, mais seulement sur cet ordinateur : penser à exporter.
+- Détail technique du format : FORMAT-QUIZ.md.

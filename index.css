@@ -67,6 +67,7 @@ h3 { font-size: 1.6rem; }
 
 /* --- Accueil --- */
 .home-container { display: flex; flex-direction: column; align-items: center; gap: 2.5rem; }
+.home-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-top: -1.5rem; }
 .home-logo { width: min(64vw, 820px); max-height: 56vh; object-fit: contain; animation: floatLogo 6s ease-in-out infinite; }
 @keyframes floatLogo { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
 .assoc-logo { position: fixed; top: 2.5rem; right: 3rem; width: clamp(90px, 9vw, 160px); z-index: 1; }

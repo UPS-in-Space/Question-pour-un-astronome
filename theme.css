@@ -82,6 +82,7 @@ h1, h2, h3, .title {
 .btn-slate { background: var(--slate); color: var(--cream); }
 .btn-ok { background: var(--ok); color: #0F2E1B; }
 .btn-ko { background: var(--ko); color: #3A1310; }
+a.btn { text-decoration: none; }
 .btn-block { width: 100%; }
 .btn-lg { font-size: 1.2rem; padding: 1em 2.4em; }
 
