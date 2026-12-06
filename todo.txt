@@ -1,0 +1,258 @@
+TODO - Questions pour un Astronome
+==================================
+
+Mode d'emploi
+- Priorités : [P1] à faire en premier (soirées réelles) · [P2] utile, prochain lot · [P3] plus tard / idée à creuser
+- Parties concernées : [index] écran principal · [buzzer] téléphones · [master] télécommande · [editor] éditeur · [tous] tout le site
+- Un point = une ligne. Quand un point est fait : le supprimer et mettre à jour Utilisation.txt (et FORMAT-QUIZ.md si le format du quiz change).
+
+
+1. Corrections de bugs
+----------------------
+- [P1] [index] Les barres de temps font parfois des allers-retours quand elles diminuent : barre de la question (.q-timer-fill) et sans doute barre du temps de réponse après un buzz (.buzz-timer-fill). Piste : quand l'écran se redessine, la barre recréée repart pleine et la transition CSS de 0,2 s (index.css) la fait redescendre ; vérifier aussi l'écart entre l'intervalle de 200 ms et la transition.
+
+
+2. Tests en conditions réelles (non couverts par les tests automatiques - à faire lors d'essais réels)
+------------------------------------------------------------------------
+- [P1] [buzzer] Sons sur iPhone : Safari bloque le son tant qu'on n'a pas touché l'écran.
+- [P1] [index] Lecture automatique des vidéos et sons des questions (certains navigateurs la bloquent).
+- [P1] [buzzer] Téléphone qui passe en veille ou change de réseau (Wi-Fi vers 4G) en pleine question : reconnexion et reprise.
+- [P2] [index] Partie longue (2 h, 15 équipes) : mémoire et fluidité de l'écran principal.
+- [P2] [buzzer] Nouveaux types (ordre, association) sur petits téléphones et en paysage.
+- [P2] [tous] Liste d'appareils de référence à tester avant chaque mise en ligne : vieil Android, iPhone récent, iPad, PC 720p, PC 1080p, TV 4K.
+
+
+3. Serveur de l'association (migration depuis GitHub Pages)
+-----------------------------------------------------------
+Cap : le jeu reste un site statique (le navigateur fait tout). Le serveur apporte seulement : l'hébergement, le HTTPS, les identifiants TURN cachés, notre propre serveur de connexion, le dossier de quiz publics et banque.php (connecteur Nextcloud de la banque, voir section 4).
+
+Étape 1 - Mise en ligne
+- [P1] HTTPS obligatoire (certificat Let's Encrypt) : sans lui, l'écran qui reste allumé, le mode hors ligne et une partie des sons ne fonctionnent pas.
+- [P1] Choisir l'adresse définitive (ex. quiz.nom-asso.fr) avant d'imprimer des QR codes ou des affiches.
+- [P1] Copier le site tel quel, vérifier que les fichiers .js/.css/.json/.zip sont servis avec le bon type, et lancer `node outils/maj-version.js <version>` à chaque mise en ligne.
+- [P2] Laisser sur GitHub Pages une page qui redirige vers la nouvelle adresse (anciens liens et QR codes).
+
+Étape 2 - Connexions (TURN et serveur PeerJS)
+- [P1] Installer turn-worker/turn-credentials.php avec son fichier de secrets HORS du dossier public (voir turn-worker/README.md, section 3c). Jamais testé : PHP absent du poste de dev.
+- [P1] Mettre l'adresse du script dans turn-config.js (TURN_CREDENTIALS_URL), puis vérifier dans une vraie partie que les téléphones en 4G se connectent.
+- [P2] Héberger notre propre serveur de connexion PeerJS (PeerServer, Node.js) : aujourd'hui le jeu dépend du serveur public gratuit de PeerJS ; s'il tombe, plus aucune partie n'est possible. Demande un hébergement qui accepte Node.js (sinon garder le serveur public).
+- [P3] Si le serveur est un VPS : envisager notre propre serveur TURN (coturn) pour ne plus dépendre d'un quota mensuel.
+
+Étape 3 - Banque de questions de l'association (connecteur Nextcloud, voir section 4)
+- [P1] Attention : tout ce qui est dans quizzes/ (site public) est téléchargeable par n'importe qui, réponses comprises. N'y mettre que des quiz qu'on accepte de rendre publics ; tout le reste va dans la banque sécurisée.
+- [P1] Déposer les quiz publics dans quizzes/ et lancer `node outils/liste-quiz.js` après chaque ajout.
+- [P1] En attendant le connecteur (sans code) : dossier « Banque QPA » dans Nextcloud, partagé avec deux groupes : « QPA lecteurs » (lecture seule) et « QPA éditeurs » (lecture + écriture, quelques animateurs). On télécharge / dépose les .quiz.zip par l'interface Nextcloud, et le jeu les ouvre comme un fichier local.
+- [P2] Installer banque.php en mode Nextcloud (section 4) : connexion « Se connecter avec Nextcloud » (OAuth2 intégré, Administration › Sécurité › Clients OAuth 2.0), droits = ceux des deux groupes.
+- [P2] Grande banque de questions générale : composer un quiz plus vite dans l'éditeur (bibliothèque branchée sur la banque), et à terme remplacer le quiz de base en choisissant au début de la partie les manches que l'on veut (connexion requise pour l'animateur).
+- [P3] Vérifier que l'historique des versions et la corbeille de Nextcloud sont activés (journal des ajouts / suppressions et retour arrière).
+- Prérequis à vérifier avec l'admin du Nextcloud : application OAuth2 disponible, version de Nextcloud, création des deux groupes, même nom de domaine que le jeu ou non.
+
+Étape 4 - Entretien
+- [P2] Sauvegarde régulière du dossier quizzes/ et des fichiers de secrets (TURN, client OAuth2 Nextcloud) ; la banque est déjà sauvegardée avec le Nextcloud.
+- [P2] Suivre la consommation TURN chaque mois (voir turn-worker/README.md, section « Consommation »).
+- [P3] Mentions légales et données personnelles sur le site de l'association (le jeu ne stocke que des noms d'équipe, rien sur le serveur).
+
+
+4. Déploiement par d'autres associations (solution universelle)
+-----------------------------------------------------------------
+Cap : n'importe quelle association peut installer sa propre version sans toucher au code. Le jeu ne parle jamais directement à un stockage : il passe par une interface commune de « banque » (se connecter, lister, lire, envoyer, supprimer un quiz). Chaque façon de stocker est un connecteur, choisi dans le fichier de configuration. Le format .quiz.zip (FORMAT-QUIZ.md) est le même partout : un quiz passe d'une asso et d'un connecteur à l'autre sans conversion.
+
+Configuration
+- [P1] Fichier de configuration unique (ex. config/asso.json) : nom et logo de l'association, couleurs d'accent, connecteur de banque et son adresse, adresse TURN, serveur PeerJS (public ou le sien). Remplace les réglages aujourd'hui dispersés (turn-config.js, assets/ups-in-space.png, textes en dur).
+- [P1] [index] Logo de l'association affiché en haut à droite sur TOUS les écrans, en miroir du logo du quiz en haut à gauche (aujourd'hui assets/ups-in-space.png n'apparaît que sur l'accueil). Même taille et même marge que le logo du quiz ; absent si aucun logo n'est configuré.
+- [P2] Logo de l'association aussi sur les téléphones (écran de connexion) et sur la télécommande, en petit.
+- [P2] Page « Installation » : vérifie HTTPS, PHP, droits d'écriture, TURN et serveur PeerJS, puis crée le premier compte admin (connecteur autonome).
+
+Connecteurs de banque (du plus simple au plus complet)
+- Niveau 0 - Fichiers locaux : existe déjà (ouvrir / exporter un .quiz.zip). Aucun serveur.
+- Niveau 1 - Dossier public quizzes/ + index.json : existe déjà. Tout hébergement statique, même GitHub Pages. Quiz publics uniquement.
+- [P2] Niveau 2 - banque.php autonome : UN seul fichier PHP à déposer (hébergement mutualisé suffisant). Comptes et rôles lecteur / éditeur / admin, mots de passe chiffrés (password_hash), quiz stockés HORS du dossier public, session HttpOnly + Secure + SameSite=Strict, jeton anti-falsification, limite des tentatives de connexion, journal des ajouts / suppressions.
+- [P2] Niveau 3 - banque.php en mode Nextcloud : même fichier, même interface pour le jeu ; stockage dans un dossier Nextcloud via WebDAV, connexion OAuth2 Nextcloud, droits = groupes Nextcloud. Jeton gardé côté serveur, jamais dans le navigateur (évite aussi les problèmes CORS). C'est le connecteur de notre association.
+- [P3] Niveau 4 - autres connecteurs si une asso en a besoin : WebDAV générique (NAS Synology, ownCloud…), Google Drive…
+- [P2] Pour tous les connecteurs avec envoi : contrôle de chaque zip avant écriture (taille maximale, nom refait par le serveur, quiz.json valide, images et médias autorisés seulement, aucun exécutable) ; refus clair si l'utilisateur n'a pas le droit d'écrire.
+- [P2] Secrets (client OAuth2, comptes) hors du dossier public et jamais dans le dépôt, comme les secrets TURN.
+- [P2] Remplacer outils/liste-quiz.js par la génération automatique de la liste des quiz publics dans banque.php.
+- [P1] Définir et documenter l'interface commune (actions, réponses, codes d'erreur) AVANT d'écrire les connecteurs.
+
+Partage entre associations
+- [P3] Catalogues publics : chaque asso publie la liste de ses quiz publics (index.json) ; dans le jeu, on ajoute l'adresse du catalogue d'une autre asso pour voir et ouvrir ses quiz. Réseau de partage sans serveur central (nécessite que le catalogue autorise les requêtes d'autres sites, CORS).
+- [P1] [tous] Encart « À propos » dans le site (lien discret en bas de l'accueil, de l'éditeur, de l'écran de connexion des téléphones et de la télécommande) : « Questions pour un Astronome - un projet UPS in Space, développé par Nathan » (UPS in Space en premier et en grand, « développé par Nathan » en dessous, plus petit ; le nom du développeur n'apparaît QUE dans cet encart, pas dans le README), version, licence AGPL-3.0, lien vers le code source. Obligatoire avec l'AGPL (articles 5d et 13 : mentions légales et accès au code source pour les joueurs en ligne). Ajouter un emplacement « Version adaptée par … » rempli depuis le fichier de configuration.
+- [P3] Licence Creative Commons (ex. CC BY-SA 4.0) pour les quiz partagés, à décider (code : AGPL-3.0, fait ; voir LICENSE et NOTICE.md).
+- [P3] Image Docker pour les assos avec un VPS : jeu + banque.php + serveur PeerJS (+ coturn) en une commande.
+- [P2] Garder le README à jour : installation, configuration, connecteurs.
+
+
+5. Technique
+------------
+- [P1] Passer de Metered à turnix.io (plus de crédits par mois). Attention : turn-credentials.php et le Worker Cloudflare sont écrits pour l'API Metered, à adapter.
+- [P2] Bouton « Tester la connexion » avant la soirée : vérifie que le serveur TURN répond et que les téléphones passent sur le réseau du lieu.
+- [P2] Compteur des données consommées pendant la partie, affiché sur la télécommande.
+- [P2] Sauvegarde de la partie en cours dans un fichier, pour la reprendre sur un autre ordinateur si celui de l'écran principal plante.
+- [P3] Journal d'erreurs téléchargeable après une soirée, pour comprendre un bug signalé.
+- [P3] Mode hors ligne pour les soirées en extérieur : site disponible sans Internet une fois chargé, point d'accès local ; la connexion WebRTC sans serveur de signalisation reste à étudier.
+- [P3] Tests automatiques lancés à chaque mise en ligne (reprendre les scénarios existants).
+
+
+6. Éditeur - fonctionnalités
+----------------------------
+Organisation du quiz
+- [P1] Ne plus obliger à faire les questions par blocs lors de la création d'un quiz.
+- [P2] Dupliquer une manche entière.
+- [P2] Historique des versions du brouillon (le brouillon est déjà enregistré automatiquement dans le navigateur) : revenir à une version précédente d'un clic.
+- [P2] Annuler / refaire (Ctrl+Z / Ctrl+Y).
+- [P2] Rechercher et filtrer les questions : texte, type, thème, difficulté, tag, « sans image », « avec problème ».
+
+Contenu des questions
+- [P2] Le champ « Anecdote / explication » existe déjà (affiché avec la réponse) : le réutiliser pour le mode révision. À ne pas confondre avec les notes de l'animateur (section 8), privées.
+- [P3] Filtrer par difficulté (le niveau 1 à 3 existe déjà) et l'afficher dans la liste des questions.
+- [P2] Tags libres (thème, public, saison), pour filtrer et retrouver vite dans la bibliothèque.
+- [P2] Images : recadrage dans l'éditeur (la compression automatique à l'import existe déjà).
+- [P3] Source et crédit des images (droits d'auteur si le quiz est partagé).
+- [P3] Vérification de l'orthographe.
+
+Créer plus vite
+- [P2] Import depuis un tableur (CSV : question, réponse, choix).
+- [P2] Saisie rapide : coller plusieurs lignes « question ; réponse » crée autant de questions d'un coup.
+- [P2] Quiz prêts à l'emploi (Système solaire, missions spatiales, constellations), intégrés au jeu et importables rapidement dans l'éditeur.
+- [P3] Modèles de quiz : une structure de soirée prête (4 manches types) à remplir.
+
+Nouveaux types de questions
+- [P2] « Intrus » : trouver l'élément qui n'a rien à faire parmi quatre.
+- [P2] « Ligne du temps » : placer un événement sur une frise, points selon l'écart avec la bonne date.
+- [P3] « Pointer sur une carte du ciel » : trouver une constellation ou une étoile, points selon la distance.
+- [P3] « Son mystère » : deviner ce qu'est un enregistrement (pulsar, décollage, Spoutnik). Le champ média existe déjà : surtout une manche dédiée et des sons à trouver.
+- [P3] « Vrai/faux en rafale » : 10 affirmations à enchaîner en 30 secondes.
+
+
+7. Jeu - fonctionnalités
+------------------------
+Déroulement
+- [P1] Revenir à l'accueil / relancer une partie en gardant ou en enlevant les joueurs connectés.
+- [P2] Écran « en attente » avant le début : titre de la soirée, QR code et équipes qui arrivent en direct.
+- [P2] Animation de la remontée du classement entre deux manches.
+- [P2] Thème visuel du club : couleurs d'accent et nom de l'association (via le fichier de configuration de la section 4, comme le logo).
+- [P3] Musique d'ambiance pendant l'attente et la pause, avec son propre volume.
+
+Façons de jouer
+- [P2] Paris : avant une question, chaque équipe mise une partie de ses points.
+- [P2] Équipes sans téléphone : ajoutées par l'animateur, qui buzze et répond à leur place depuis la télécommande.
+- [P3] Mode duel : deux équipes s'affrontent sur une manche, les autres regardent ou votent (les paris pourraient s'y jouer entre les deux équipes).
+- [P3] Vote du public : les spectateurs sans équipe votent, et on compare au résultat des équipes.
+- [P3] Version enfants : textes plus simples, minuteurs plus longs, pas de points négatifs.
+- [P3] Partie à distance : écran principal partagé en visio, téléphones chez chacun (latence à tester).
+- [P3] Question du public : un spectateur propose une question pendant la pause, validée par l'animateur.
+- [P3] Question générée selon la date (la Lune ce soir, la planète visible) pour les soirées d'observation.
+
+Après la partie
+- [P2] Diplôme ou carte souvenir : image avec le classement et le logo du club, à télécharger ou imprimer.
+- [P2] Mode révision : le quiz reste consultable sur les téléphones avec les réponses et les explications.
+- [P3] Historique des parties : soirées jouées, gagnants et quiz utilisés.
+- [P3] Éviter de reposer une question déjà jouée avec le même public.
+- [P3] Tournoi sur plusieurs soirées avec un classement cumulé.
+
+Mode stand
+- [P3] Écran de veille quand personne ne joue : images d'astronomie et « Scannez pour jouer » (activable ou non).
+- [P3] Choix de la langue (anglais) pour les visiteurs étrangers.
+
+
+8. Télécommande (master) et règles
+----------------------------------
+- [P1] Le code PIN de la télécommande ouvre le clavier numérique sur téléphone (pas de lettres).
+- [P1] Points à la main : +1 / −1 sur une équipe, avec annulation.
+- [P1] Sauter une question ratée ou mal formulée sans casser le score ni la reprise.
+- [P1] Notes de l'animateur par question : visibles SEULEMENT sur la télécommande (anecdote, précision à lire après la réponse). Différent du champ « Anecdote / explication » (section 6), affiché à tout le monde.
+- [P2] Changer l'ordre des manches au dernier moment, depuis l'écran de début de partie et depuis la télécommande.
+- [P2] Aperçu de la question suivante, pour préparer la transition.
+- [P2] Minuteur à rallonger ou raccourcir en direct (+10 s / −10 s).
+- [P2] Exclure ou renommer une équipe (nom inapproprié, doublon).
+- [P2] Règle de points négatifs en cas de mauvaise réponse, activable par manche.
+- [P3] Deuxième télécommande en lecture seule pour un co-animateur ou un arbitre.
+
+
+9. Téléphones (buzzer)
+----------------------
+- [P1] Vibration : à l'appui sur le buzzer, quand le buzzer s'ouvre et quand c'est à son équipe de répondre.
+- [P1] Écran qui reste allumé pendant la partie (Wake Lock, nécessite HTTPS).
+- [P2] Son quand l'équipe gagne le buzz, désactivable.
+- [P2] Réglage d'accessibilité : gros caractères, option daltonien pour les couleurs vrai/faux.
+- [P3] Historique des réponses de l'équipe pendant la partie.
+
+
+10. Utilisabilité, esthétique et responsive (en gardant la charte actuelle)
+-------------------------------------------------------------------------
+Partout
+- [P2] [tous] Responsive sur toutes les tailles et tous les appareils : petit et grand téléphone, tablette, portable, grand écran, vidéoprojecteur, TV.
+- [P2] [tous] Portrait et paysage gérés partout, avec une mise en page adaptée plutôt qu'un simple rétrécissement.
+- [P2] [tous] Tailles de texte et espacements fluides (selon la taille de l'écran) plutôt que des paliers fixes.
+- [P2] [tous] Zones sûres : encoches, coins arrondis et barres système sur iPhone et Android.
+- [P2] [tous] Tactile, souris et clavier sur chaque page (aucune action accessible seulement au survol).
+- [P2] [tous] Une couleur et une icône par type de question, reprises partout.
+- [P2] [tous] Mêmes mots et mêmes icônes pour les mêmes actions (« Valider », « Révéler », « Suivant »).
+- [P2] [tous] Messages d'erreur en phrases claires qui disent quoi faire (« Le téléphone n'arrive pas à joindre l'écran : vérifiez le Wi-Fi »).
+- [P3] [tous] Contraste et taille de texte vérifiés (salle sombre, écran projeté, plein soleil en stand).
+- [P3] [tous] Animations discrètes et cohérentes, désactivées si le système demande moins d'animations.
+
+Écran principal
+- [P2] [index] Lisible du fond de la salle : question plus grande, moins d'éléments secondaires pendant la question.
+- [P2] [index] Étape en cours toujours visible (Manche 2 · Question 5/10).
+- [P2] [index] Mise en page adaptée au format : 16/9, 16/10, 4/3 (vieux vidéoprojecteurs), ultra-large, vertical.
+- [P2] [index] Lisible en 720p comme en 4K : images, grilles et classement qui s'adaptent au nombre d'équipes et à la place.
+- [P2] [index] Transitions de manche plus lisibles : nom, règle en une phrase, nombre de questions.
+- [P3] [index] Bandeau discret des équipes connectées, avec une pastille quand un téléphone est déconnecté.
+- [P3] [index] Barre de contrôle de l'animateur qui se cache pendant la question et réapparaît au mouvement de la souris.
+- [P3] [index] Pilotage confortable depuis une tablette ou un portable branché au projecteur (boutons tactiles assez grands).
+- [P3] [index] Aide des raccourcis clavier sur « ? ».
+
+Téléphones
+- [P1] [buzzer] Petits téléphones (320 px de large) : tout tient sans défilement pendant une question, choix et listes compris.
+- [P1] [buzzer] Le clavier virtuel ne cache ni le champ de réponse ni le bouton d'envoi.
+- [P2] [buzzer] Bouton buzzer le plus grand possible, retour immédiat à l'appui (couleur, vibration, son).
+- [P2] [buzzer] Un seul message clair et en gros par état (« Attendez la question », « Buzzez ! », « C'est à vous », « Trop tard »).
+- [P2] [buzzer] Nom, couleur et score de l'équipe toujours visibles en haut.
+- [P2] [buzzer] Zones tactiles d'au moins 48 px et espacées, pour éviter les mauvais appuis.
+- [P2] [buzzer] Indicateur de connexion (vert / orange / rouge) avec reconnexion visible.
+- [P2] [buzzer] Pas de zoom involontaire ni de rebond de page sur iPhone.
+- [P3] [buzzer] Confirmation légère (sans fenêtre bloquante) avant d'envoyer une réponse libre ou un ordre.
+- [P3] [buzzer] Connexion simplifiée : code prérempli par le QR, un seul champ, gros bouton.
+- [P3] [buzzer] Paysage et tablette : buzzer et réponses répartis sur la largeur au lieu d'être étirés.
+
+Télécommande
+- [P2] [master] Une seule grosse action principale (« Révéler », « Suivant »), les autres boutons en dessous.
+- [P2] [master] Actions sensibles regroupées dans une zone « Attention » (terminer, annuler, réinitialiser).
+- [P2] [master] Question et réponse en grand, lisibles d'un coup d'œil.
+- [P2] [master] Retour visuel à chaque commande (« Envoyé », puis « Fait »).
+- [P2] [master] Boutons principaux en bas de l'écran, utilisable d'une main.
+- [P2] [master] Liste des équipes avec score et état (a buzzé, a répondu, hors ligne).
+- [P3] [master] Version tablette en deux colonnes (contrôles / équipes et question).
+- [P3] [master] Version ordinateur utilisable dans une fenêtre à côté de l'écran principal.
+- [P3] [master] Paramètres en feuille du bas sur téléphone, en fenêtre centrée sur tablette et ordinateur.
+
+Éditeur
+- [P2] [editor] Liste compacte + panneau de détail : une question par ligne (numéro, icône du type, début de la question, réponse, miniature, pastilles image / média / difficulté / problème), un clic ouvre tous les champs à droite.
+- [P2] [editor] Champs en deux niveaux : l'essentiel visible (question, réponse, choix ou éléments), le reste (explication, difficulté, tags, crédit, minuteur, points) dans « Plus d'options », ouvert d'office s'il contient déjà quelque chose.
+- [P2] [editor] Problèmes signalés au bon endroit : champ en cause souligné avec une phrase claire (« Il manque la bonne réponse », « Réponse trop longue pour l'écran »).
+- [P2] [editor] Barre latérale : nombre de questions, durée estimée et point rouge en cas de problème pour chaque manche ; glisser une question d'une manche à l'autre.
+- [P2] [editor] État de sauvegarde visible (« Enregistré il y a 10 s »).
+- [P2] [editor] Suppression annulable : « Question supprimée - Annuler » pendant quelques secondes, au lieu d'une fenêtre de confirmation.
+- [P2] [editor] Mise en page en trois colonnes sur grand écran (manches, questions, détail et aperçu), réduite à une ou deux colonnes sur les petits.
+- [P2] [editor] Utilisable sur tablette : barre latérale repliable, détail en plein écran, glisser-déposer au doigt.
+- [P3] [editor] Aperçu (écran principal et téléphone) toujours affiché à côté sur grand écran, mis à jour pendant la saisie.
+- [P3] [editor] Tableau de bord du quiz : questions par type et par difficulté, durée estimée, poids des images, problèmes à corriger.
+- [P3] [editor] Choix du type en grandes cartes illustrées, avec un mini-schéma de ce que voient l'écran et le téléphone.
+- [P3] [editor] Changer le type d'une question en gardant ce qui est compatible (question, bonne réponse, image).
+- [P3] [editor] Glisser une image n'importe où sur une question pour l'ajouter.
+- [P3] [editor] Raccourcis clavier : Entrée pour le champ suivant, Ctrl+Entrée nouvelle question, Ctrl+D dupliquer, Alt+↑↓ déplacer, « ? » pour l'aide.
+- [P3] [editor] Palette de commandes (Ctrl+K) : « ajouter qcm », « aller manche 3 », « exporter »…
+- [P3] [editor] Fil d'Ariane (Quiz › Manche 2 › Question 5) avec flèches précédente / suivante.
+- [P3] [editor] Écran vide accueillant : « Partir d'un modèle », « Importer un quiz » ou « Quiz vide », avec une courte visite guidée.
+- [P3] [editor] Moins de bordures, plus d'espace : cartes à fond légèrement contrasté, hiérarchie typographique nette.
+- [P3] [editor] Variante claire de la charte pour l'éditeur (préparer un quiz en journée).
+- [P3] [editor] Couverture du quiz en en-tête (titre, auteur, petite bannière).
+- [P3] [editor] Mode téléphone de dépannage : corriger une faute ou une réponse juste avant la soirée.
+
+
+11. Association et diffusion
+----------------------------
+- [P2] Mémo imprimable d'une page pour l'animateur : préparer la salle, lancer la partie, que faire si un téléphone décroche.
+- [P2] Tenir Utilisation.txt et FORMAT-QUIZ.md à jour à chaque nouvelle fonctionnalité.
+- [P3] Page de présentation du jeu pour les autres clubs d'astronomie.
