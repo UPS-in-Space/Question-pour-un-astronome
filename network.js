@@ -161,6 +161,10 @@ function handleNetworkData(conn, data) {
             // L'équipe est celle de la connexion, jamais celle annoncée dans le message
             if (conn._teamName && connections[conn._teamName] === conn) handleIncomingBuzz(conn._teamName, conn);
             break;
+        case 'answer':
+            // Quiz personnalisé : réponse à une question simultanée (QCM, estimation, image…)
+            if (conn._teamName && connections[conn._teamName] === conn && typeof onSimAnswer === 'function') onSimAnswer(conn._teamName, data);
+            break;
         case 'choose_theme':
             // Manche 2 : l'équipe valide son thème depuis son téléphone
             if (conn._teamName && connections[conn._teamName] === conn && typeof onTeamChoosesTheme === 'function') onTeamChoosesTheme(conn._teamName, data.cat);
@@ -314,6 +318,9 @@ function stateMessageFor(teamName) {
     if (screen === 'pre_podium') return lock('Fin du jeu !');
     if (screen === 'p2_cat') return (typeof themeMessageFor === 'function' && themeMessageFor(teamName)) || lock('Choix du thème...');
     if (screen === 'tiebreak_intro') return lock('Égalité : départage…');
+    // Quiz personnalisé : question où tout le monde répond sur son téléphone
+    if (typeof simMessageFor === 'function') { const m = simMessageFor(teamName); if (m) return m; }
+    if (screen === 'c_intro' || screen === 'c_end') return lock("Regardez l'écran");
     if (currentBuzzedTeam === teamName) return { type: 'lock', winner: teamName, hand: true };
     if (team.blocked) return lock(team.blockedLabel || 'Bloqué');
     if (isWaitingInBuzzQueue(teamName)) return lock('⏳ Buzz reçu, en attente…');
@@ -360,6 +367,8 @@ function openBuzzers() {
 
 function handleIncomingBuzz(teamName, conn) {
     const team = getTeam(teamName);
+    // Question simultanée (quiz personnalisé) : on répond sur le téléphone, pas de buzz
+    if (typeof currentPhase !== 'undefined' && currentPhase === 'sim') { if (team) sendStateTo(teamName); return; }
     // Buzz pendant la lecture de la question : faux départ
     if (team && typeof readingPhase !== 'undefined' && readingPhase) {
         if (!team.blocked && !team.falseStart && typeof onFalseStart === 'function') onFalseStart(teamName);

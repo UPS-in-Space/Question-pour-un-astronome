@@ -134,6 +134,9 @@ kbd { font: 700 0.85em var(--font-body); padding: 0.1em 0.45em; border-radius: 6
 
 .score-list { overflow-y: auto; display: flex; flex-direction: column; gap: 0.5rem; padding-bottom: 0.3rem; }
 .score-row { display: flex; align-items: center; gap: 0.8rem; padding: 0.65rem 0.7rem 0.65rem 1rem; border-radius: var(--radius); background: var(--surface); }
+.score-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0.3rem; }
+.fd-btn { border: 0; background: var(--ink); color: var(--muted); border-radius: var(--pill); padding: 0.3em 0.75em; font: 600 0.75rem var(--font-body); cursor: pointer; }
+.fd-btn.own { background: var(--sun); color: var(--navy); }
 .score-name { flex: 1; min-width: 0; font-weight: 700; font-size: 1.05rem; word-break: break-word; }
 .score-name.offline { opacity: 0.5; }
 .score-name.offline::after { content: ' · hors ligne'; color: var(--ko); font-size: 0.75rem; font-weight: 600; }

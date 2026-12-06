@@ -429,3 +429,99 @@ body.practice { padding-top: 2.6rem; }
 .category-btn.selected { background: var(--cream); color: var(--navy); box-shadow: 0 0 0 4px var(--sun); }
 .category-grid.has-choice .category-btn:not(.selected):not(.disabled) { opacity: 0.45; }
 .choose-hint { margin-top: 1.6rem; font-size: 1.1rem; }
+
+/* --- Quiz personnalisé : accueil, règles --- */
+.custom-quiz-box {
+    display: flex; flex-direction: column; align-items: center; gap: 0.35rem;
+    padding: 1.1rem 2rem 1rem; border-radius: var(--radius-lg);
+    background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line);
+    text-align: center;
+}
+.custom-quiz-box strong { font-family: var(--font-title); font-size: 1.6rem; color: var(--cream); font-weight: 400; }
+.custom-quiz-box > span:not(.eyebrow) { color: var(--muted); }
+.custom-quiz-actions { display: flex; gap: 0.5rem; margin-top: 0.4rem; }
+.custom-cover { display: block; max-width: min(720px, 90%); max-height: 34vh; margin: -1rem auto 2rem; border-radius: var(--radius-lg); object-fit: contain; }
+.round-howto { display: block; margin-top: 0.8rem; color: var(--cream); }
+
+/* --- Questions simultanées (QCM, vrai / faux, estimation, image) --- */
+.sim-stage { margin-top: 2rem; font-size: 0.72em; }
+.sim-stage:empty { display: none; }
+.sim-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
+.sim-choice {
+    position: relative; display: flex; align-items: center; gap: 0.9rem;
+    padding: 0.9em 1.1em 0.8em; border-radius: var(--radius);
+    color: var(--navy); font-weight: 700; text-align: left; line-height: 1.2;
+    transition: opacity 0.4s ease, transform 0.4s ease, box-shadow 0.4s ease;
+}
+.sim-choices.truefalse .sim-choice { justify-content: center; font-family: var(--font-title); font-weight: 400; font-size: 1.3em; }
+.sim-choice.c0 { background: var(--sun); }
+.sim-choice.c1 { background: var(--slate-light); }
+.sim-choice.c2 { background: var(--ok); }
+.sim-choice.c3 { background: var(--ko); }
+.sim-choice.wrong { opacity: 0.28; }
+.sim-choice.right { box-shadow: 0 0 0 5px var(--cream); transform: scale(1.03); }
+.sim-letter {
+    flex: none; display: grid; place-items: center; width: 1.8em; height: 1.8em; border-radius: 50%;
+    background: rgba(25, 22, 49, 0.16); font-family: var(--font-title); font-weight: 400;
+}
+.sim-choice-text { flex: 1; }
+.sim-count {
+    flex: none; min-width: 1.8em; padding: 0.2em 0.5em 0.1em; border-radius: var(--pill);
+    background: var(--navy); color: var(--cream); text-align: center; font-size: 0.85em;
+}
+.sim-hint { margin: 0; color: var(--muted); }
+.sim-hint b { color: var(--cream); }
+.sim-ranking { list-style: none; margin: 0 auto; padding: 0; max-width: 760px; display: flex; flex-direction: column; gap: 0.4rem; }
+.sim-ranking li {
+    display: flex; align-items: baseline; gap: 1rem; padding: 0.5em 1em 0.4em; border-radius: var(--radius);
+    background: var(--surface-2); text-align: left;
+}
+.sim-ranking li span { flex: 1; }
+.sim-ranking li b { color: var(--cream); }
+.sim-ranking li em { font-style: normal; color: var(--navy); background: var(--ok); border-radius: var(--pill); padding: 0.1em 0.6em 0; }
+.sim-ranking li.win { box-shadow: inset 0 0 0 2px var(--ok); }
+.sim-status { display: flex; flex-direction: column; align-items: center; gap: 0.7rem; margin-bottom: 1.5rem; }
+.sim-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
+.sim-chip {
+    display: inline-flex; align-items: center; gap: 0.5em;
+    padding: 0.45em 1em 0.35em; border-radius: var(--pill);
+    background: var(--surface); color: var(--muted); box-shadow: inset 0 0 0 1.5px var(--line);
+    font-weight: 600;
+}
+.sim-chip.answered { color: var(--cream); background: var(--surface-2); box-shadow: inset 0 0 0 2px var(--slate-light); }
+.sim-chip.win { box-shadow: inset 0 0 0 2px var(--ok); }
+.sim-chip b { color: var(--ok); }
+.sim-chip b.ko { color: var(--muted); }
+
+/* Image : grille ou épingle (mêmes styles que l'éditeur) */
+.sim-stage .board { position: relative; display: inline-block; line-height: 0; border-radius: 12px; overflow: hidden; }
+.sim-stage .board > img { display: block; max-width: 100%; max-height: 48vh; width: auto; height: auto; }
+.sim-stage .grid-overlay { position: absolute; inset: 0; display: grid; }
+.sim-stage .grid-overlay .cell {
+    position: relative; border: 1px solid rgba(255, 255, 255, 0.55); background: rgba(15, 13, 29, 0.12);
+    color: #fff; font: 700 0.8rem var(--font-body); line-height: 1;
+    display: flex; flex-wrap: wrap; align-content: flex-start; gap: 2px; padding: 4px;
+    text-shadow: 0 1px 2px #000;
+}
+.sim-stage .grid-overlay .cell i { font-style: normal; width: 100%; }
+.sim-stage .grid-overlay .cell b { font-size: 1.4rem; line-height: 1; }
+.sim-stage .grid-overlay .cell.on { background: rgba(154, 219, 176, 0.5); box-shadow: inset 0 0 0 3px var(--ok); }
+.sim-stage .pin-overlay { position: absolute; inset: 0; }
+.sim-stage .pin-mark {
+    position: absolute; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%;
+    background: var(--ko); border: 3px solid #fff; box-shadow: 0 2px 8px #000a; z-index: 2;
+}
+.sim-stage .pin-zone {
+    position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%;
+    border: 2px solid var(--ok); background: rgba(154, 219, 176, 0.2);
+}
+.sim-stage .pin-outer {
+    position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%;
+    border: 2px dashed rgba(255, 222, 59, 0.9);
+    background: radial-gradient(circle closest-side, rgba(255, 222, 59, 0.45) var(--inner, 30%), rgba(255, 222, 59, 0.04) 100%);
+}
+.team-pin {
+    position: absolute; transform: translate(-50%, -100%); z-index: 3;
+    font-size: 1.8rem; line-height: 1; filter: drop-shadow(0 2px 3px #000);
+}
+.team-pin.win { filter: drop-shadow(0 0 6px var(--ok)) drop-shadow(0 2px 3px #000); }

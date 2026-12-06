@@ -72,9 +72,18 @@
         </div>
     </main>
 
+    <!-- Quiz personnalisé : question où chacun répond sur son téléphone (QCM, vrai/faux, estimation, image) -->
+    <main id="ask-screen" class="screen">
+        <div class="ask-head">
+            <span class="eyebrow" id="ask-kind">Question</span>
+            <span id="ask-timer" class="ask-timer" hidden></span>
+        </div>
+        <p id="ask-question" class="ask-question"></p>
+        <div id="ask-body" class="ask-body"></div>
+    </main>
+
     <!-- Résultat final -->
     <main id="podium-screen" class="screen">
-        <div class="medal" id="podium-medal" aria-hidden="true"></div>
         <span class="eyebrow podium-eyebrow">Classement final</span>
         <h2 class="rank-text" id="podium-rank-text">1er</h2>
         <div class="score-text" id="podium-score-text">0 pts</div>

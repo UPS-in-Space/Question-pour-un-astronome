@@ -163,6 +163,21 @@ function scheduleSave() {
     saveTimer = setTimeout(saveDraft, 600);
 }
 
+// Aperçu : le jeu s'ouvre dans un nouvel onglet en mode entraînement et lit le brouillon enregistré
+async function testQuiz(roundId) {
+    if (!QF.countQuestions(state.quiz)) { alert('Ajoutez au moins une question avant de tester.'); return; }
+    const url = 'index.html?preview=1' + (roundId ? '&round=' + encodeURIComponent(roundId) : '');
+    const win = window.open('about:blank', '_blank');   // Ouvert tout de suite (sinon bloqué comme pop-up)
+    await saveDraft();
+    if ($('#save-status').dataset.kind === 'error') {
+        if (win) win.close();
+        alert("Impossible d'enregistrer le brouillon : l'aperçu ne peut pas le lire.");
+        return;
+    }
+    if (win) win.location.href = url;
+    else window.location.href = url;
+}
+
 async function saveDraft() {
     clearTimeout(saveTimer);
     // On ne garde que les images encore utilisées
@@ -420,14 +435,15 @@ function roundViewHtml(round) {
         settings += `
             <div class="f"><span class="f-label">Questions jouées</span>
                 <div class="seg">
-                    ${segBtn('round', round.id, 'draw.mode', 'all', 'Toutes, dans l\'ordre', round.draw.mode, 'str', 'main')}
+                    ${segBtn('round', round.id, 'draw.mode', 'all', 'Toutes', round.draw.mode, 'str', 'main')}
                     ${segBtn('round', round.id, 'draw.mode', 'random', 'Tirage au sort', round.draw.mode, 'str', 'main')}
                 </div>
             </div>
             ${round.draw.mode === 'random' ? `
             <label class="f"><span class="f-label">Nombre tiré</span>
                 <input class="input" type="number" min="1" max="500" ${bind('round', round.id, 'draw.count', 'int', 'data-refresh="side"')} value="${round.draw.count}">
-                <small class="hint">Équilibré : 1/3 de chaque difficulté (sur ${total} question${total > 1 ? 's' : ''})</small></label>` : ''}`;
+                <small class="hint">Équilibré : 1/3 de chaque difficulté (sur ${total} question${total > 1 ? 's' : ''})</small></label>` : ''}
+            ${orderSegHtml(round, 'Ordre des questions')}`;
     } else {
         settings += `
             <label class="f"><span class="f-label">Questions par thème</span>
@@ -437,7 +453,13 @@ function roundViewHtml(round) {
                 <input class="input" type="number" min="1" max="300" ${bind('round', round.id, 'settings.maxTotal', 'int')} value="${st.maxTotal}">
                 <small class="hint">Le nombre par thème baisse s'il y a beaucoup de ${w.many}</small></label>
             <label class="f check"><input type="checkbox" ${bind('round', round.id, 'settings.steal', 'bool')} ${st.steal ? 'checked' : ''}>
-                <span><b>Vol autorisé</b><small class="hint">En cas d'erreur, les autres peuvent buzzer</small></span></label>`;
+                <span><b>Vol autorisé</b><small class="hint">En cas d'erreur, les autres peuvent buzzer</small></span></label>
+            <div class="f f-wide"><span class="f-label">Ordre de choix des thèmes</span>
+                <div class="seg">
+                    ${Object.entries(QF.ORDER_MODES).map(([k, l]) => segBtn('round', round.id, 'settings.order', k, l, st.order, 'str', 'main')).join('')}
+                </div>
+                <small class="hint">D'après le classement à la fin de la manche précédente. En cas d'égalité, une question de départage.</small></div>
+            ${orderSegHtml(round, 'Ordre des questions dans chaque thème')}`;
     }
     if (t.perQuestionTime) {
         settings += `
@@ -449,6 +471,11 @@ function roundViewHtml(round) {
         settings += `
             <label class="f check"><input type="checkbox" ${bind('round', round.id, 'settings.speedBonus', 'bool')} ${st.speedBonus ? 'checked' : ''}>
                 <span><b>Bonus de rapidité</b><small class="hint">Plus on répond vite, plus on gagne de points</small></span></label>`;
+    }
+    if ('shuffleChoices' in st) {
+        settings += `
+            <label class="f check"><input type="checkbox" ${bind('round', round.id, 'settings.shuffleChoices', 'bool')} ${st.shuffleChoices ? 'checked' : ''}>
+                <span><b>Mélanger les propositions</b><small class="hint">L'ordre A, B, C, D change à chaque partie</small></span></label>`;
     }
 
     let list;
@@ -481,6 +508,7 @@ function roundViewHtml(round) {
                 <span class="eyebrow">Manche ${idx + 1}</span>
                 <span class="type-chip type-${round.type}">${t.label}</span>
                 <span class="tools">
+                    <button class="btn btn-secondary btn-xs" data-act="round-test" data-id="${round.id}" title="Jouer cette manche en entraînement, avec des équipes fictives">Tester cette manche</button>
                     <button class="btn btn-ghost btn-xs" data-act="round-dup" data-id="${round.id}">Dupliquer</button>
                     <button class="btn btn-ghost btn-xs danger" data-act="round-del" data-id="${round.id}" data-confirm="Supprimer la manche ?">Supprimer la manche</button>
                 </span>
@@ -617,7 +645,7 @@ function questionFormHtml(q, round) {
             </div>
             <small class="hint">Sert au tirage équilibré${round.themes ? '' : ' et aux points'}.</small></div>
         <label class="f"><span class="f-label">Points libres <span class="muted">(facultatif)</span></span>
-            <input class="input" type="number" min="0" max="1000" ${B('points', 'intnull', 'data-refresh="head"')} value="${valueAttr(q.points)}" placeholder="= ${q.difficulty} (difficulté)">
+            <input class="input" type="number" min="0" max="1000" ${B('points', 'intnull', type === 'image' ? 'data-refresh="card"' : 'data-refresh="head"')} value="${valueAttr(q.points)}" placeholder="= ${q.difficulty} (difficulté)">
             <small class="hint">Remplace la difficulté pour le score.</small></label>`);
 
     if (t.perQuestionTime) {
@@ -716,19 +744,30 @@ function imageBlockHtml(q) {
     } else {
         const p = q.pin;
         const placed = p.x != null && p.y != null;
+        const mode = q.scoring.mode;
+        const pts = QF.questionPoints(q);
         overlay = `<div class="pin-overlay" data-act="pin-place" data-id="${q.id}">
-            ${placed ? `<span class="pin-zone ${q.scoring.mode === 'zone' ? 'scoring' : ''}" style="left:${p.x * 100}%;top:${p.y * 100}%;width:${p.radius * 200}%"></span>
-                        <span class="pin-mark" style="left:${p.x * 100}%;top:${p.y * 100}%"></span>` : '<span class="pin-help">Cliquez à l\'endroit de la bonne réponse</span>'}
+            ${placed ? pinCirclesHtml(q) : '<span class="pin-help">Cliquez à l\'endroit de la bonne réponse</span>'}
         </div>`;
+        const radiusHint = mode === 'zone' ? 'Toute épingle dans le cercle marque.'
+            : mode === 'gradient' ? `${pts} pt${pts > 1 ? 's' : ''} dans ce cercle.`
+            : 'Indicatif : montré au tableau avec la réponse.';
         controls = `
-            <div class="f"><span class="f-label">Qui marque ?</span>
+            <div class="f f-wide"><span class="f-label">Qui marque ?</span>
                 <div class="seg">
-                    ${segBtn('question', q.id, 'scoring.mode', 'closest', 'Le plus proche', q.scoring.mode)}
-                    ${segBtn('question', q.id, 'scoring.mode', 'zone', 'Tous dans le cercle', q.scoring.mode)}
-                </div></div>
-            <label class="f"><span class="f-label">Rayon du cercle : <b data-radius-label="${q.id}">${Math.round(p.radius * 1000) / 10} %</b></span>
+                    ${segBtn('question', q.id, 'scoring.mode', 'closest', 'Le plus proche', mode)}
+                    ${segBtn('question', q.id, 'scoring.mode', 'zone', 'Tous dans le cercle', mode)}
+                    ${segBtn('question', q.id, 'scoring.mode', 'gradient', 'Dégradé de points', mode)}
+                </div>
+                ${mode === 'gradient' ? `<small class="hint">Plus l'épingle est proche, plus elle rapporte : tous les points (${pts}, la difficulté ou les points libres) dans le petit cercle,
+                    puis de moins en moins jusqu'à 0 au bord du grand cercle.${pts < 3 ? ' <b>Avec si peu de points, le dégradé est grossier : mettez des points libres (ex. 10).</b>' : ''}</small>` : ''}</div>
+            <label class="f"><span class="f-label">${mode === 'gradient' ? 'Cercle des points max' : 'Rayon du cercle'} : <b data-radius-label="${q.id}">${pctLabel(p.radius)}</b></span>
                 <input type="range" min="0.5" max="25" step="0.5" ${B('pin.radius', 'pct', 'data-live="pin"')} value="${p.radius * 100}">
-                <small class="hint">${q.scoring.mode === 'zone' ? 'Toute épingle dans le cercle marque.' : 'Indicatif : montré au tableau avec la réponse.'}</small></label>
+                <small class="hint">${radiusHint}</small></label>
+            ${mode === 'gradient' ? `
+            <label class="f"><span class="f-label">Cercle du dégradé : <b data-outer-label="${q.id}">${pctLabel(p.outer)}</b></span>
+                <input type="range" min="1" max="60" step="0.5" ${B('pin.outer', 'pct', 'data-live="pin"')} value="${p.outer * 100}">
+                <small class="hint">Au-delà : 0 point. Doit être plus grand que le cercle des points max.</small></label>` : ''}
             <div class="f"><span class="f-label">Image envoyée aux téléphones</span>
                 <div class="seg">
                     ${Object.entries(QF.PHONE_QUALITY).map(([k, v]) => segBtn('question', q.id, 'pin.quality', k, `${v.label} (${v.maxSide} px)`, p.quality)).join('')}
@@ -745,6 +784,30 @@ function imageBlockHtml(q) {
             <div class="board-wrap"><div class="board" id="board-${q.id}"><img src="${imageUrl(q.img)}" alt="" draggable="false">${overlay}</div></div>
         </div>
         ${controls}`;
+}
+
+function pctLabel(v) { return `${Math.round(v * 1000) / 10} %`; }
+
+// Cercles autour de la bonne position : cercle principal, et grand cercle du dégradé si besoin
+function pinCirclesHtml(q) {
+    const p = q.pin;
+    const mode = q.scoring.mode;
+    const pos = `left:${p.x * 100}%;top:${p.y * 100}%`;
+    const outer = mode === 'gradient'
+        ? `<span class="pin-outer" style="${pos};width:${p.outer * 200}%;--inner:${Math.min(100, (p.radius / p.outer) * 100)}%"></span>` : '';
+    return `${outer}<span class="pin-zone ${mode !== 'closest' ? 'scoring' : ''}" style="${pos};width:${p.radius * 200}%"></span>
+        <span class="pin-mark" style="${pos}"></span>`;
+}
+
+function orderSegHtml(round, label) {
+    return `
+            <div class="f"><span class="f-label">${label}</span>
+                <div class="seg">
+                    ${segBtn('round', round.id, 'draw.order', 'fixed', 'Dans l\'ordre', round.draw.order, 'str', 'main')}
+                    ${segBtn('round', round.id, 'draw.order', 'shuffle', 'Aléatoire', round.draw.order, 'str', 'main')}
+                </div>
+                <small class="hint">${round.draw.order === 'shuffle' ? 'Mélangées à chaque partie.' : 'Dans l\'ordre de la liste ci-dessous.'}</small>
+            </div>`;
 }
 
 function cellLabel(i, cols) {
@@ -908,7 +971,7 @@ function showPreview(qid, reveal = false) {
             for (let i = 0; i < g.rows * g.cols; i++) cells.push(`<span class="cell ${reveal && g.cells.includes(i) ? 'on' : ''}">${cellLabel(i, g.cols)}</span>`);
             overlay = `<div class="grid-overlay static" style="grid-template-columns: repeat(${g.cols}, 1fr); grid-template-rows: repeat(${g.rows}, 1fr);">${cells.join('')}</div>`;
         } else if (reveal && q.pin.x != null) {
-            overlay = `<div class="pin-overlay static"><span class="pin-zone" style="left:${q.pin.x * 100}%;top:${q.pin.y * 100}%;width:${q.pin.radius * 200}%"></span><span class="pin-mark" style="left:${q.pin.x * 100}%;top:${q.pin.y * 100}%"></span></div>`;
+            overlay = `<div class="pin-overlay static">${pinCirclesHtml(q)}</div>`;
         }
         middle = `<div class="board-wrap"><div class="board"><img src="${imageUrl(q.img)}" alt="">${overlay}</div></div>`;
     }
@@ -993,6 +1056,7 @@ const ACTIONS = {
         const list = state.quiz.rounds;
         if (moveItem(list, list.findIndex(r => r.id === el.dataset.id), Number(el.dataset.delta))) { touch(); renderAll(); }
     },
+    'round-test': el => { testQuiz(el.dataset.id); },
     'round-dup': el => {
         const src = findRound(el.dataset.id);
         const copy = QF.clone(src);
@@ -1140,6 +1204,8 @@ const ACTIONS = {
         const rect = el.getBoundingClientRect();
         q.pin.x = Math.round(Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width)) * 10000) / 10000;
         q.pin.y = Math.round(Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height)) * 10000) / 10000;
+        // Rapport hauteur / largeur : les distances se mesurent sans déformation, même sans charger l'image
+        q.pin.aspect = Math.round((rect.height / rect.width) * 10000) / 10000;
         touch();
         rerenderCard(q.id);
     },
@@ -1291,7 +1357,16 @@ function updatePinLive(qid) {
     const zone = document.querySelector(`#board-${qid} .pin-zone`);
     if (zone) zone.style.width = (q.pin.radius * 200) + '%';
     const label = document.querySelector(`[data-radius-label="${qid}"]`);
-    if (label) label.textContent = `${Math.round(q.pin.radius * 1000) / 10} %`;
+    if (label) label.textContent = pctLabel(q.pin.radius);
+    const outer = document.querySelector(`#board-${qid} .pin-outer`);
+    if (outer) {
+        outer.style.width = (q.pin.outer * 200) + '%';
+        outer.style.setProperty('--inner', Math.min(100, (q.pin.radius / q.pin.outer) * 100) + '%');
+    }
+    const outerLabel = document.querySelector(`[data-outer-label="${qid}"]`);
+    if (outerLabel) outerLabel.textContent = pctLabel(q.pin.outer);
+    // Les remarques (ex. grand cercle trop petit) suivent le curseur
+    refreshCardHead(qid);
 }
 
 document.addEventListener('input', e => {

@@ -336,6 +336,12 @@ input[type="range"] { width: 100%; accent-color: var(--sun); }
     border: 2px dashed #fff; background: rgba(250, 240, 201, 0.12); pointer-events: none;
 }
 .pin-zone.scoring { border-style: solid; border-color: var(--ok); background: rgba(154, 219, 176, 0.2); }
+/* Dégradé de points : plein dans le petit cercle, puis de plus en plus transparent jusqu'au bord */
+.pin-outer {
+    position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%;
+    border: 2px dashed rgba(255, 222, 59, 0.9); pointer-events: none;
+    background: radial-gradient(circle closest-side, rgba(255, 222, 59, 0.45) var(--inner, 30%), rgba(255, 222, 59, 0.04) 100%);
+}
 .pin-help {
     position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
     background: rgba(15, 13, 29, 0.85); color: var(--cream); padding: 0.7em 1.1em; border-radius: var(--pill);

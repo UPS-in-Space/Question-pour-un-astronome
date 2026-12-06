@@ -52,7 +52,9 @@ mon-quiz.quiz.zip
   "type": "buzzer",          // buzzer | carte | progressive | qcm | truefalse | estimate | image
   "title": "Qualifications",
   "intro": "Texte affiché avant la manche",
-  "draw": { "mode": "all", "count": 10 },   // "all" = toutes, dans l'ordre ; "random" = tirage équilibré de `count`
+  "draw": { "mode": "all", "count": 10, "order": "fixed" },
+      // mode : "all" = toutes ; "random" = tirage équilibré de `count` (ignoré pour carte)
+      // order : "fixed" = ordre de la liste ; "shuffle" = mélangées à chaque partie (carte : dans chaque thème)
   "settings": { },           // dépend du type, voir ci-dessous
   "questions": [ ]           // ou "themes" pour le type carte
 }
@@ -62,11 +64,17 @@ mon-quiz.quiz.zip
 |---------------|-----------------------------------------------------|----------------|
 | `buzzer`      | `{}`                                                | `questions`    |
 | `progressive` | `{}`                                                | `questions`    |
-| `carte`       | `perTheme` (0 = toutes), `maxTotal`, `steal`        | `themes: [{ id, name, questions }]` (`draw` ignoré) |
-| `qcm`         | `duration` (s), `speedBonus`                        | `questions`    |
+| `carte`       | `perTheme` (0 = toutes), `maxTotal`, `steal`, `order` (`lowestFirst` par défaut, `highestFirst`, `random`) | `themes: [{ id, name, questions }]` (`draw` ignoré) |
+| `qcm`         | `duration` (s), `speedBonus`, `shuffleChoices` (mélanger les propositions) | `questions`    |
 | `truefalse`   | `duration` (s), `speedBonus`                        | `questions`    |
 | `estimate`    | `duration` (s)                                      | `questions`    |
 | `image`       | `duration` (s)                                      | `questions`    |
+
+`QuizFormat.orderQuestions(liste, manche)` donne les questions dans l'ordre de jeu (tirage, puis ordre), et
+`QuizFormat.choiceOrder(question, manche)` l'ordre d'affichage des propositions d'un QCM.
+
+`speedBonus` : une bonne réponse rapporte de 100 % des points (immédiate) à 50 % (à la fin de `duration`), arrondi, au moins 1.
+La durée d'une question (`duration` de la question) remplace celle de la manche.
 
 Le **tirage équilibré** fonctionne comme dans le jeu actuel (`QuizFormat.drawQuestions`) :
 - on prend 1/3 de questions de chaque difficulté ;
@@ -119,9 +127,9 @@ Le **tirage équilibré** fonctionne comme dans le jeu actuel (`QuizFormat.drawQ
 ```jsonc
 "variant": "grid",                                      // "grid" | "pin"
 "grid": { "rows": 3, "cols": 4, "cells": [5, 6] },     // cases correctes, numérotées ligne par ligne à partir de 0
-"pin": { "x": 0.25, "y": 0.75, "radius": 0.06, "quality": "tiny" },
+"pin": { "x": 0.25, "y": 0.75, "radius": 0.06, "outer": 0.2, "aspect": 0.584, "quality": "tiny" },
 "phoneImg": "phone/q7a1c9e.webp",                       // rempli à l'export pour la variante pin
-"scoring": { "mode": "closest" },                       // pin : "closest" | "zone"
+"scoring": { "mode": "closest" },                       // pin : "closest" | "zone" | "gradient"
 "duration": null
 ```
 
@@ -134,10 +142,13 @@ Le **tirage équilibré** fonctionne comme dans le jeu actuel (`QuizFormat.drawQ
   - `tiny` : 480 px de côté ;
   - `light` : 800 px de côté.
 - Le joueur y place une épingle.
-- `x` et `y` sont normalisés entre 0 et 1 (gauche/haut = 0) ; `radius` est une fraction de la largeur de l'image.
-- La distance se mesure en tenant compte du rapport largeur/hauteur de l'image.
+- `x` et `y` sont normalisés entre 0 et 1 (gauche/haut = 0) ; `radius` et `outer` sont des fractions de la largeur de l'image.
+- `aspect` = hauteur / largeur de l'image. La distance vaut `hypot(dx, dy × aspect)`, en fraction de la largeur
+  (`QuizFormat.pinScore(question, {x, y})` la calcule avec les points gagnés).
 - `closest` : la ou les épingles les plus proches marquent, ex æquo compris.
 - `zone` : toutes les épingles à moins de `radius` marquent.
+- `gradient` : tous les points (difficulté, ou points libres) à moins de `radius`, puis linéairement de moins en moins
+  jusqu'à 0 à la distance `outer` (arrondi à l'entier). Plusieurs joueurs peuvent marquer.
 
 ## Compatibilité
 

@@ -68,6 +68,13 @@
     };
     const TYPE_KEYS = Object.keys(TYPES);
 
+    // Ordre de choix des thèmes (manche À la carte)
+    const ORDER_MODES = {
+        lowestFirst: "Moins de points d'abord",
+        highestFirst: "Meilleur score d'abord",
+        random: 'Au hasard'
+    };
+
     const DIFFICULTY_LABELS = { 1: 'Facile', 2: 'Moyenne', 3: 'Difficile' };
 
     // Qualité des images envoyées aux téléphones (variante « épingle »)
@@ -112,8 +119,8 @@
 
     function defaultRoundSettings(type) {
         switch (type) {
-            case 'carte': return { perTheme: 5, maxTotal: 30, steal: true };
-            case 'qcm': return { duration: 20, speedBonus: true };
+            case 'carte': return { perTheme: 5, maxTotal: 30, steal: true, order: 'lowestFirst' };
+            case 'qcm': return { duration: 20, speedBonus: true, shuffleChoices: false };
             case 'truefalse': return { duration: 10, speedBonus: false };
             case 'estimate': return { duration: 30 };
             case 'image': return { duration: 30 };
@@ -128,7 +135,7 @@
             type,
             title: TYPES[type].label,
             intro: '',
-            draw: { mode: 'all', count: 10 },
+            draw: { mode: 'all', count: 10, order: 'fixed' },
             settings: defaultRoundSettings(type)
         };
         if (TYPES[type].themes) round.themes = [];
@@ -163,7 +170,7 @@
             case 'image':
                 q.variant = 'grid';
                 q.grid = { rows: 3, cols: 4, cells: [] };
-                q.pin = { x: null, y: null, radius: 0.06, quality: 'tiny' };
+                q.pin = { x: null, y: null, radius: 0.06, outer: 0.2, aspect: null, quality: 'tiny' };
                 q.phoneImg = null;
                 q.scoring = { mode: 'closest' };
                 q.duration = null;
@@ -210,12 +217,15 @@
         r.draw = Object.assign(base.draw, isPlainObject(raw.draw) ? raw.draw : {});
         r.draw.mode = r.draw.mode === 'random' ? 'random' : 'all';
         r.draw.count = clampInt(r.draw.count, 1, 500, 10);
+        r.draw.order = r.draw.order === 'shuffle' ? 'shuffle' : 'fixed';
         r.settings = Object.assign(base.settings, isPlainObject(raw.settings) ? raw.settings : {});
         if ('duration' in r.settings) r.settings.duration = clampInt(r.settings.duration, 3, 300, base.settings.duration);
         if ('perTheme' in r.settings) r.settings.perTheme = clampInt(r.settings.perTheme, 0, 50, 5);
         if ('maxTotal' in r.settings) r.settings.maxTotal = clampInt(r.settings.maxTotal, 1, 300, 30);
         if ('speedBonus' in r.settings) r.settings.speedBonus = !!r.settings.speedBonus;
+        if ('shuffleChoices' in r.settings) r.settings.shuffleChoices = !!r.settings.shuffleChoices;
         if ('steal' in r.settings) r.settings.steal = r.settings.steal !== false;
+        if ('order' in r.settings) r.settings.order = ORDER_MODES[r.settings.order] ? r.settings.order : 'lowestFirst';
 
         if (TYPES[type].themes) {
             r.themes = (Array.isArray(raw.themes) ? raw.themes : []).filter(isPlainObject).map(t => ({
@@ -282,11 +292,15 @@
                 p.y = normCoord(p.y);
                 const rad = Number(p.radius);
                 p.radius = Number.isFinite(rad) ? Math.min(0.5, Math.max(0.005, rad)) : 0.06;
+                const out = Number(p.outer);
+                p.outer = Number.isFinite(out) ? Math.min(1, Math.max(0.01, out)) : 0.2;
+                const asp = Number(p.aspect);
+                p.aspect = Number.isFinite(asp) && asp > 0 ? asp : null;
                 p.quality = PHONE_QUALITY[p.quality] ? p.quality : 'tiny';
                 q.pin = p;
                 q.phoneImg = cleanPath(raw.phoneImg);
                 q.scoring = Object.assign(base.scoring, isPlainObject(raw.scoring) ? raw.scoring : {});
-                q.scoring.mode = q.scoring.mode === 'zone' ? 'zone' : 'closest';
+                q.scoring.mode = ['zone', 'gradient'].includes(q.scoring.mode) ? q.scoring.mode : 'closest';
                 break;
             }
         }
@@ -353,15 +367,47 @@
         return round.draw.mode === 'random' ? Math.min(round.draw.count, all) : all;
     }
 
+    function shuffle(arr) {
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+    }
+
+    // Questions d'une liste dans l'ordre où elles seront jouées : tirage éventuel, puis ordre de la liste ou mélange.
+    // Pour une manche À la carte, appeler avec la liste d'un thème (le tirage est alors ignoré).
+    function orderQuestions(list, round) {
+        const picked = (!round.themes && round.draw.mode === 'random') ? drawQuestions(list, round.draw.count) : list.slice();
+        if (round.draw.order === 'shuffle') return shuffle(picked);
+        return picked.sort((a, b) => list.indexOf(a) - list.indexOf(b));
+    }
+
+    // Ordre d'affichage des propositions d'un QCM (indices dans q.choices, propositions vides retirées)
+    function choiceOrder(q, round) {
+        const idx = q.choices.map((c, i) => i).filter(i => q.choices[i].text.trim());
+        return round.settings.shuffleChoices ? shuffle(idx) : idx;
+    }
+
+    // Placer sur l'image (épingle) : distance à la bonne position, en fraction de la largeur de l'image,
+    // et points gagnés selon le mode (« closest » : à départager entre joueurs, donc points = null ici)
+    function pinScore(q, guess) {
+        const p = q.pin;
+        const aspect = p.aspect || 1;
+        const distance = Math.hypot(guess.x - p.x, (guess.y - p.y) * aspect);
+        const full = questionPoints(q);
+        let points = null;
+        if (q.scoring.mode === 'zone') points = distance <= p.radius ? full : 0;
+        else if (q.scoring.mode === 'gradient') {
+            if (distance <= p.radius) points = full;
+            else if (distance >= p.outer || p.outer <= p.radius) points = 0;
+            else points = Math.round(full * (p.outer - distance) / (p.outer - p.radius));
+        }
+        return { distance, points };
+    }
+
     // Tirage équilibré : 1/3 de chaque difficulté, complété au hasard, puis mélangé
     function drawQuestions(list, count) {
-        const shuffle = arr => {
-            for (let i = arr.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                [arr[i], arr[j]] = [arr[j], arr[i]];
-            }
-            return arr;
-        };
         count = Math.min(count, list.length);
         const byDiff = [1, 2, 3].map(d => shuffle(list.filter(q => q.difficulty === d)));
         const third = Math.floor(count / 3);
@@ -488,8 +534,12 @@
                 if (q.variant === 'grid') {
                     if (!q.grid.cells.length) err('aucune case correcte n\'est sélectionnée sur la grille.');
                     if (q.grid.rows * q.grid.cols < 2) err('la grille doit avoir au moins 2 cases.');
-                } else if (q.pin.x == null || q.pin.y == null) {
-                    err("la position correcte n'est pas placée sur l'image.");
+                } else {
+                    if (q.pin.x == null || q.pin.y == null) err("la position correcte n'est pas placée sur l'image.");
+                    if (q.scoring.mode === 'gradient') {
+                        if (q.pin.outer <= q.pin.radius) err('le cercle du dégradé doit être plus grand que le cercle des points max.');
+                        if (questionPoints(q) < 2) warn('avec 1 point, le dégradé ne donne que 1 ou 0 : mettez des points libres (ex. 10).');
+                    }
                 }
                 break;
         }
@@ -508,13 +558,13 @@
         const r1 = newRound('buzzer');
         r1.title = 'Qualifications';
         r1.intro = 'La première équipe qui buzze répond. Le classement donne l\'ordre de passage de la manche suivante.';
-        r1.draw = { mode: 'random', count: 15 };
+        r1.draw = { mode: 'random', count: 15, order: 'shuffle' };
         r1.questions = (bank.phase1 || []).map(q => toQ(q, 'buzzer'));
 
         const r2 = newRound('carte');
         r2.title = 'À la carte';
         r2.intro = 'Chaque équipe choisit un thème à son tour. En cas d\'erreur, les autres peuvent voler les points.';
-        r2.settings = { perTheme: 5, maxTotal: 30, steal: true };
+        r2.settings = { perTheme: 5, maxTotal: 30, steal: true, order: 'lowestFirst' };
         r2.themes = Object.keys(bank.phase2 || {}).map(name => {
             const t = newTheme(name);
             t.questions = bank.phase2[name].map(q => toQ(q, 'carte'));
@@ -524,7 +574,7 @@
         const r3 = newRound('progressive');
         r3.title = 'Le jeu décisif';
         r3.intro = 'La question s\'écrit lettre par lettre : buzzez dès que vous avez la réponse.';
-        r3.draw = { mode: 'random', count: 5 };
+        r3.draw = { mode: 'random', count: 5, order: 'shuffle' };
         r3.questions = (bank.phase3 || []).map(q => toQ(q, 'progressive'));
 
         quiz.rounds = [r1, r2, r3];
@@ -688,12 +738,12 @@
     }
 
     window.QuizFormat = {
-        FORMAT, VERSION, TYPES, TYPE_KEYS, DIFFICULTY_LABELS, PHONE_QUALITY, IMAGE_TYPES,
+        FORMAT, VERSION, TYPES, TYPE_KEYS, DIFFICULTY_LABELS, ORDER_MODES, PHONE_QUALITY, IMAGE_TYPES,
         uid, clone, extOf, cleanPath,
         newQuiz, newRound, newTheme, newQuestion,
         normalizeQuiz, normalizeRound, normalizeQuestion,
         forEachQuestion, roundQuestions, countQuestions, collectImagePaths,
-        questionPoints, playedCount, drawQuestions,
+        questionPoints, playedCount, drawQuestions, orderQuestions, choiceOrder, pinScore,
         escapeHtml, formatText, plainText, hasMarkup, answerText, formatNumber, formatBytes,
         validateQuiz, validateQuestion,
         fromQuestionBank,

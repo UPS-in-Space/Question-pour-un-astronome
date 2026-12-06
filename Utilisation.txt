@@ -34,8 +34,10 @@ Manche 2 (À la carte) :
   la télécommande et les téléphones. L'animateur lance ensuite le thème (« Lancer le thème ») ou le fait changer
   (« Changer de thème »). L'animateur peut aussi choisir à la place de l'équipe (équipe sans téléphone, souci de connexion).
 - Plus d'équipes que de thèmes : une fois tous les thèmes joués, ils reviennent avec des questions pas encore posées.
-- Égalité au classement avant la manche 2 : une question de départage (sans points), réservée aux équipes à égalité,
-  fixe l'ordre de choix des thèmes. Bouton « Ordre au hasard » pour passer directement.
+- Ordre de choix des thèmes : l'équipe qui a le moins de points choisit en premier, puis la suivante, jusqu'à l'équipe en tête.
+  (Dans les quiz personnalisés, l'éditeur permet aussi « Meilleur score d'abord » ou « Au hasard ».)
+- Égalité au classement avant la manche 2 : une question de départage (sans points), réservée aux équipes à égalité.
+  L'équipe qui la gagne choisit son thème avant les autres équipes à égalité. Bouton « Ordre au hasard » pour passer directement.
 
 Minuteur :
 - Réglage « Secondes pour buzzer » (20 par défaut, 0 = pas de minuteur). Affiché sur l'écran, les téléphones et la télécommande.
@@ -60,6 +62,11 @@ Faux départ (option, désactivée par défaut, réglable depuis la télécomman
   - Strict : l'équipe est bloquée pour toute la question.
 - Ouvrir les buzzers plus tôt : bouton « Ouvrir les buzzers » sur la télécommande, ou touche O sur l'écran de jeu.
 - Pas de lecture pour le vol de la manche 2 ni pour le jeu décisif.
+- Réglage par équipe (en cas de souci avec une équipe, ex. téléphone qui buzze tout seul, enfants…) :
+  télécommande > Scores > bouton « Faux départ » sous le nom de l'équipe. Chaque appui passe au mode suivant :
+  général (le réglage de la partie) → désactivé → doux → strict → général. Un mode propre à l'équipe apparaît en jaune.
+  Désactivé : ses appuis pendant la lecture sont simplement ignorés, sans pénalité. Repasser hors strict débloque l'équipe.
+  La lecture a lieu dès qu'au moins une équipe a le faux départ actif (même si le réglage général est désactivé).
 
 Animateur :
 - Retirer une équipe (en cas de souci) : télécommande > Scores > ✕ puis « Retirer ? » dans les 4 secondes.
@@ -92,7 +99,7 @@ Charte graphique :
   - assets/mascotte.png : mascotte, en bas à droite de l'écran public
 
 Éditeur de quiz (editor.html, lien « Éditeur de quiz » sur l'accueil) :
-- Sert à créer des quiz personnalisés. Le jeu ne sait pas encore les lancer (prochaine étape) : le quiz de base reste inchangé.
+- Sert à créer des quiz personnalisés (voir « Jouer un quiz personnalisé » plus bas). Le quiz de base reste inchangé.
 - Un quiz = une suite de manches. Types de manche : Buzzer classique, À la carte (thèmes), Texte progressif,
   QCM rapide, Vrai ou faux, Estimation, Placer sur l'image (grille ou épingle).
 - Pour commencer : « Partir de zéro », « Ouvrir un .zip » (modifier un quiz déjà exporté, ou glisser le .zip sur la page),
@@ -103,7 +110,11 @@ Charte graphique :
   - Grille : choisir le nombre de lignes et colonnes, puis cliquer la ou les cases correctes. Rien n'est envoyé aux téléphones.
   - Épingle : cliquer l'endroit exact sur l'image, régler le rayon du cercle, choisir l'image envoyée aux téléphones
     (très légère 480 px ou légère 800 px ; son poids est affiché).
+  - « Dégradé de points » (épingle) : tous les points dans le petit cercle, puis de moins en moins jusqu'à 0 au bord
+    du grand cercle. Le maximum est la difficulté (ou les points libres : mettre par ex. 10 pour un dégradé plus fin).
   - En cas d'égalité, toutes les équipes à égalité marquent.
+- Chaque manche : questions « Dans l'ordre » ou « Aléatoire » (mélangées à chaque partie), en plus du tirage au sort.
+  QCM : option « Mélanger les propositions ».
 - Mode de jeu par quiz : « Par équipes » ou « Chacun pour soi » (ne change que les textes).
 - Les images sont redimensionnées et compressées automatiquement à l'import. Elles ne s'affichent que sur l'écran principal
   (sauf l'image allégée de l'épingle).
@@ -111,3 +122,26 @@ Charte graphique :
 - « Exporter le .zip » télécharge le quiz (quiz.json + images). C'est ce fichier qu'il faut garder et partager.
 - Le brouillon est enregistré automatiquement dans le navigateur, mais seulement sur cet ordinateur : penser à exporter.
 - Détail technique du format : FORMAT-QUIZ.md.
+- « Tester le quiz » (en haut) ou « Tester cette manche » (dans une manche) : ouvre le jeu dans un nouvel onglet
+  en mode aperçu (comme l'entraînement : équipes fictives, rien n'est sauvegardé). Les équipes fictives répondent seules
+  aux QCM / vrai-faux / estimations / images ; touches 1 à 9 pour leurs buzz. L'aperçu lit le brouillon : il faut
+  le même navigateur sur le même ordinateur. Après une modification, relancer « Tester ».
+
+Jouer un quiz personnalisé :
+- Accueil > « Jouer un quiz personnalisé (.zip) » > choisir le .quiz.zip exporté par l'éditeur.
+  Le quiz reste chargé (même après rechargement de la page) jusqu'à « Revenir au quiz de base ».
+- Puis « Démarrer » comme d'habitude : équipes, règles (générées d'après les manches du quiz), puis les manches dans l'ordre.
+  Les réglages du quiz (minuteurs, faux départ) sont appliqués au démarrage ; ils restent modifiables comme d'habitude.
+- Entre deux manches, un écran « Manche terminée » : « Manche suivante » (écran ou télécommande). Après la dernière, le podium.
+- Buzzer classique, À la carte et Texte progressif se jouent comme les manches du quiz de base.
+  À la carte : si le vol est désactivé dans l'éditeur, une mauvaise réponse révèle directement la réponse.
+- QCM, Vrai ou faux, Estimation, Placer sur l'image : tout le monde répond en même temps sur son téléphone.
+  - Les réponses se ferment à la fin du temps ou quand toutes les équipes connectées ont répondu.
+  - « Révéler » (écran ou télécommande) donne la réponse et les points ; chaque téléphone affiche son résultat.
+  - QCM et vrai/faux avec bonus de rapidité : de 100 % des points (réponse immédiate) à 50 % (dernière seconde).
+  - Estimation « le plus proche » et épingle « le plus proche » : seule(s) la ou les équipes les plus proches marquent.
+  - Grille : les téléphones affichent les cases (A1, B2…), à repérer sur l'écran. Épingle : le téléphone reçoit l'image
+    allégée, avec zoom ×2 / ×4.
+- Les images ne s'affichent que sur l'écran principal (pas sur la télécommande).
+- Reprise après rechargement de l'écran : il faut que le même quiz soit chargé (sinon un message le demande).
+- « Exporter les résultats » à la fin liste les questions des manches jouées.

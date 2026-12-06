@@ -177,6 +177,8 @@ function requestRemoveTeam(name){
     if (lastSync) renderScoreList(lastSync.teamsList);
 }
 
+const FS_LABELS = ['désactivé', 'doux', 'strict'];
+
 function renderScoreList(teamsList){
     if(!teamsList) return;
     const sList = document.getElementById('score-list');
@@ -190,6 +192,21 @@ function renderScoreList(teamsList){
         const name = document.createElement('span');
         name.className = 'score-name' + (t.online === false ? ' offline' : '');
         name.textContent = t.name;
+
+        // Faux départ propre à l'équipe : un appui passe au mode suivant (général → désactivé → doux → strict)
+        const main = document.createElement('div');
+        main.className = 'score-main';
+        const fd = document.createElement('button');
+        const own = t.falseStartMode != null;
+        const general = lastSync && lastSync.settings ? lastSync.settings.falseStart : 0;
+        fd.className = 'fd-btn' + (own ? ' own' : '');
+        fd.textContent = 'Faux départ : ' + (own ? FS_LABELS[t.falseStartMode] : 'général (' + FS_LABELS[general] + ')');
+        fd.setAttribute('aria-label', 'Changer le mode de faux départ de ' + t.name);
+        fd.addEventListener('click', () => {
+            const next = t.falseStartMode == null ? 0 : (t.falseStartMode === 2 ? null : t.falseStartMode + 1);
+            if (client && client.send({ type: 'master_cmd', action: 'setTeamFalseStart', teamName: t.name, mode: next }) && navigator.vibrate) navigator.vibrate(30);
+        });
+        main.append(name, fd);
 
         const pts = document.createElement('span');
         pts.className = 'score-pts';
@@ -213,7 +230,7 @@ function renderScoreList(teamsList){
         del.addEventListener('click', () => requestRemoveTeam(t.name));
         btns.appendChild(del);
         row.classList.toggle('removing', !!confirming);
-        row.append(name, pts, btns);
+        row.append(main, pts, btns);
         sList.appendChild(row);
     });
 }
@@ -221,8 +238,10 @@ function renderScoreList(teamsList){
 function updateMasterUI(data){
     lastSync = data;
     updateAnswerTimer(data.answerTimer);
-    const names={p1:'Qualifications', p2_q:'À la carte', p3_q:'Jeu décisif', p2_cat:'Choix du thème', tiebreak:'Départage', pre_podium:'Fin de partie', podium:'Classement final'};
-    document.getElementById('ui-phase').innerText=(data.practice ? 'Entraînement · ' : '') + (names[data.phase]||'Préparation');
+    const names={p1:'Qualifications', p2_q:'À la carte', p3_q:'Jeu décisif', p2_cat:'Choix du thème', tiebreak:'Départage', pre_podium:'Fin de partie', podium:'Classement final', sim:'Question', c_intro:'Nouvelle manche', c_end:'Manche terminée'};
+    // Quiz personnalisé : nom de la manche en cours
+    const phaseName = (data.phaseLabel && ['p1','p2_q','p3_q','sim','c_intro'].includes(data.phase)) ? data.phaseLabel : (names[data.phase]||'Préparation');
+    document.getElementById('ui-phase').innerText=(data.practice ? 'Entraînement · ' : '') + phaseName;
     updateTimer(data.timer);
     updateReading(data.reading);
     document.getElementById('ui-question').innerHTML=data.question||'En attente…';
@@ -252,7 +271,7 @@ function updateMasterUI(data){
     }
 
     const answerRevealed = data.answerRevealed===true || data.canSkip===true;
-    canSkip = answerRevealed && ['p1','p2_q','p3_q','tiebreak'].includes(data.phase);
+    canSkip = answerRevealed && ['p1','p2_q','p3_q','tiebreak','sim'].includes(data.phase);
 
     ['ctrl-standard', 'phase-transition', 'ctrl-p2', 'ctrl-p2-cat', 'ctrl-p3', 'buzz-overlay'].forEach(id => { document.getElementById(id).style.display = 'none'; });
     document.getElementById('btn-reveal').style.display = answerRevealed ? 'none' : 'flex';

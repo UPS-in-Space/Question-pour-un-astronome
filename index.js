@@ -16,8 +16,14 @@ window.onload = function() {
         return;
     }
 
+    // Aperçu ouvert depuis l'éditeur de quiz (index.html?preview=1[&round=…])
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('preview')) { startPreviewFromEditor(params.get('round')); return; }
+
     // On affiche l'accueil directement (QUESTIONS sera généré au clic sur "Lancer")
     showHome();
+    // Quiz personnalisé chargé lors d'une visite précédente
+    restoreCustomQuizFromDb().then(ok => { if (ok && currentScreen === 'home') showHome(); });
 };
 
 let currentPhase = '';
@@ -40,6 +46,16 @@ let themeChoice = null;
 // Départage des égalités avant la manche 2 (ordre de choix des thèmes)
 // { groups: [[index]], resolved: [[index] | null], gi, pending: [index], decided: [index], q, used: [texte] }
 let tiebreak = null;
+
+// Ordre de choix des thèmes en manche 2 :
+// 'lowestFirst' (moins de points d'abord, par défaut), 'highestFirst' (meilleur score d'abord) ou 'random'
+let phase2OrderMode = 'lowestFirst';
+
+// Ordre de passage à partir des groupes de scores (du meilleur au moins bon). Dans un groupe à égalité,
+// le gagnant du départage reste devant : il choisit avant les autres équipes à égalité.
+function orderFromGroups(groups) {
+    return phase2OrderMode === 'highestFirst' ? groups.flat() : [...groups].reverse().flat();
+}
 
 let p3RevealInterval = null;
 let p3FullText = "";
@@ -106,10 +122,12 @@ function saveGameState() {
     storageSet(SAVE_KEY, {
         v: 1, savedAt: Date.now(), screen: currentScreen,
         roomCode, masterPin,
-        teams: teams.map(t => ({ name: t.name, playerId: t.playerId || null, score: t.score, emoji: t.emoji })),
+        teams: teams.map(t => ({ name: t.name, playerId: t.playerId || null, score: t.score, emoji: t.emoji, falseStartMode: t.falseStartMode == null ? null : t.falseStartMode })),
         QUESTIONS: QUESTIONS || null,
         currentPhase, currentQuestionIndex, activeCategory, activeTeamIndex,
         categoriesDone, phase2Order, phase2Turn, p2PerTheme, p2Played, tiebreak, removedPlayerIds, themeChoice,
+        phase2OrderMode,
+        custom: customGame ? { key: customQuizKey(customGame.quiz), roundIndex: customGame.roundIndex, simList: customGame.simList, log: customGame.log } : null,
         settings: readSettings()
     });
 }
@@ -125,6 +143,19 @@ function clearSavedGame() { storageRemove(SAVE_KEY); }
 function resumeSavedGame() {
     const s = loadSavedGame();
     if (!s) { showHome(); return; }
+    // Partie d'un quiz personnalisé : il faut que ce même quiz soit chargé
+    if (s.custom) {
+        if (!customGame || customQuizKey(customGame.quiz) !== s.custom.key) {
+            alert("Cette partie utilisait un autre quiz personnalisé. Rechargez le même fichier .zip (« Jouer un quiz personnalisé »), puis reprenez la partie.");
+            return;
+        }
+        customGame.roundIndex = s.custom.roundIndex;
+        customGame.simList = s.custom.simList || [];
+        customGame.log = s.custom.log || [];
+    } else if (customGame) {
+        clearCustomQuiz(); // Partie du quiz de base
+    }
+    phase2OrderMode = s.phase2OrderMode || 'lowestFirst';
 
     roomCode = s.roomCode;
     masterPin = s.masterPin || '';
@@ -154,7 +185,10 @@ function resumeSavedGame() {
     const screen = QUESTIONS ? s.screen : 'teams';
     switch (screen) {
         case 'rules': showRules(); break;
-        case 'p1': renderGeneralPhase("Qualifications", QUESTIONS.phase1, 'startPhase2Categories'); break;
+        case 'p1': renderGeneralPhase(customRoundTitle('Qualifications'), QUESTIONS.phase1, 'startPhase2Categories'); break;
+        case 'c_intro': currentScreen = 'resume'; startCustomRound(customGame.roundIndex); break;
+        case 'c_end': roundEndScreen(); break;
+        case 'sim_q': renderSimQuestion(); break;
         case 'tiebreak_intro':
         case 'tiebreak_q':
         case 'p2_cat':
@@ -351,6 +385,7 @@ function showHome() {
             <img src="logo.png" alt="Questions pour un Astronome" class="home-logo">
             ${resumeHtml}
             <button class="btn ${resumeHtml ? 'btn-secondary' : 'btn-primary'} btn-lg" onclick="startGame()">${resumeHtml ? 'Nouvelle partie' : 'Démarrer'}</button>
+            ${customHomeHtml()}
             <div class="home-links">
                 <button class="btn btn-ghost" onclick="startPractice()">Mode entraînement</button>
                 <a class="btn btn-ghost" href="editor.html" target="_blank" rel="noopener">Éditeur de quiz</a>
@@ -363,6 +398,7 @@ function startGame() {
     if (practiceMode) return;
     if (loadSavedGame() && !confirm("Commencer une nouvelle partie ? La partie sauvegardée sera effacée.")) return;
     clearSavedGame();
+    if (customGame) applySettings(customGame.quiz.settings);
     keepScreenAwake();
     header.classList.remove('header-hidden');
     showTeamSetup();
@@ -379,7 +415,8 @@ function startPractice() {
     document.body.classList.add('practice');
     keepScreenAwake();
     header.classList.remove('header-hidden');
-    applySettings({ p1: 5, p2: 2, p3: 2 }); // Partie courte
+    if (customGame) applySettings(customGame.quiz.settings);
+    else applySettings({ p1: 5, p2: 2, p3: 2 }); // Partie courte
     showTeamSetup();
     PRACTICE_TEAMS.forEach(name => addTeam(name));
     renderPracticeBanner();
@@ -392,7 +429,7 @@ function renderPracticeBanner() {
     if (!practiceMode) return;
     const keys = teams.slice(0, 9).map((t, i) => `<span><kbd>${i + 1}</kbd> ${escapeHtml(t.name)}</span>`).join('');
     el.innerHTML = `
-        <strong>Entraînement</strong>
+        <strong>${customGame && customGame.source === 'preview' ? 'Aperçu' : 'Entraînement'}</strong>
         <span class="pb-keys">${keys ? 'Simuler un buzz : ' + keys : ''}</span>
         <button class="btn btn-ghost" onclick="quitPractice()">Quitter</button>`;
 }
@@ -421,6 +458,11 @@ function exportResults() {
     content += "\n=========================================\n";
     content += "  QUESTIONS & RÉPONSES DU JEU\n";
     content += "=========================================\n\n";
+    if (customGame) {
+        content += customExportText();
+        downloadText(content, 'Resultats_' + (customGame.quiz.meta.title || 'Quiz').replace(/[^\w-]+/g, '_') + '.txt');
+        return;
+    }
 
     const writeQuestion = (q, i) => {
         content += `Q${i + 1} (${q.pts} pts): ${q.q}\nR: ${q.a}\n`;
@@ -447,12 +489,15 @@ function exportResults() {
 
     content += "--- LE JEU DECISIF (Phase 3) ---\n";
     QUESTIONS.phase3.forEach(writeQuestion);
+    downloadText(content, "Resultats_Astronomie.txt");
+}
 
+function downloadText(content, fileName) {
     const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "Resultats_Astronomie.txt";
+    a.download = fileName;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -462,6 +507,7 @@ function exportResults() {
 function showRules() {
     currentScreen = 'rules';
     pendingTransition = { action: 'startPhase1', title: 'Règles du jeu', label: 'Lancer la partie' };
+    if (customGame) { renderView(customRulesHtml()); return; }
 
     const settings = readSettings();
     const p1Count = QUESTIONS.phase1 ? QUESTIONS.phase1.length : 0;
@@ -490,7 +536,7 @@ function showRules() {
                 <ul>
                     <li><strong>${plural(p1Count, 'question')}</strong> pour tout le monde.</li>
                     <li>La première équipe qui buzze répond.</li>
-                    <li>Le classement donne l'ordre de passage de la manche suivante. En cas d'égalité, une question de départage (sans points).</li>
+                    <li>Le classement donne l'ordre de passage de la manche suivante : ${phase2OrderMode === 'highestFirst' ? "l'équipe en tête choisit son thème en premier" : phase2OrderMode === 'random' ? "(tiré au hasard)" : "l'équipe qui a le moins de points choisit son thème en premier"}. En cas d'égalité, une question de départage (sans points).</li>
                 </ul>
             </article>
 
@@ -498,7 +544,7 @@ function showRules() {
                 <span class="rule-num">2</span>
                 <h3>À la carte</h3>
                 <ul>
-                    <li><strong>${plural(p2Keys.length, 'thème')}</strong>, choisis dans l'ordre du classement.</li>
+                    <li><strong>${plural(p2Keys.length, 'thème')}</strong>, choisis à tour de rôle${phase2OrderMode === 'highestFirst' ? ", du meilleur score au moins bon" : phase2OrderMode === 'random' ? ', dans un ordre tiré au hasard' : ', en commençant par le moins de points'}.</li>
                     <li><strong>${plural(p2Count, 'question')}</strong> par thème, pour l'équipe qui l'a choisi.</li>
                     <li><strong>Le vol :</strong> si l'équipe se trompe, les autres peuvent buzzer pour voler les points${settings.stealTimer ? ` (${settings.stealTimer} secondes)` : ''}. Une seule chance !</li>
                     ${teams.length > p2Keys.length ? `<li>Plus d'équipes que de thèmes : les thèmes reviennent avec de nouvelles questions.</li>` : ''}
@@ -683,6 +729,7 @@ function buildGameQuestions() {
 
 function startPhase1() {
     if (currentScreen !== 'rules') return;
+    if (customGame) { startCustomRound(0); return; }
     currentPhase = 'p1';
     currentQuestionIndex = 0;
     isAnswerRevealed = false;
@@ -710,7 +757,7 @@ function questionMetaHtml(phaseTitle, index, total, pts, extraHtml = '') {
 // Image facultative d'une question (champ « img ») ou de sa réponse (champ « imgAnswer »)
 function imageHtml(src, cls = 'q-img') {
     if (typeof src !== 'string' || !src.trim()) return '';
-    return `<img class="${cls}" src="${escapeHtml(src.trim())}" alt="" onerror="this.remove()">`;
+    return `<img class="${cls}" src="${escapeHtml(resolveImg(src.trim()))}" alt="" onerror="this.remove()">`;
 }
 
 function answerHtml(q) {
@@ -755,6 +802,7 @@ function renderGeneralPhase(phaseTitle, questionArray, nextPhaseName) {
     currentPhase = 'p1';
     isAnswerRevealed = false;
     pendingTransition = null;
+    if (currentQuestionIndex >= questionArray.length && customGame) { roundEndScreen(); return; }
     if (currentQuestionIndex >= questionArray.length) {
         pendingTransition = { action: nextPhaseName, title: 'Manche terminée', label: 'Passer à la suite' };
         renderView(transitionHtml('Manche terminée', phaseTitle, 'Passer à la suite', nextPhaseName + '()', 'Place à la manche suivante : À la carte.'));
@@ -799,15 +847,16 @@ function scoreGroups() {
 function ensurePhase2Order() {
     if (phase2Order.length > 0 || teams.length === 0) return true;
     if (!p2PerTheme) p2PerTheme = computeP2PerTheme(teams.length);
+    if (phase2OrderMode === 'random') { phase2Order = shuffle(teams.map((t, i) => i)); return true; }
 
     if (!tiebreak) {
         const groups = scoreGroups();
-        if (!groups.some(g => g.length > 1)) { phase2Order = groups.flat(); return true; }
+        if (!groups.some(g => g.length > 1)) { phase2Order = orderFromGroups(groups); return true; }
         tiebreak = { groups, resolved: groups.map(g => g.length > 1 ? null : g), gi: -1, pending: [], decided: [], q: null, used: [] };
     }
 
     const gi = tiebreak.resolved.findIndex(r => r === null);
-    if (gi === -1) { phase2Order = tiebreak.resolved.flat(); return true; }
+    if (gi === -1) { phase2Order = orderFromGroups(tiebreak.resolved); return true; }
     if (tiebreak.gi !== gi) {
         tiebreak.gi = gi;
         tiebreak.pending = [...tiebreak.groups[gi]];
@@ -823,6 +872,7 @@ function tiebreakPool() {
     QUESTIONS.phase1.forEach(q => used.add(q.q));
     QUESTIONS.phase3.forEach(q => used.add(q.q));
     Object.keys(QUESTIONS.phase2).forEach(cat => p2Questions(cat).forEach(q => used.add(q.q)));
+    if (customGame) return customTiebreakPool(used);
     const bank = window.QUESTION_BANK;
     const pools = [bank.phase1, bank.phase3, Object.values(bank.phase2).flat()];
     for (const pool of pools) {
@@ -933,7 +983,12 @@ function tiebreakWinner(teamName) {
 // MANCHE 2 : À LA CARTE
 // ---------------------------------------------------------------------------
 // Questions par thème : on en pose moins quand il y a beaucoup d'équipes
-function computeP2PerTheme(nbTeams) {
+function computeP2PerTheme(nbTeams, round = currentRound()) {
+    // Quiz personnalisé : réglages de la manche (0 = toutes les questions du thème)
+    if (customGame && round && round.type === 'carte') {
+        const per = round.settings.perTheme > 0 ? round.settings.perTheme : Infinity;
+        return Math.max(1, Math.min(per, Math.floor(round.settings.maxTotal / Math.max(1, nbTeams))));
+    }
     const s = readSettings();
     return Math.max(1, Math.min(s.p2, Math.floor(s.p2max / Math.max(1, nbTeams))));
 }
@@ -950,7 +1005,7 @@ function reopenThemes() {
     const count = Math.max(1, p2PerTheme || readSettings().p2);
 
     Object.keys(QUESTIONS.phase2).forEach(cat => {
-        const bank = window.QUESTION_BANK.phase2[cat] || [];
+        const bank = customGame ? customThemeBank(cat) : (window.QUESTION_BANK.phase2[cat] || []);
         const fresh = bank.filter(q => !asked.has(q.q));
         let picked = selectQuestions(fresh, count);
         if (picked.length < count) {
@@ -970,6 +1025,7 @@ function startPhase2Categories() {
     isAnswerRevealed = false;
     pendingTransition = null;
 
+    if (phase2Turn >= phase2Order.length && customGame) { roundEndScreen('Chaque ' + customWords().one + ' a joué son thème.'); return; }
     if (phase2Turn >= phase2Order.length) {
         pendingTransition = { action: 'startPhase3', title: 'À la carte terminé', label: 'Passer au jeu décisif' };
         renderView(transitionHtml('Manche terminée', 'À la carte', 'Passer au jeu décisif', 'startPhase3()', 'Chaque équipe a joué son thème.'));
@@ -1184,6 +1240,11 @@ function handleActiveTeamAnswer(isCorrect) {
         addPoints(activeTeamName, getCurrentQuestionPoints());
         revealAnswer();
         lockAllBuzzers();
+    } else if (customGame && !customStealAllowed()) {
+        // Quiz personnalisé sans vol : la réponse est donnée directement
+        getTeam(activeTeamName).blocked = true;
+        revealAnswer();
+        lockAllBuzzers();
     } else {
         // 2. Ils ont faux : ON OUVRE LE VOL AUX AUTRES !
         getTeam(activeTeamName).blocked = true; // Bloque l'équipe active
@@ -1221,7 +1282,8 @@ function renderPhase3Question() {
     currentPhase = 'p3_q';
     currentScreen = 'p3_q';
     if (currentQuestionIndex >= QUESTIONS.phase3.length) {
-        preparePodiumTransition(); // On lance le suspense
+        if (customGame) roundEndScreen();
+        else preparePodiumTransition(); // On lance le suspense
         return;
     }
 
@@ -1238,7 +1300,7 @@ function renderPhase3Question() {
     words.forEach((word, wIndex) => {
         charSpans += `<span class="p3-word">`;
         for (let i = 0; i < word.length; i++) {
-            charSpans += `<span class="p3-letter" id="p3-l-${cIndex}">${word[i]}</span>`;
+            charSpans += `<span class="p3-letter" id="p3-l-${cIndex}">${escapeHtml(word[i])}</span>`;
             cIndex++;
         }
         charSpans += `</span>`;
@@ -1250,7 +1312,7 @@ function renderPhase3Question() {
     });
 
     renderView(`
-        ${questionMetaHtml('Le jeu décisif', currentQuestionIndex, QUESTIONS.phase3.length, q.pts)}
+        ${questionMetaHtml(customRoundTitle('Le jeu décisif'), currentQuestionIndex, QUESTIONS.phase3.length, q.pts)}
         <div class="question-box">
             ${imageHtml(q.img)}
             <div id="p3-question-text">${charSpans}</div>
@@ -1430,8 +1492,10 @@ function goToNextQuestion() {
         return;
     }
     currentQuestionIndex++;
-    if (currentPhase === 'p1') {
-        renderGeneralPhase("Qualifications", QUESTIONS.phase1, 'startPhase2Categories');
+    if (currentPhase === 'sim') {
+        renderSimQuestion();
+    } else if (currentPhase === 'p1') {
+        renderGeneralPhase(customRoundTitle('Qualifications'), QUESTIONS.phase1, 'startPhase2Categories');
     } else if (currentPhase === 'p2_q') {
         renderPhase2Question();
     } else if (currentPhase === 'p3_q') {
@@ -1445,6 +1509,8 @@ function sendLockToPhone(teamName) {
 }
 
 function lockAllBuzzers() {
+    // Question simultanée : chaque téléphone garde son écran de réponse (ou son résultat)
+    if (currentPhase === 'sim') { Object.keys(connections).forEach(sendStateTo); return; }
     broadcastToTeams({ type: 'lock', winner: 'Regardez l\'écran' });
 }
 
@@ -1530,7 +1596,7 @@ function undoLast() {
     // On réaffiche la même question, sans prévenir les téléphones (leur état est renvoyé à la fin)
     isRestoring = true;
     try {
-        if (s.phase === 'p1') renderGeneralPhase("Qualifications", QUESTIONS.phase1, 'startPhase2Categories');
+        if (s.phase === 'p1') renderGeneralPhase(customRoundTitle('Qualifications'), QUESTIONS.phase1, 'startPhase2Categories');
         else if (s.phase === 'p2_q') renderPhase2Question();
         else if (s.phase === 'p3_q') { renderPhase3Question(); revealP3Letters(s.p3Index); }
         else if (s.phase === 'tiebreak') renderTiebreakQuestion();
@@ -1628,6 +1694,7 @@ function tickTimer() {
 }
 
 function onTimerExpired() {
+    if (currentPhase === 'sim') { closeSimAnswers(); return; }
     // Une équipe a buzzé juste avant la fin : l'animateur garde la main
     if (currentBuzzedTeam || buzzWindow || isAnswerRevealed) return;
     // Manche 2 : la fin du temps de l'équipe qui a choisi le thème est seulement signalée
@@ -1673,7 +1740,7 @@ function readingDurationMs(q) {
 // Ouvre une question aux buzzers : directement, ou après le temps de lecture si le faux départ est activé
 function openQuestion(q) {
     cancelReadingPhase();
-    if (!readSettings().falseStart || isRestoring) {
+    if (!teams.some(t => teamFalseStartMode(t) > 0) || isRestoring) {
         openBuzzers();
         startQuestionTimer();
         return;
@@ -1726,11 +1793,37 @@ function renderReading() {
 }
 
 // Appelé par network.js quand une équipe buzze pendant la lecture
+// Mode de faux départ d'une équipe : réglage propre à l'équipe (télécommande), sinon le réglage général
+function teamFalseStartMode(team) {
+    return team && team.falseStartMode != null ? team.falseStartMode : readSettings().falseStart;
+}
+
+const FALSE_START_LABELS = ['désactivé', 'doux', 'strict'];
+
+// Télécommande : change le mode de faux départ d'une seule équipe (null = revenir au réglage général)
+function setTeamFalseStart(teamName, mode) {
+    const team = getTeam(teamName);
+    if (!team || !(mode === null || [0, 1, 2].includes(mode))) return;
+    team.falseStartMode = mode;
+    // Plus en mode strict : l'équipe bloquée par un faux départ peut rebuzzer
+    if (teamFalseStartMode(team) !== 2 && team.blocked && team.blockedLabel === 'Faux départ') {
+        team.blocked = false;
+        team.blockedLabel = '';
+        if (!readingPhase) sendStateTo(team.name);
+    }
+    if (teamFalseStartMode(team) === 0) team.penaltyUntil = 0;
+    showToast(`Faux départ ${team.emoji} ${team.name} : ${mode === null ? 'réglage général (' + FALSE_START_LABELS[readSettings().falseStart] + ')' : FALSE_START_LABELS[mode]}`);
+    saveGameState();
+    syncMaster();
+}
+
 function onFalseStart(teamName) {
     const team = getTeam(teamName);
     if (!team) return;
+    const mode = teamFalseStartMode(team);
+    if (mode === 0) return; // Faux départ désactivé pour cette équipe : le buzz est simplement ignoré
     team.falseStart = true;
-    if (readSettings().falseStart === 2) {
+    if (mode === 2) {
         team.blocked = true;
         team.blockedLabel = 'Faux départ';
     }
@@ -1878,19 +1971,22 @@ function removeTeam(teamName) {
 function handleMasterCommand(data) {
     const transitions = {
         startGame, showTeamSetup, goToRules, startPhase1, startPhase2Categories, startPhase3,
-        renderPhase3Question, showPodium, exportResults, tiebreakQuestion, tiebreakRandom
+        renderPhase3Question, showPodium, exportResults, tiebreakQuestion, tiebreakRandom,
+        beginCustomRound, nextCustomRound
     };
     if (data.action === 'resolve') resolveBuzz(data.isCorrect);
     else if (data.action === 'p2_resolve') handleActiveTeamAnswer(data.isCorrect);
     else if (data.action === 'skip') skipQuestion();
     else if (data.action === 'reveal') {
-        if (currentPhase === 'p3_q') revealAnswerPhase3();
+        if (currentPhase === 'sim') revealSim();
+        else if (currentPhase === 'p3_q') revealAnswerPhase3();
         else revealAnswer();
     }
     else if (data.action === 'undo') undoLast();
     else if (data.action === 'toggleTimer') toggleTimer();
     else if (data.action === 'openNow') endReadingPhase();
     else if (data.action === 'removeTeam' && typeof data.teamName === 'string') removeTeam(data.teamName);
+    else if (data.action === 'setTeamFalseStart' && typeof data.teamName === 'string') setTeamFalseStart(data.teamName, data.mode === null ? null : Number(data.mode));
     else if (data.action === 'p3_down') simulateSpace(true);
     else if (data.action === 'p3_up') simulateSpace(false);
     else if (data.action === 'chooseTheme' || data.action === 'selectCategory') setThemeChoice(data.category, 'master');
@@ -1919,6 +2015,7 @@ function currentQuestionObject() {
     if (currentPhase === 'p2_q' && activeCategory) return p2Questions()[currentQuestionIndex];
     if (currentPhase === 'p3_q') return QUESTIONS.phase3[currentQuestionIndex];
     if (currentPhase === 'tiebreak' && currentScreen === 'tiebreak_q' && tiebreak) return tiebreak.q;
+    if (currentPhase === 'sim') return simMasterInfo();
     return null;
 }
 
@@ -1953,7 +2050,8 @@ function syncMaster() {
         }
         p2Cats = Object.keys(QUESTIONS.phase2).map(c => ({ name: c, disabled: categoriesDone.includes(c) }));
     } else if (q) {
-        qText = q.q; aText = q.a; descText = q.d || ""; qImg = typeof q.img === 'string' ? q.img : null;
+        // Les images d'un quiz personnalisé ne sont que sur cet écran : pas de vignette sur la télécommande
+        qText = q.q; aText = q.a; descText = q.d || ""; qImg = typeof q.img === 'string' && !customGame ? q.img : null;
         if (currentPhase === 'p2_q' && !isQuestionActive && !currentBuzzedTeam && !isAnswerRevealed) p2Awaiting = true;
     }
 
@@ -1971,8 +2069,9 @@ function syncMaster() {
         reading: readingPhase ? { remaining: Math.round(readingRemainingMs()), duration: readingPhase.duration } : null,
         falseStarts: teams.filter(t => t.falseStart).map(t => t.name),
         practice: practiceMode,
+        phaseLabel: customGame && currentRound() ? (currentRound().title || null) : null,
 
-        teamsList: teams.map(t => ({ name: t.name, score: t.score, emoji: t.emoji, online: !isTeamOffline(t.name) })),
+        teamsList: teams.map(t => ({ name: t.name, score: t.score, emoji: t.emoji, online: !isTeamOffline(t.name), falseStartMode: t.falseStartMode == null ? null : t.falseStartMode })),
         settings: readSettings()
     };
     masterConns.forEach(c => safeSend(c, msg));
@@ -1991,7 +2090,8 @@ function skipQuestion() {
 
 function goToRules() {
     if (currentScreen !== 'teams') return;
-    buildGameQuestions();
+    if (customGame) { QUESTIONS = { phase1: [], phase2: {}, phase3: [] }; customGame.roundIndex = -1; customGame.log = []; }
+    else buildGameQuestions();
     const btnSettings = document.getElementById('btn-settings-toggle');
     if (btnSettings) btnSettings.style.display = 'none';
     const popupSettings = document.getElementById('settings-popup');
