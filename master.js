@@ -1,6 +1,10 @@
 const MASTER_SESSION_KEY = 'qpa_master_session';
 let client=null, canSkip=false, p3PointerDown=false, transitionAction=null, transitionAlt=null;
-const SETTING_KEYS = ['p1', 'p2', 'p3', 'p2max', 'timer', 'stealTimer', 'answerTime', 'falseStart'];
+// Vignettes des images d'un quiz personnalisé (reçues une seule fois chacune)
+const thumbCache = new Map();
+let settingsRendered = null;   // Réglages affichés (pour ne redessiner que s'ils changent)
+let settingsTouchedAt = 0;
+document.addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('#master-settings-body')) settingsTouchedAt = Date.now(); }, true);
 // Temps pour répondre de l'équipe qui a la main
 const mAnswer = { total: 0, deadline: 0, expired: false, handle: null };
 // Lecture de la question en cours (option faux départ)
@@ -33,7 +37,10 @@ function showMasterScreen(show){
     document.getElementById('master-screen').classList.toggle('is-visible', show);
 }
 
-function openOverlay(id){ document.getElementById(id).style.display = 'flex'; }
+function openOverlay(id){
+    document.getElementById(id).style.display = 'flex';
+    if (id === 'settings-overlay') { settingsRendered = null; renderMasterSettings(); }
+}
 function closeOverlay(id){ document.getElementById(id).style.display = 'none'; }
 
 function startMaster(code, pin){
@@ -48,6 +55,7 @@ function startMaster(code, pin){
         onData: (data) => {
             if (!data) return;
             if (data.type === 'master_joined') {
+                if (data.v) checkAppVersion(data.v);
                 showMasterScreen(true);
             } else if (data.type === 'master_denied') {
                 client.stop(); client = null;
@@ -55,6 +63,10 @@ function startMaster(code, pin){
                 showMasterScreen(false);
                 setStatusMsg("Code télécommande incorrect.");
             } else if (data.type === 'sync') updateMasterUI(data);
+            else if (data.type === 'master_img' && typeof data.key === 'string' && typeof data.data === 'string' && data.data.startsWith('data:image/')) {
+                thumbCache.set(data.key, data.data);
+                if (lastSync) updateMasterUI(lastSync);
+            }
         },
         onStatus: (status) => {
             const dot = document.getElementById('conn-status');
@@ -246,8 +258,10 @@ function updateMasterUI(data){
     updateReading(data.reading);
     document.getElementById('ui-question').innerHTML=data.question||'En attente…';
     const qImg=document.getElementById('ui-question-img');
-    if(typeof data.questionImg==='string' && data.questionImg){
-        if(qImg.getAttribute('src')!==data.questionImg){ qImg.onerror=()=>{ qImg.hidden=true; }; qImg.src=data.questionImg; }
+    const imgSrc = typeof data.questionImg==='string' && data.questionImg ? data.questionImg
+        : (typeof data.questionThumb==='string' && thumbCache.get(data.questionThumb)) || null;
+    if(imgSrc){
+        if(qImg.getAttribute('src')!==imgSrc){ qImg.onerror=()=>{ qImg.hidden=true; }; qImg.src=imgSrc; }
         qImg.hidden=false;
     } else { qImg.hidden=true; qImg.removeAttribute('src'); }
     document.getElementById('ui-answer').innerHTML=data.answer||'••••••••';
@@ -263,12 +277,9 @@ function updateMasterUI(data){
     // Rafraîchir la liste des scores dans la pop-up
     renderScoreList(data.teamsList);
 
-    if(data.settings) {
-        SETTING_KEYS.forEach(k => {
-            const el = document.getElementById('master-cfg-' + k);
-            if (el && document.activeElement !== el && data.settings[k] !== undefined) el.value = data.settings[k];
-        });
-    }
+    if (document.getElementById('settings-overlay').style.display === 'flex') renderMasterSettings();
+    updateTools(data);
+    renderTextReview(data.textReview);
 
     const answerRevealed = data.answerRevealed===true;
     canSkip = data.canSkip===true;   // Décidé par l'écran de jeu, quel que soit le type de question
@@ -330,10 +341,70 @@ function updateMasterUI(data){
     updateSkipButton();
 }
 
-function sendSettings() {
-    const msg = { type: 'master_cmd', action: 'updateSettings' };
-    SETTING_KEYS.forEach(k => { msg[k] = document.getElementById('master-cfg-' + k).value; });
-    if (client) client.send(msg);
+// Réglages : même panneau que sur l'écran de jeu (les nombres de questions se figent une fois la partie lancée)
+function renderMasterSettings() {
+    const body = document.getElementById('master-settings-body');
+    if (!body || !lastSync || !lastSync.settings) return;
+    const sig = JSON.stringify([lastSync.settings, lastSync.settingsLocked, lastSync.custom]);
+    if (sig === settingsRendered) return;
+    // L'animateur vient de toucher le panneau : on ne le redessine pas sous son doigt
+    if (Date.now() - settingsTouchedAt < 1500 || body.querySelector('.step-btn:active')) return;
+    settingsRendered = sig;
+    const footer = document.createElement('div');
+    footer.className = 'set-footer';
+    footer.append(makeConfirmButton('Déconnecter la télécommande', 'Appuyer encore pour confirmer', logoutMaster, 'btn btn-secondary btn-block'));
+    renderSettingsPanel(body, {
+        values: lastSync.settings,
+        isLocked: section => section.lockedInGame && !!lastSync.settingsLocked,
+        isHidden: section => section.baseOnly && !!lastSync.custom,
+        onChange: (key, value) => {
+            // Le panneau affiche déjà la nouvelle valeur : son retour par l'écran ne le redessine pas
+            lastSync.settings = Object.assign({}, lastSync.settings, { [key]: value });
+            settingsRendered = JSON.stringify([lastSync.settings, lastSync.settingsLocked, lastSync.custom]);
+            if (SETTINGS_ITEMS.some(i => i.dependsOn === key)) { settingsRendered = null; settingsTouchedAt = 0; setTimeout(renderMasterSettings, 0); }
+            if (client) client.send({ type: 'master_cmd', action: 'updateSettings', [key]: value });
+            if (navigator.vibrate) navigator.vibrate(15);
+        },
+        footer
+    });
+}
+
+// Réponse libre révélée : corriger une réponse (✓ ↔ ✗), les points suivent sur l'écran
+function renderTextReview(list) {
+    const box = document.getElementById('text-review');
+    const el = document.getElementById('text-review-list');
+    box.hidden = !Array.isArray(list) || !list.length;
+    if (box.hidden) { el.innerHTML = ''; return; }
+    el.innerHTML = '';
+    list.forEach(r => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'review-btn ' + (r.ok ? 'ok' : 'ko');
+        const mark = document.createElement('b');
+        mark.textContent = r.ok ? '✓' : '✗';
+        const who = document.createElement('span');
+        who.textContent = r.team + ' : ' + r.answer;
+        b.append(mark, who);
+        b.addEventListener('click', () => { if (client) client.send({ type: 'master_cmd', action: 'textVerdict', teamName: r.team }); });
+        el.appendChild(b);
+    });
+}
+
+// Outils de l'animateur : pause, question bonus, son / vidéo, effets sonores
+function updateTools(data) {
+    const show = (id, on) => { const el = document.getElementById(id); if (el) el.style.display = on ? 'inline-flex' : 'none'; };
+    const started = !['', 'home'].includes(data.phase || '') || !!data.transitionAction && data.transitionAction !== 'startGame';
+    show('tool-pause', started);
+    document.getElementById('tool-pause').textContent = data.paused ? '▶ Reprendre' : '⏸ Pause';
+    document.getElementById('tool-pause').classList.toggle('active', !!data.paused);
+    show('tool-bonus', !!data.canBonus || !!data.bonus);
+    document.getElementById('tool-bonus').classList.toggle('active', !!data.bonus);
+    document.getElementById('tool-bonus').textContent = data.bonus ? '×2 activé' : 'Bonus ×2';
+    show('tool-media', !!data.hasMedia);
+    const snd = document.getElementById('tool-sound');
+    snd.textContent = data.sound ? '🔊 Son' : '🔇 Son coupé';
+    snd.classList.toggle('active', !data.sound);
+    document.getElementById('paused-banner').style.display = data.paused ? 'block' : 'none';
 }
 
 const btnP3 = document.getElementById('btn-p3-anim');

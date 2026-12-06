@@ -82,7 +82,7 @@ Animateur :
 Réseau et connexion :
 - Serveurs TURN : à configurer dans turn-config.js (voir turn-worker/README.md). Aucun identifiant ne doit être écrit en clair dans le code.
 - Télécommande : il faut le code du salon ET le code télécommande (4 chiffres).
-  Pour le voir : ⚙️ Paramètres sur l'écran d'inscription (cliquer sur le code flouté), ou touche P à tout moment sur l'écran de jeu.
+  Pour le voir : Paramètres (bouton sur l'écran d'inscription, ou touche S) en cliquant sur le code flouté, ou touche P à tout moment.
 - Les téléphones se reconnectent tout seuls (veille, changement Wi-Fi/4G, rechargement de la page) et retrouvent leur équipe.
 - Si l'écran de jeu est rechargé : cliquer sur « Reprendre la partie » (même code de salon, scores et équipes conservés, les téléphones reviennent seuls).
 - Une équipe dont le téléphone est déconnecté apparaît grisée avec 📵 dans le classement.
@@ -107,7 +107,8 @@ Charte graphique :
 - Chaque question : texte (**gras**, *italique*), réponse, anecdote, difficulté (1 à 3, sert au tirage équilibré),
   points libres facultatifs (remplacent la difficulté pour le score), image de la question et image de la réponse.
 - Placer sur l'image :
-  - Grille : choisir le nombre de lignes et colonnes, puis cliquer la ou les cases correctes. Rien n'est envoyé aux téléphones.
+  - Grille : choisir le nombre de lignes et colonnes, puis cliquer la ou les cases correctes. Option « Image allégée sur les
+    téléphones » (cochée par défaut) : la grille s'affiche sur une petite version de l'image, envoyée une seule fois.
   - Épingle : cliquer l'endroit exact sur l'image, régler le rayon du cercle, choisir l'image envoyée aux téléphones
     (très légère 480 px ou légère 800 px ; son poids est affiché).
   - « Dégradé de points » (épingle) : tous les points dans le petit cercle, puis de moins en moins jusqu'à 0 au bord
@@ -115,7 +116,8 @@ Charte graphique :
   - En cas d'égalité, toutes les équipes à égalité marquent.
 - Chaque manche : questions « Dans l'ordre » ou « Aléatoire » (mélangées à chaque partie), en plus du tirage au sort.
   QCM : option « Mélanger les propositions ».
-- Mode de jeu par quiz : « Par équipes » ou « Chacun pour soi » (ne change que les textes).
+- Mode de jeu par quiz : « Par équipes » ou « Chacun pour soi » (textes « joueur » sur l'écran et les téléphones,
+  le QR code ouvre le buzzer en mode « Votre prénom »).
 - Les images sont redimensionnées et compressées automatiquement à l'import. Elles ne s'affichent que sur l'écran principal
   (sauf l'image allégée de l'épingle).
 - « Vérifier » liste les erreurs (question vide, pas de bonne réponse, image manquante…) ; cliquer une ligne y emmène.
@@ -142,6 +144,88 @@ Jouer un quiz personnalisé :
   - Estimation « le plus proche » et épingle « le plus proche » : seule(s) la ou les équipes les plus proches marquent.
   - Grille : les téléphones affichent les cases (A1, B2…), à repérer sur l'écran. Épingle : le téléphone reçoit l'image
     allégée, avec zoom ×2 / ×4.
-- Les images ne s'affichent que sur l'écran principal (pas sur la télécommande).
+- Les images ne s'affichent que sur l'écran principal ; la télécommande reçoit une petite vignette (une fois par image).
 - Reprise après rechargement de l'écran : il faut que le même quiz soit chargé (sinon un message le demande).
 - « Exporter les résultats » à la fin liste les questions des manches jouées.
+
+Paramètres (bouton « Paramètres » à l'inscription, touche S pendant la partie, ou télécommande > Paramètres) :
+- Regroupés par thème : Nombre de questions, Temps, Règles, Ambiance, Mode stand.
+- Les nombres se règlent avec − / + (appui maintenu pour aller vite) : impossible de taper une valeur aberrante.
+- « Nombre de questions » se fige au lancement de la partie (cadenas « Partie lancée ») ; le reste reste modifiable.
+- Les réglages sensibles demandent deux appuis : le premier les fait clignoter en jaune (« Confirmer ? »),
+  le second dans les 4 secondes valide (mode stand, réinitialisation, déconnexion de la télécommande).
+- Fermer : bouton « Fermer », touche Échap ou clic à côté de la fenêtre.
+- En bas : code télécommande (flouté), consommation du relais TURN (Metered), « Réinitialiser les réglages ».
+
+Effets sonores :
+- Sons générés par le navigateur (aucun fichier) : arrivée d'une équipe, buzz, bonne / mauvaise réponse, dernières
+  secondes du minuteur, temps écoulé, réponse révélée, transitions, podium, jokers, réactions.
+- Désactivables : Paramètres > Ambiance > « Effets sonores », touche M, ou bouton « Son » de la télécommande.
+  Le volume se règle au même endroit. Le choix est mémorisé sur cet ordinateur.
+
+Raccourcis clavier de l'écran de jeu :
+- S paramètres · M son · E pause / entracte · B question bonus · L lire le son / la vidéo · T pause du minuteur
+- O ouvrir les buzzers · P code télécommande · Ctrl + Z annuler la décision · Espace (jeu décisif) dévoiler le texte
+
+Pause / entracte (touche E ou télécommande « Pause ») :
+- Grand écran avec le classement, le QR code et le code du salon (pour les retardataires). Le minuteur s'arrête,
+  les téléphones affichent « Pause » et les buzz sont ignorés. Touche E ou « Reprendre la partie » pour continuer.
+
+Question bonus (touche B ou télécommande « Bonus ×2 ») :
+- Double les points de la question affichée (badge « Bonus ×2 »). À activer avant la réponse ; une seule question.
+
+Jokers (option, Paramètres > Règles > « Jokers ») :
+- Chaque équipe a deux jokers pour la partie :
+  - 50/50 (QCM d'un quiz personnalisé) : bouton sur le téléphone, il ne reste que deux propositions dont la bonne.
+  - Deuxième chance : après une mauvaise réponse au buzzer (qualifications, jeu décisif), le téléphone de l'équipe
+    propose « Deuxième chance » : elle peut buzzer de nouveau sur la même question.
+
+Réactions (Paramètres > Ambiance > « Réactions », actif par défaut) :
+- Barre d'emojis en bas des téléphones ; ils montent sur l'écran avec le nom de l'équipe (une réaction par seconde au plus).
+
+Avatar :
+- Sur le téléphone, avant « Jouer », choisir un avatar (ou 🎲 au hasard). S'il est déjà pris, l'écran en donne un autre.
+
+Fin de partie :
+- Podium, puis « Statistiques » : question la plus ratée, buzz les plus rapides, plus longue série, bonnes réponses.
+- Chaque téléphone affiche le récapitulatif de son équipe : chaque question, la réponse, ✓ / ✗ et les points
+  (toucher une question pour l'anecdote).
+- « Exporter les résultats » ajoute le détail des réponses de chaque équipe.
+
+Mode stand (Paramètres > Mode stand, confirmation demandée) :
+- Pour un stand sans animateur : la partie avance toute seule (règles, questions, révélations, manches) et recommence
+  après le podium avec les mêmes équipes. Pas de buzz (personne pour juger) : les questions à buzzer sont affichées
+  puis leur réponse ; seules les questions où chacun répond sur son téléphone rapportent des points.
+- Lancer la partie (équipes inscrites) puis activer le mode stand. Le désactiver rend la main à l'animateur.
+
+Nouveaux types de manche (éditeur) :
+- Remettre dans l'ordre : saisir les éléments dans le bon ordre (ils sont mélangés pendant le jeu). Sur le téléphone,
+  on touche les éléments du premier au dernier. Points « selon les bonnes places » ou « tout ou rien ».
+- Associer : des paires gauche ↔ droite ; sur le téléphone, une liste de choix pour chaque élément de gauche.
+- Réponse libre : chacun tape sa réponse. Majuscules, accents, articles (le, la…) et petites fautes de frappe sont
+  ignorés (pas pour les nombres) ; « Autres réponses acceptées » pour les variantes. Après la révélation, l'animateur
+  peut corriger chaque réponse (✓ / ✗ sur l'écran ou la télécommande) : les points suivent.
+- Image qui se dévoile : l'image part floue (ou très zoomée) et devient nette pendant la durée choisie ; le premier qui
+  buzze répond. Le dévoilement s'arrête pendant qu'une équipe a la main.
+- Son ou vidéo (toutes les manches sauf texte progressif) : MP3, OGG, WAV, M4A, MP4, WebM (30 Mo maximum), joué
+  seulement sur l'écran principal. Lecture / pause : touche L ou bouton « Son / vidéo » de la télécommande.
+
+Éditeur, outils :
+- « Tester cette question » (bouton ▶ sur chaque question) : ouvre l'aperçu sur cette seule question.
+- « Importer d'un autre quiz » (dans une manche) : choisir un ou plusieurs anciens .quiz.zip, cocher les questions
+  à reprendre (même type de manche ; celles déjà présentes sont décochées). Images et sons sont copiés.
+- « Imprimer » (en haut) : fiche avec ou sans les réponses (pour l'animateur, ou à distribuer).
+
+Quiz partagés sur le serveur :
+- Les .quiz.zip déposés dans le dossier quizzes/ apparaissent sur l'accueil (« Quiz de l'association »),
+  chargés en un clic. Après un ajout : node outils/liste-quiz.js (voir quizzes/LISEZMOI.md).
+
+Mises à jour du site :
+- Après une modification des fichiers, lancer : node outils/maj-version.js 2026.12.07-1 (nouvelle version, au choix).
+  Les téléphones et télécommandes restés sur une ancienne version se rechargent seuls en rejoignant la partie.
+
+Consommation du relais TURN (Metered) :
+- Paramètres > « Relais TURN » : nombre d'appareils passés par le relais et volume échangé pendant la partie.
+- Conseil affiché à l'inscription : les téléphones sur le Wi-Fi de la salle se connectent en direct (rien de consommé).
+- Les images d'épingle / grille ne sont envoyées qu'une fois par téléphone ; les messages répétés ne sont pas renvoyés ;
+  les téléphones sont interrogés moins souvent entre les questions. Détails : turn-worker/README.md.

@@ -228,3 +228,23 @@ kbd { font: 700 0.85em var(--font-body); padding: 0.1em 0.45em; border-radius: 6
 .field-select { width: 7.5rem !important; text-align: left; cursor: pointer; appearance: auto; padding: 0.55em; }
 #btn-open-now { color: var(--cream); }
 .turn-sub { font-size: 0.85rem; }
+
+/* --- Outils de l'animateur --- */
+.tools-row { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; margin-top: 0.8rem; }
+.tool-btn {
+    border: 0; border-radius: var(--pill); background: var(--surface-2); color: var(--cream);
+    box-shadow: inset 0 0 0 1px var(--line); font: 700 0.85rem/1 var(--font-body);
+    padding: 0.65em 1.05em; cursor: pointer; touch-action: manipulation;
+}
+.tool-btn.active { background: var(--sun); color: var(--navy); box-shadow: none; }
+.paused-banner { margin: 0 1rem; background: var(--sun); color: var(--navy); border-radius: var(--radius); padding: 0.6rem 1rem; font-weight: 700; text-align: center; }
+#master-settings-body { margin-top: 0.4rem; }
+#settings-overlay .sheet { overflow-y: auto; overscroll-behavior: contain; }
+#settings-overlay .sheet-head { position: sticky; top: -1.4rem; background: var(--navy); z-index: 1; padding: 0.3rem 0; }
+#master-settings-body .set-row { gap: 0.6rem; }
+#master-settings-body .step-val { min-width: 3.6rem; font-size: 0.92rem; }
+.text-review-list { display: flex; flex-direction: column; gap: 0.4rem; margin-top: 0.5rem; }
+.review-btn { display: flex; gap: 0.7rem; align-items: center; text-align: left; border: 0; border-radius: 12px; padding: 0.7rem 0.9rem; font: 600 0.95rem var(--font-body); cursor: pointer; background: var(--surface-2); color: var(--white); }
+.review-btn b { font-size: 1.2rem; }
+.review-btn.ok b { color: var(--ok); }
+.review-btn.ko b { color: var(--ko); }

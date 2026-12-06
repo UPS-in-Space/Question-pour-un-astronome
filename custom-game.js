@@ -21,7 +21,7 @@ let customGame = null;
 let sim = null;
 
 const QF_ = () => window.QuizFormat;
-const SIM_TYPES = ['qcm', 'truefalse', 'estimate', 'image'];
+const SIM_TYPES = ['qcm', 'truefalse', 'estimate', 'image', 'order', 'match', 'text'];
 const CHOICE_LETTERS_ = ['A', 'B', 'C', 'D'];
 
 function currentRound() {
@@ -91,8 +91,13 @@ function pickCustomQuizFile() {
 async function onCustomQuizFile(input) {
     const file = input.files && input.files[0];
     if (!file) return;
+    await loadCustomQuizBytes(new Uint8Array(await file.arrayBuffer()), file.name);
+}
+
+// Charge un quiz (.zip) : fichier choisi, ou quiz partagé sur le serveur
+async function loadCustomQuizBytes(bytes, name) {
+    const file = { name };
     try {
-        const bytes = new Uint8Array(await file.arrayBuffer());
         const { quiz, images } = await QF_().readQuizZip(bytes);
         const errors = QF_().validateQuiz(quiz, p => images.has(p)).filter(i => i.level === 'error');
         if (!quiz.rounds.length) throw new Error('Ce quiz ne contient aucune manche.');
@@ -141,7 +146,7 @@ function readEditorDraft() {
     });
 }
 
-async function startPreviewFromEditor(roundId) {
+async function startPreviewFromEditor(roundId, questionId) {
     let draft = null;
     try { draft = await readEditorDraft(); } catch (e) { }
     if (!draft || !draft.quiz) {
@@ -154,6 +159,18 @@ async function startPreviewFromEditor(roundId) {
         return;
     }
     const images = new Map((draft.images || []).map(i => [i.path, i.blob]));
+    // « Tester cette question » : une manche réduite à cette seule question
+    if (questionId) {
+        const round = quiz.rounds.find(r => QF_().roundQuestions(r).some(q => q.id === questionId));
+        if (round) {
+            const one = QF_().clone(round);
+            one.draw = Object.assign({}, one.draw, { mode: 'all' });
+            if (one.themes) one.themes = one.themes.filter(t => t.questions.some(q => q.id === questionId)).map(t => Object.assign(t, { questions: t.questions.filter(q => q.id === questionId) }));
+            else one.questions = one.questions.filter(q => q.id === questionId);
+            quiz.rounds = [one];
+            roundId = one.id;
+        }
+    }
     setCustomQuiz(quiz, images, 'preview');
     document.title = 'Aperçu · ' + (quiz.meta.title || 'Quiz');
     startPractice();
@@ -173,7 +190,7 @@ async function startPreviewFromEditor(roundId) {
 // ---------------------------------------------------------------------------
 function customHomeHtml() {
     if (!customGame || customGame.source !== 'file') {
-        return `<button class="btn btn-ghost" onclick="pickCustomQuizFile()">Jouer un quiz personnalisé (.zip)</button>`;
+        return `${sharedQuizzesHtml()}<button class="btn btn-ghost" onclick="pickCustomQuizFile()">Jouer un quiz personnalisé (.zip)</button>`;
     }
     const quiz = customGame.quiz;
     const n = QF_().countQuestions(quiz);
@@ -209,6 +226,10 @@ function roundHowTo(r) {
         case 'truefalse': return `${w.Each} répond vrai ou faux sur son téléphone${r.settings.speedBonus ? ', et plus on répond vite, plus on gagne' : ''}.`;
         case 'estimate': return `${w.Each} donne une valeur sur son téléphone : le plus proche gagne.`;
         case 'image': return `${w.Each} place sa réponse sur l'image depuis son téléphone : le plus proche gagne.`;
+        case 'order': return `${w.Each} remet les éléments dans l'ordre sur son téléphone.`;
+        case 'match': return `${w.Each} associe les éléments deux à deux sur son téléphone.`;
+        case 'text': return `${w.Each} tape sa réponse sur son téléphone. Les petites fautes sont pardonnées.`;
+        case 'reveal': return `L'image devient nette petit à petit : le premier qui buzze répond.`;
     }
     return '';
 }
@@ -254,7 +275,11 @@ function toLegacy(q, round) {
         d: QF.formatText(q.d),
         pts: QF.questionPoints(q),
         img: q.img || null,
-        imgAnswer: q.imgAnswer || null
+        imgAnswer: q.imgAnswer || null,
+        media: q.media || null,
+        // Image qui se dévoile : mode et durée propres à la manche
+        reveal: round.type === 'reveal' ? (round.settings.revealMode || 'blur') : null,
+        timer: round.type === 'reveal' ? (round.settings.duration || 30) : null
     };
 }
 
@@ -289,7 +314,7 @@ function beginCustomRound() {
     isAnswerRevealed = false;
     pendingTransition = null;
 
-    if (r.type === 'buzzer') {
+    if (r.type === 'buzzer' || r.type === 'reveal') {
         QUESTIONS.phase1 = QF.orderQuestions(r.questions, r).map(q => toLegacy(q, r));
         customGame.log.push({ title: r.title, questions: QUESTIONS.phase1 });
         renderGeneralPhase(customRoundTitle(''), QUESTIONS.phase1, 'nextCustomRound');
@@ -364,7 +389,8 @@ function customStealAllowed() {
 // ---------------------------------------------------------------------------
 // Questions simultanées : QCM, vrai / faux, estimation, placer sur l'image
 // ---------------------------------------------------------------------------
-function renderSimQuestion() {
+// « saved » : état sauvegardé (reprise après rechargement de l'écran, ou annulation de la révélation)
+function renderSimQuestion(saved) {
     const r = currentRound();
     if (!r) return;
     currentPhase = 'sim';
@@ -377,26 +403,104 @@ function renderSimQuestion() {
 
     const q = list[currentQuestionIndex];
     const duration = q.duration || r.settings.duration || 20;
+    const restore = saved && saved.qid === q.id ? saved : null;
     sim = {
         qid: q.id, q, round: r, type: r.type,
         startedAt: performance.now(), durationMs: duration * 1000,
-        answers: {}, closed: false, results: null,
-        choiceOrder: r.type === 'qcm' ? QF_().choiceOrder(q, r) : null,
+        answers: restore ? restore.answers || {} : {}, closed: false, results: null,
+        choiceOrder: r.type === 'qcm' ? (restore && Array.isArray(restore.choiceOrder) ? restore.choiceOrder : QF_().choiceOrder(q, r)) : null,
+        fifty: restore ? restore.fifty || null : null,
         phoneImg: null
     };
+    // Ordre / association : éléments remplis, et ordre (mélangé) dans lequel ils sont proposés
+    if (r.type === 'order') sim.items = q.items.map(s => s.trim()).filter(Boolean);
+    if (r.type === 'match') sim.pairs = q.pairs.filter(p => p.left.trim() && p.right.trim());
+    if (r.type === 'order' || r.type === 'match') {
+        const n = (sim.items || sim.pairs).length;
+        sim.itemOrder = restore && Array.isArray(restore.itemOrder) && restore.itemOrder.length === n ? restore.itemOrder : shuffledIndexes(n);
+    }
+    // Réponse libre : verdicts corrigés à la main par le maître du jeu
+    if (r.type === 'text') sim.verdicts = restore && restore.verdicts ? restore.verdicts : {};
     renderView(simScreenHtml());
-    isQuestionActive = true;
-    startQuestionTimer(duration);
     const current = sim;
+    if (restore && restore.results) {
+        // Réponse déjà révélée (reprise après rechargement) : les points sont déjà comptés
+        sim.closed = true;
+        sim.results = restore.results;
+        isQuestionActive = false;
+        showSimReveal();
+        revealAnswer();
+    } else if (restore && (restore.closed || !(restore.remainingMs > 0))) {
+        sim.closed = true;
+        isQuestionActive = false;
+        updateSimStatus();
+    } else {
+        isQuestionActive = true;
+        startQuestionTimer(duration);
+        if (restore) {
+            // Le minuteur reprend où il en était
+            pauseQuestionTimer();
+            qTimer.remaining = Math.min(duration * 1000, restore.remainingMs);
+            sim.startedAt = performance.now() - (duration * 1000 - qTimer.remaining);
+            resumeQuestionTimer();
+        }
+    }
     prepareSimPhoneImage(current).then(() => {
         if (sim !== current) return;
         Object.keys(connections).forEach(sendStateTo);
     });
-    if (practiceMode) schedulePracticeAnswers(current);
+    if (practiceMode && !sim.closed) schedulePracticeAnswers(current);
     syncMaster();
 }
 
-const SIM_LABELS = { qcm: 'QCM', truefalse: 'Vrai ou faux', estimate: 'Estimation', image: "Placer sur l'image" };
+// État de la question simultanée à sauvegarder (reprise, annulation)
+function simSaveState() {
+    if (!sim || currentPhase !== 'sim') return null;
+    return {
+        qid: sim.qid, answers: sim.answers, closed: sim.closed, results: sim.results,
+        remainingMs: sim.closed ? 0 : Math.round(timerRemainingMs()),
+        choiceOrder: sim.choiceOrder, fifty: sim.fifty || null,
+        itemOrder: sim.itemOrder || null, verdicts: sim.verdicts || null
+    };
+}
+
+// Indices 0..n-1 mélangés, jamais dans l'ordre exact (sinon la question serait déjà résolue)
+function shuffledIndexes(n) {
+    const idx = Array.from({ length: n }, (_, i) => i);
+    if (n < 2) return idx;
+    do { for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; } }
+    while (idx.every((v, i) => v === i));
+    return idx;
+}
+
+// Réponse libre : juste d'après le texte, sauf correction du maître du jeu
+function textVerdict(teamName) {
+    if (sim.verdicts && typeof sim.verdicts[teamName] === 'boolean') return sim.verdicts[teamName];
+    const a = sim.answers[teamName];
+    return !!a && QF_().textAnswerMatches(sim.q, a.value);
+}
+
+// Le maître du jeu corrige une réponse libre (après la révélation) : les points suivent
+function toggleTextVerdict(teamName) {
+    if (!sim || sim.type !== 'text' || !sim.results || !sim.answers[teamName]) return;
+    const now = !textVerdict(teamName);
+    sim.verdicts[teamName] = now;
+    const before = sim.results[teamName] ? sim.results[teamName].points : 0;
+    const P = QF_().questionPoints(sim.q) * bonusFactor();
+    const after = now ? P : 0;
+    sim.results[teamName] = { correct: now, points: after };
+    if (after !== before) addPoints(teamName, after - before);
+    if (qOutcomeKey !== outcomeKey()) { qOutcome = {}; qOutcomeKey = outcomeKey(); }
+    qOutcome[teamName] = { r: now ? 'ok' : 'ko', p: after };
+    commitQuestionStats();
+    showSimReveal();
+    sendStateTo(teamName);
+    notifyPhonesScores();
+    saveGameState();
+    syncMaster();
+}
+
+const SIM_LABELS = { qcm: 'QCM', truefalse: 'Vrai ou faux', estimate: 'Estimation', image: "Placer sur l'image", order: "Remettre dans l'ordre", match: 'Associer', text: 'Réponse libre' };
 
 function simScreenHtml() {
     const { q, round, type } = sim;
@@ -406,6 +510,7 @@ function simScreenHtml() {
         ${timerHtml()}
         <div class="question-box sim-box">
             ${type !== 'image' ? imageHtml(q.img) : ''}
+            ${mediaHtml(q.media)}
             <div>${QF.formatText(q.q)}</div>
             <div id="sim-stage" class="sim-stage">${simStageHtml(false)}</div>
             <div class="answer-box" id="answer"></div>
@@ -432,6 +537,9 @@ function simValueLabel(value) {
         case 'truefalse': return value ? 'Vrai' : 'Faux';
         case 'estimate': return QF_().formatNumber(value) + (q.unit ? ' ' + q.unit : '');
         case 'image': return q.variant === 'grid' ? 'Case ' + cellName(value, q.grid.cols) : 'Épingle placée';
+        case 'order': return value.map(i => sim.items[i]).join(' → ');
+        case 'match': return sim.pairs.map((p, i) => p.left + ' = ' + (sim.pairs[value[i]] ? sim.pairs[value[i]].right : '?')).join(' · ');
+        case 'text': return String(value);
     }
     return '';
 }
@@ -442,6 +550,8 @@ function simAnswerText() {
         if (q.variant === 'grid') return (q.grid.cells.length > 1 ? 'Cases ' : 'Case ') + q.grid.cells.map(i => cellName(i, q.grid.cols)).join(', ') + (q.a ? ' · ' + q.a : '');
         return q.a || '';   // L'épingle sur l'image suffit
     }
+    if (sim.type === 'order') return sim.items.join(' → ');
+    if (sim.type === 'match') return sim.pairs.map(p => p.left + ' = ' + p.right).join(' · ');
     return QF_().answerText(q, sim.type);
 }
 
@@ -472,6 +582,28 @@ function simStageHtml(reveal) {
             .sort((a, b) => a.d - b.d)
             .map(e => `<li class="${results[e.t] && results[e.t].points > 0 ? 'win' : ''}"><span>${teamLabel(e.t)}</span><b>${escapeHtml(simValueLabel(e.v))}</b>${results[e.t] && results[e.t].points > 0 ? `<em>+${results[e.t].points}</em>` : ''}</li>`);
         return rows.length ? `<ol class="sim-ranking">${rows.join('')}</ol>` : '<p class="sim-hint">Aucune réponse.</p>';
+    }
+
+    if (sim.type === 'order') {
+        const okCount = Object.keys(sim.answers).filter(t => results[t] && results[t].correct).length;
+        if (!reveal) return `<ol class="sim-items shuffled">${sim.itemOrder.map(i => `<li>${escapeHtml(sim.items[i])}</li>`).join('')}</ol>`;
+        return `<ol class="sim-items solved">${sim.items.map(s => `<li>${escapeHtml(s)}</li>`).join('')}</ol>
+            <p class="sim-hint">${okCount} ordre${okCount > 1 ? 's' : ''} parfait${okCount > 1 ? 's' : ''}</p>`;
+    }
+
+    if (sim.type === 'match') {
+        if (!reveal) return `<div class="sim-match"><ul>${sim.pairs.map(p => `<li>${escapeHtml(p.left)}</li>`).join('')}</ul><ul>${sim.itemOrder.map(i => `<li>${escapeHtml(sim.pairs[i].right)}</li>`).join('')}</ul></div>`;
+        return `<ul class="sim-pairs">${sim.pairs.map(p => `<li><span>${escapeHtml(p.left)}</span><b>↔</b><span>${escapeHtml(p.right)}</span></li>`).join('')}</ul>`;
+    }
+
+    if (sim.type === 'text') {
+        if (!reveal) return `<p class="sim-hint">${customWords().Each} tape sa réponse sur son téléphone.</p>`;
+        const rows = Object.keys(sim.answers).map(t => {
+            const ok = results[t] && results[t].correct;
+            return `<li class="${ok ? 'win' : 'lose'}"><span>${teamLabel(t)}</span><b>${escapeHtml(sim.answers[t].value)}</b>
+                <button class="verdict-btn ${ok ? 'ok' : 'ko'}" data-team="${escapeHtml(t)}" onclick="toggleTextVerdict(this.dataset.team)" title="Corriger">${ok ? '✓' : '✗'}</button></li>`;
+        });
+        return rows.length ? `<ol class="sim-ranking sim-text">${rows.join('')}</ol><p class="sim-hint">Cliquez ✓ / ✗ pour corriger une réponse.</p>` : '<p class="sim-hint">Aucune réponse.</p>';
     }
 
     if (sim.type === 'image') {
@@ -533,7 +665,9 @@ function onSimAnswer(teamName, data) {
     // Le délai réseau n'est pas compté dans le temps de réponse
     const lag = typeof oneWayMs === 'function' && teamNet[teamName] ? oneWayMs(teamName) : 0;
     sim.answers[teamName] = { value, elapsed: Math.max(0, performance.now() - lag - sim.startedAt) };
+    Sfx.play('answer');
     sendStateTo(teamName);
+    saveGameState();
     updateSimStatus();
     syncMaster();
     // Tout le monde a répondu (équipes avec un téléphone, ou équipes fictives) : on clôt
@@ -554,6 +688,21 @@ function checkSimValue(v) {
             if (q.variant === 'grid') return Number.isInteger(v) && v >= 0 && v < q.grid.rows * q.grid.cols ? v : undefined;
             if (v && Number.isFinite(v.x) && Number.isFinite(v.y) && v.x >= 0 && v.x <= 1 && v.y >= 0 && v.y <= 1) return { x: v.x, y: v.y };
             return undefined;
+        case 'order': {
+            // Permutation complète des éléments
+            const n = sim.items.length;
+            if (!Array.isArray(v) || v.length !== n || !v.every(i => Number.isInteger(i) && i >= 0 && i < n) || new Set(v).size !== n) return undefined;
+            return v.slice();
+        }
+        case 'match': {
+            const n = sim.pairs.length;
+            if (!Array.isArray(v) || v.length !== n || !v.every(i => Number.isInteger(i) && i >= 0 && i < n)) return undefined;
+            return v.slice();
+        }
+        case 'text': {
+            const s = typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, 100) : '';
+            return s ? s : undefined;
+        }
     }
     return undefined;
 }
@@ -572,7 +721,7 @@ function closeSimAnswers() {
 function computeSimResults() {
     const QF = QF_();
     const q = sim.q;
-    const P = QF.questionPoints(q);
+    const P = QF.questionPoints(q) * bonusFactor();
     const res = {};
     const entries = Object.entries(sim.answers);
     // Bonus de rapidité : de 100 % (réponse immédiate) à 50 % (dernière seconde) des points
@@ -601,8 +750,18 @@ function computeSimResults() {
             const dists = entries.map(([t, a]) => [t, QF.pinScore(q, a.value).distance]);
             if (dists.length) closestWins(dists);
         } else {
-            entries.forEach(([t, a]) => { const s = QF.pinScore(q, a.value); res[t] = { correct: s.points > 0, points: s.points }; });
+            entries.forEach(([t, a]) => { const s = QF.pinScore(q, a.value); const pts = s.points * bonusFactor(); res[t] = { correct: pts > 0, points: pts }; });
         }
+    } else if (sim.type === 'order' || sim.type === 'match') {
+        const n = (sim.items || sim.pairs).length;
+        entries.forEach(([t, a]) => {
+            const ratio = QF.sequenceScore(a.value, n);
+            const perfect = ratio === 1;
+            const pts = q.scoring.mode === 'exact' ? (perfect ? timed(a.elapsed) : 0) : (perfect ? timed(a.elapsed) : Math.round(P * ratio));
+            res[t] = { correct: perfect, points: pts, ratio };
+        });
+    } else if (sim.type === 'text') {
+        entries.forEach(([t, a]) => { const ok = textVerdict(t); res[t] = { correct: ok, points: ok ? timed(a.elapsed) : 0 }; });
     }
     return res;
 }
@@ -610,10 +769,22 @@ function computeSimResults() {
 // Révéler : clôt les réponses, calcule et donne les points, montre la bonne réponse
 function revealSim() {
     if (!sim || sim.results || currentScreen !== 'sim_q') return;
+    takeUndoSnapshot();
     if (!sim.closed) closeSimAnswers();
     sim.results = computeSimResults();
-    Object.entries(sim.results).forEach(([t, r]) => { if (r.points) addPoints(t, r.points); });
+    Object.entries(sim.results).forEach(([t, r]) => {
+        if (r.points) addPoints(t, r.points);
+        recordOutcome(t, r.correct, r.points);
+    });
+    if (Object.values(sim.results).some(r => r.correct)) Sfx.play('correct');
+    showSimReveal();
+    revealAnswer();
+    Object.keys(connections).forEach(sendStateTo);
+    notifyPhonesScores();
+}
 
+// Affiche la bonne réponse et les réponses des équipes
+function showSimReveal() {
     const stage = document.getElementById('sim-stage');
     if (stage) stage.innerHTML = simStageHtml(true);
     const box = document.getElementById('answer');
@@ -625,9 +796,6 @@ function revealSim() {
             ${q.d ? `<div class="answer-desc">${QF_().formatText(q.d)}</div>` : ''}`;
     }
     updateSimStatus();
-    revealAnswer();
-    Object.keys(connections).forEach(sendStateTo);
-    notifyPhonesScores();
 }
 
 // État du téléphone pendant une question simultanée (appelé par stateMessageFor)
@@ -650,12 +818,33 @@ function simMessageFor(teamName) {
         closed: sim.closed,
         answered: mine ? simValueLabel(mine.value) : null
     };
-    if (sim.type === 'qcm') msg.choices = sim.choiceOrder.map((ci, pos) => ({ i: ci, letter: CHOICE_LETTERS_[pos], text: q.choices[ci].text }));
+    if (sim.type === 'qcm') {
+        // Joker 50/50 : il ne reste que deux réponses (dont la bonne) pour cette équipe
+        const kept = sim.fifty && sim.fifty[teamName];
+        msg.choices = sim.choiceOrder
+            .map((ci, pos) => ({ i: ci, letter: CHOICE_LETTERS_[pos], text: q.choices[ci].text }))
+            .filter(c => !kept || kept.includes(c.i));
+        if (!mine && !sim.closed && fiftyAvailable(getTeam(teamName))) msg.joker = 'fifty';
+    }
     if (sim.type === 'estimate') msg.unit = q.unit;
+    if (sim.type === 'order') msg.items = sim.itemOrder.map(i => ({ i, text: sim.items[i] }));
+    if (sim.type === 'match') {
+        msg.left = sim.pairs.map(p => p.left);
+        msg.right = sim.itemOrder.map(i => ({ i, text: sim.pairs[i].right }));
+    }
     if (sim.type === 'image') {
         msg.variant = q.variant;
         if (q.variant === 'grid') msg.grid = { rows: q.grid.rows, cols: q.grid.cols };
-        else msg.img = sim.phoneImg;   // null tant que l'image allégée n'est pas prête
+        // Image allégée (null tant qu'elle n'est pas prête) : envoyée une seule fois par téléphone,
+        // ensuite le téléphone la retrouve grâce à sa référence (quota du relais TURN)
+        if (sim.phoneImg) {
+            msg.imgRef = sim.qid + '|' + sim.phoneImgKey;
+            const conn = connections[teamName];
+            if (conn) {
+                if (!conn._imgs) conn._imgs = new Set();
+                if (!conn._imgs.has(msg.imgRef)) { conn._imgs.add(msg.imgRef); msg.img = sim.phoneImg; }
+            } else msg.img = sim.phoneImg;
+        }
     }
     return msg;
 }
@@ -672,19 +861,23 @@ function blobToDataUrl(blob) {
 // Image allégée envoyée aux téléphones (variante épingle) : celle du zip, sinon calculée ici
 async function prepareSimPhoneImage(s) {
     const q = s.q;
-    if (s.type !== 'image' || q.variant !== 'pin' || !q.img) return;
-    const key = q.id + '|' + q.pin.quality;
+    if (s.type !== 'image' || !q.img) return;
+    // Grille : image allégée seulement si l'auteur ne l'a pas désactivée (les cases restent lisibles sans)
+    if (q.variant === 'grid' && q.grid.phone === false) return;
+    const quality = q.variant === 'pin' ? q.pin.quality : (q.grid.phoneQuality || 'tiny');
+    const key = q.id + '|' + quality;
     try {
         if (!customGame.phoneCache.has(key)) {
-            let blob = q.phoneImg ? customGame.blobs.get(q.phoneImg) : null;
+            let blob = q.phoneImg && q.variant === 'pin' ? customGame.blobs.get(q.phoneImg) : null;
             if (!blob) {
                 const src = customGame.blobs.get(q.img);
                 if (!src) return;
-                blob = (await QF_().makePhoneImage(src, q.pin.quality)).blob;
+                blob = (await QF_().makePhoneImage(src, quality)).blob;
             }
             customGame.phoneCache.set(key, await blobToDataUrl(blob));
         }
         s.phoneImg = customGame.phoneCache.get(key);
+        s.phoneImgKey = quality;
     } catch (e) {
         console.warn('Image téléphone impossible', e);
     }
@@ -714,6 +907,9 @@ function randomSimAnswer(s) {
         case 'image':
             if (q.variant === 'grid') return Math.floor(Math.random() * q.grid.rows * q.grid.cols);
             return { x: near(q.pin.x != null ? q.pin.x : 0.5, 0.5), y: near(q.pin.y != null ? q.pin.y : 0.5, 0.5) };
+        case 'order': return Math.random() < 0.4 ? s.items.map((_, i) => i) : shuffledIndexes(s.items.length);
+        case 'match': return Math.random() < 0.4 ? s.pairs.map((_, i) => i) : shuffledIndexes(s.pairs.length);
+        case 'text': return Math.random() < 0.5 ? q.a : 'Je ne sais pas';
     }
     return null;
 }
@@ -722,7 +918,13 @@ function randomSimAnswer(s) {
 function simMasterInfo() {
     if (!sim) return null;
     const answered = Object.keys(sim.answers).length;
+    if (sim.q.img) sendMasterThumb(sim.q.img);
     return {
+        img: sim.q.img && masterThumbs.get(sim.q.img) ? sim.q.img : null,
+        // Réponse libre révélée : la télécommande peut corriger chaque réponse
+        textReview: sim.type === 'text' && sim.results
+            ? Object.keys(sim.answers).map(t => ({ team: t, answer: String(sim.answers[t].value), ok: !!(sim.results[t] && sim.results[t].correct) }))
+            : null,
         q: QF_().formatText(sim.q.q),
         a: escapeHtml(simAnswerText()) + (sim.results ? '' : ` <small>(${answered} / ${teams.length} réponse${answered > 1 ? 's' : ''}${sim.closed ? ', closes' : ''})</small>`),
         d: QF_().formatText(sim.q.d)
@@ -756,3 +958,48 @@ function customExportText() {
     });
     return out;
 }
+
+// ---------------------------------------------------------------------------
+// Quiz partagés sur le serveur : dossier quizzes/ avec un index.json
+// (généré par « node outils/liste-quiz.js », voir quizzes/LISEZMOI.md)
+// ---------------------------------------------------------------------------
+let sharedQuizzes = [];
+
+async function loadSharedQuizList() {
+    try {
+        const res = await fetch('quizzes/index.json', { cache: 'no-cache' });
+        if (!res.ok) return;
+        const list = await res.json();
+        sharedQuizzes = (Array.isArray(list) ? list : []).filter(q => q && typeof q.file === 'string' && /^[\w][\w .-]*\.zip$/i.test(q.file)).slice(0, 50);
+        if (sharedQuizzes.length && currentScreen === 'home' && !practiceMode) showHome();
+    } catch (e) { /* pas de dossier quizzes/ : rien à proposer */ }
+}
+
+function sharedQuizzesHtml() {
+    if (!sharedQuizzes.length) return '';
+    return `
+        <div class="shared-quizzes">
+            <span class="eyebrow">Quiz de l'association</span>
+            <div class="shared-list">${sharedQuizzes.map((q, i) => `
+                <button class="shared-quiz" onclick="openSharedQuiz(${i})">
+                    <strong>${escapeHtml(q.title || q.file)}</strong>
+                    <span>${[q.author, q.questions ? q.questions + ' questions' : '', q.playMode === 'solo' ? 'Chacun pour soi' : ''].filter(Boolean).map(escapeHtml).join(' · ')}</span>
+                </button>`).join('')}
+            </div>
+        </div>`;
+}
+
+async function openSharedQuiz(i) {
+    const q = sharedQuizzes[i];
+    if (!q) return;
+    showToast('Chargement du quiz…');
+    try {
+        const res = await fetch('quizzes/' + encodeURIComponent(q.file), { cache: 'no-cache' });
+        if (!res.ok) throw new Error('fichier introuvable sur le serveur');
+        await loadCustomQuizBytes(new Uint8Array(await res.arrayBuffer()), q.file);
+    } catch (e) {
+        alert('Impossible de charger ce quiz : ' + (e.message || e));
+    }
+}
+
+loadSharedQuizList();

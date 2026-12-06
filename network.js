@@ -23,8 +23,12 @@ const BUZZ_WINDOW_MARGIN_MS = 25;      // marge fixe pour les petites variations
 const MAX_LATENCY_COMPENSATION_MS = 150;
 let buzzWindow = null;
 
-const HEARTBEAT_MS = 3000;
-const OFFLINE_AFTER_MS = 10000;
+// Signe de vie : toutes les 3 s pendant une question (latence à jour pour l'équité du buzz),
+// toutes les 8 s le reste du temps (moins de données sur le relais TURN, facturé au volume)
+const HEARTBEAT_ACTIVE_MS = 3000;
+const HEARTBEAT_IDLE_MS = 8000;
+const OFFLINE_AFTER_MS = 20000;
+let lastHeartbeatAt = 0;
 
 function randomRoomCode() { return Math.floor(10000 + Math.random() * 90000).toString(); }
 function randomPin() { return Math.floor(1000 + Math.random() * 9000).toString(); }
@@ -36,7 +40,8 @@ function initNetwork() {
     if (!masterPin) masterPin = randomPin();
     updateRoomDisplay();
     startPeer();
-    setInterval(heartbeat, HEARTBEAT_MS);
+    setInterval(heartbeat, 1000);
+    setInterval(updateNetStats, 15000);
     // Libère l'identifiant du salon tout de suite si la page est rechargée
     window.addEventListener('beforeunload', () => { try { if (peer) peer.destroy(); } catch (e) { } });
 }
@@ -128,16 +133,35 @@ function onConnectionClosed(conn) {
 }
 
 function safeSend(conn, msg) {
-    if (conn && conn.open) { try { conn.send(msg); } catch (e) { } }
+    if (conn && conn.open) {
+        try {
+            conn.send(msg);
+            // Estimation du volume envoyé (JSON + en-têtes), pour le suivi du quota TURN
+            conn._bytesOut = (conn._bytesOut || 0) + JSON.stringify(msg).length + 60;
+        } catch (e) { }
+    }
 }
 
-function sendToTeam(teamName, msg) { safeSend(connections[teamName], msg); }
+// Messages d'état « continus » : inutile de renvoyer exactement le même au même téléphone
+const DEDUP_TYPES = ['score', 'timer', 'answer_timer', 'features', 'recap'];
+function sendToTeam(teamName, msg) {
+    const conn = connections[teamName];
+    if (!conn) return;
+    if (msg && DEDUP_TYPES.includes(msg.type)) {
+        const json = JSON.stringify(msg);
+        if (!conn._last) conn._last = {};
+        if (conn._last[msg.type] === json) return;
+        conn._last[msg.type] = json;
+    }
+    safeSend(conn, msg);
+}
 
-function broadcastToTeams(msg) { Object.values(connections).forEach(c => safeSend(c, msg)); }
+function broadcastToTeams(msg) { Object.keys(connections).forEach(name => sendToTeam(name, msg)); }
 
 function handleNetworkData(conn, data) {
     if (!data || typeof data !== 'object') return;
     if (conn._teamName) touchTeam(conn._teamName);
+    conn._bytesIn = (conn._bytesIn || 0) + 80;
 
     switch (data.type) {
         case 'pong': handlePong(conn, data); break;
@@ -146,7 +170,8 @@ function handleNetworkData(conn, data) {
             if (String(data.pin || '') === masterPin) {
                 conn._isMaster = true;
                 masterConns.add(conn);
-                safeSend(conn, { type: 'master_joined' });
+                safeSend(conn, { type: 'master_joined', v: APP_VERSION });
+                if (data.v && data.v !== APP_VERSION) showVersionWarning('La télécommande');
                 if (typeof syncMaster === 'function') syncMaster();
             } else {
                 safeSend(conn, { type: 'master_denied' });
@@ -164,6 +189,14 @@ function handleNetworkData(conn, data) {
         case 'answer':
             // Quiz personnalisé : réponse à une question simultanée (QCM, estimation, image…)
             if (conn._teamName && connections[conn._teamName] === conn && typeof onSimAnswer === 'function') onSimAnswer(conn._teamName, data);
+            break;
+        case 'joker':
+            // Joker utilisé depuis le téléphone (50/50 ou deuxième chance)
+            if (conn._teamName && connections[conn._teamName] === conn && typeof onJokerRequest === 'function') onJokerRequest(conn._teamName, data);
+            break;
+        case 'react':
+            // Réaction (emoji) envoyée depuis un téléphone
+            if (conn._teamName && connections[conn._teamName] === conn && typeof onReaction === 'function') onReaction(conn._teamName, data.e);
             break;
         case 'choose_theme':
             // Manche 2 : l'équipe valide son thème depuis son téléphone
@@ -196,10 +229,11 @@ function handleJoin(conn, data) {
             sameName.playerId = playerId;
             team = sameName;
         } else {
-            team = addTeam(name, playerId);
+            team = addTeam(name, playerId, typeof data.emoji === 'string' ? data.emoji : null);
             if (!team) return rejectJoin(conn, 'invalid');
         }
     }
+    if (data.v && data.v !== APP_VERSION) showVersionWarning('Le téléphone de « ' + team.name + ' »');
 
     const previous = connections[team.name];
     conn._teamName = team.name;
@@ -207,7 +241,7 @@ function handleJoin(conn, data) {
     if (previous && previous !== conn) { try { previous.close(); } catch (e) { } }
 
     markTeamOnline(team.name, true);
-    safeSend(conn, { type: 'joined', teamName: team.name });
+    safeSend(conn, { type: 'joined', teamName: team.name, emoji: team.emoji, v: APP_VERSION });
     sendStateTo(team.name);
     if (typeof saveGameState === 'function') saveGameState();
     if (typeof syncMaster === 'function') syncMaster();
@@ -216,13 +250,30 @@ function handleJoin(conn, data) {
 // ---------------------------------------------------------------------------
 // Présence et latence (ping toutes les 3 s)
 // ---------------------------------------------------------------------------
+// Version différente sur un appareil (il se recharge tout seul, mais on prévient l'animateur)
+let versionWarned = 0;
+function showVersionWarning(who) {
+    if (Date.now() - versionWarned < 10000 || typeof showToast !== 'function') return;
+    versionWarned = Date.now();
+    showToast(who + ' utilise une autre version du jeu : il va se recharger.');
+}
+
+function heartbeatActive() {
+    return isQuestionActive || !!currentBuzzedTeam || !!buzzWindow ||
+        (typeof readingPhase !== 'undefined' && !!readingPhase) ||
+        (typeof sim !== 'undefined' && !!sim && !sim.closed);
+}
+
 function heartbeat() {
     const now = Date.now();
+    // Téléphone silencieux depuis trop longtemps : hors ligne (vérifié chaque seconde)
     Object.keys(connections).forEach(name => {
-        safeSend(connections[name], { type: 'ping', t: now });
         const st = teamNet[name];
         if (st && st.online && now - st.lastSeen > OFFLINE_AFTER_MS) markTeamOnline(name, false);
     });
+    if (now - lastHeartbeatAt < (heartbeatActive() ? HEARTBEAT_ACTIVE_MS : HEARTBEAT_IDLE_MS) - 50) return;
+    lastHeartbeatAt = now;
+    Object.keys(connections).forEach(name => safeSend(connections[name], { type: 'ping', t: now }));
     masterConns.forEach(c => safeSend(c, { type: 'ping', t: now }));
 }
 
@@ -289,6 +340,61 @@ function refreshPresenceIndicators() {
 }
 
 // ---------------------------------------------------------------------------
+// Suivi des données (quota du relais TURN Metered)
+// ---------------------------------------------------------------------------
+// Pour chaque connexion : passe-t-elle par le relais TURN ? Combien d'octets échangés ?
+// Mesuré par le navigateur (getStats) quand c'est possible, sinon estimé.
+const netStats = { relayBytesDone: 0, totalBytesDone: 0, conns: new Map() };
+
+async function connStats(conn) {
+    const pc = conn && conn.peerConnection;
+    const out = { relay: null, bytes: (conn._bytesOut || 0) + (conn._bytesIn || 0) };
+    if (!pc || typeof pc.getStats !== 'function') return out;
+    try {
+        const report = await pc.getStats();
+        let pair = null;
+        report.forEach(r => {
+            if (r.type === 'transport' && r.selectedCandidatePairId) pair = report.get(r.selectedCandidatePairId);
+        });
+        if (!pair) report.forEach(r => { if (r.type === 'candidate-pair' && (r.nominated || r.selected) && r.state === 'succeeded') pair = r; });
+        if (pair) {
+            const local = report.get(pair.localCandidateId), remote = report.get(pair.remoteCandidateId);
+            out.relay = !!((local && local.candidateType === 'relay') || (remote && remote.candidateType === 'relay'));
+            out.bytes = (pair.bytesSent || 0) + (pair.bytesReceived || 0);
+        }
+    } catch (e) { }
+    return out;
+}
+
+async function updateNetStats() {
+    const live = [...Object.values(connections), ...masterConns];
+    for (const conn of live) {
+        const st = await connStats(conn);
+        netStats.conns.set(conn, st);
+    }
+    // Connexions fermées : leur total est gardé
+    netStats.conns.forEach((st, conn) => {
+        if (!live.includes(conn) && !conn.open) {
+            netStats.totalBytesDone += st.bytes;
+            if (st.relay) netStats.relayBytesDone += st.bytes;
+            netStats.conns.delete(conn);
+        }
+    });
+    if (typeof onNetStatsUpdated === 'function') onNetStatsUpdated();
+}
+
+function netStatsSummary() {
+    let relayed = 0, phones = 0, relayBytes = netStats.relayBytesDone, totalBytes = netStats.totalBytesDone;
+    netStats.conns.forEach((st, conn) => {
+        if (!conn.open) return;
+        phones++;
+        totalBytes += st.bytes;
+        if (st.relay) { relayed++; relayBytes += st.bytes; }
+    });
+    return { connections: phones, relayed, relayBytes, totalBytes };
+}
+
+// ---------------------------------------------------------------------------
 // État à afficher sur un téléphone (utilisé à la reconnexion et après chaque buzz)
 // ---------------------------------------------------------------------------
 function computeRanks() {
@@ -310,7 +416,9 @@ function stateMessageFor(teamName) {
     const screen = typeof currentScreen !== 'undefined' ? currentScreen : '';
 
     if (!team) return lock("Regardez l'écran");
-    if (screen === 'podium') {
+    // Pause / entracte : tout le monde regarde l'écran
+    if (typeof pauseState !== 'undefined' && pauseState && screen !== 'podium' && screen !== 'stats') return lock('Pause');
+    if (screen === 'podium' || screen === 'stats') {
         const r = computeRanks().find(t => t.name === teamName);
         return { type: 'podium_result', rank: r.rank, score: r.score };
     }
@@ -321,8 +429,15 @@ function stateMessageFor(teamName) {
     // Quiz personnalisé : question où tout le monde répond sur son téléphone
     if (typeof simMessageFor === 'function') { const m = simMessageFor(teamName); if (m) return m; }
     if (screen === 'c_intro' || screen === 'c_end') return lock("Regardez l'écran");
+    // Mode stand : pas de buzz (personne pour juger), on suit sur l'écran
+    if (typeof standActive === 'function' && standActive()) return lock("Regardez l'écran");
     if (currentBuzzedTeam === teamName) return { type: 'lock', winner: teamName, hand: true };
-    if (team.blocked) return lock(team.blockedLabel || 'Bloqué');
+    if (team.blocked) {
+        const m = lock(team.blockedLabel || 'Bloqué');
+        // Joker « deuxième chance » : proposé à l'équipe qui vient de se tromper
+        if (typeof secondChanceAvailable === 'function' && secondChanceAvailable(team)) m.joker = 'second';
+        return m;
+    }
     if (isWaitingInBuzzQueue(teamName)) return lock('⏳ Buzz reçu, en attente…');
     if (buzzWindow) return lock('Buzz en cours…');
     if (currentBuzzedTeam) return { type: 'lock', winner: currentBuzzedTeam, hand: true };
@@ -346,8 +461,10 @@ function sendStateTo(teamName) {
 // ---------------------------------------------------------------------------
 // Buzzers
 // ---------------------------------------------------------------------------
+let buzzOpenedAt = 0;   // Pour les statistiques (temps de réaction)
 function openBuzzers() {
     isQuestionActive = true;
+    buzzOpenedAt = performance.now();
     currentBuzzedTeam = null;
     buzzQueue = [];
     if (buzzWindow) { clearTimeout(buzzWindow.timer); buzzWindow = null; }
@@ -361,7 +478,8 @@ function openBuzzers() {
             setTimeout(() => sendStateTo(teamName), team.penaltyUntil - Date.now() + 50);
             return;
         }
-        sendToTeam(teamName, team && team.blocked ? { type: 'lock', winner: team.blockedLabel || 'Bloqué' } : { type: 'unlock' });
+        // Équipe bloquée : son état complet (avec, s'il reste, le joker « deuxième chance »)
+        sendToTeam(teamName, team && team.blocked ? stateMessageFor(teamName) : { type: 'unlock' });
     });
 }
 
@@ -369,6 +487,8 @@ function handleIncomingBuzz(teamName, conn) {
     const team = getTeam(teamName);
     // Question simultanée (quiz personnalisé) : on répond sur le téléphone, pas de buzz
     if (typeof currentPhase !== 'undefined' && currentPhase === 'sim') { if (team) sendStateTo(teamName); return; }
+    // Pause / entracte : buzz ignoré
+    if (typeof pauseState !== 'undefined' && pauseState) { if (team) sendStateTo(teamName); return; }
     // Buzz pendant la lecture de la question : faux départ
     if (team && typeof readingPhase !== 'undefined' && readingPhase) {
         if (!team.blocked && !team.falseStart && typeof onFalseStart === 'function') onFalseStart(teamName);
@@ -389,6 +509,8 @@ function handleIncomingBuzz(teamName, conn) {
         return;
     }
 
+    // Mode stand : personne pour juger un buzz, les questions à buzzer sont seulement affichées
+    if (typeof standActive === 'function' && standActive()) { sendStateTo(teamName); return; }
     const rtt = teamNet[teamName] && teamNet[teamName].rtt != null ? teamNet[teamName].rtt : 0;
     const compensation = Math.min(MAX_LATENCY_COMPENSATION_MS, rtt / 2);
     const isFirst = !buzzWindow;
@@ -425,6 +547,8 @@ function closeBuzzWindow() {
         return;
     }
     if (currentPhase !== 'p2_q') buzzQueue.push(...ordered.slice(1));
+    // Statistiques : temps de réaction (depuis l'ouverture des buzzers, latence compensée)
+    if (typeof recordBuzzReaction === 'function') w.entries.forEach(e => recordBuzzReaction(e.team, e.t));
     triggerBuzzPopup(ordered[0]);
     if (currentPhase === 'p2_q') ordered.slice(1).forEach(sendStateTo);
 }
@@ -439,6 +563,7 @@ function processNextInQueue() {
 
 function triggerBuzzPopup(teamName) {
     currentBuzzedTeam = teamName;
+    if (typeof Sfx !== 'undefined') Sfx.play('buzz');
     const team = getTeam(teamName);
     document.getElementById('buzz-team-name').innerText = (team ? team.emoji + ' ' : '') + teamName;
     document.getElementById('buzz-popup').style.display = 'flex';

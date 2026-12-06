@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Questions pour un Astronome</title>
     <link rel="icon" type="image/png" href="logo.png">
-    <link href="vendor/fonts/fonts.css" rel="stylesheet">
-    <link rel="stylesheet" href="theme.css">
-    <link rel="stylesheet" href="index.css">
+    <link href="vendor/fonts/fonts.css?v=2026.12.06-1" rel="stylesheet">
+    <link rel="stylesheet" href="theme.css?v=2026.12.06-1">
+    <link rel="stylesheet" href="index.css?v=2026.12.06-1">
 </head>
 <body>
 
@@ -55,33 +55,23 @@
     <button id="btn-skip-question" class="btn btn-primary btn-lg floating-action" onclick="skipQuestion()" style="display: none;">Question suivante</button>
     <button id="btn-undo" class="btn btn-secondary undo-action" onclick="undoLast()" style="display: none;" title="Ctrl + Z">Annuler la décision</button>
 
-    <!-- Paramètres (visibles pendant l'inscription des équipes) -->
+    <!-- Paramètres (bouton visible avant le lancement de la partie ; Échap ou clic à côté pour fermer) -->
     <button id="btn-settings-toggle" class="btn btn-secondary settings-toggle" onclick="toggleSettings()" style="display: none;">Paramètres</button>
 
-    <div id="settings-popup" class="settings-popup" style="display: none;">
-        <h3>Nombre de questions</h3>
-        <label class="setting-row">Qualifications <input type="number" id="cfg-p1" class="field" value="15" min="3"></label>
-        <label class="setting-row">À la carte (par thème) <input type="number" id="cfg-p2" class="field" value="5" min="3"></label>
-        <label class="setting-row">Jeu décisif <input type="number" id="cfg-p3" class="field" value="5" min="3"></label>
-        <label class="setting-row">À la carte : maximum au total <input type="number" id="cfg-p2max" class="field" value="30" min="1" max="300"></label>
-        <p class="setting-note">Avec beaucoup d'équipes, chaque thème a moins de questions pour garder une partie courte.</p>
-        <h3>Minuteur</h3>
-        <label class="setting-row">Secondes pour buzzer (0 = sans) <input type="number" id="cfg-timer" class="field" value="20" min="0" max="120"></label>
-        <label class="setting-row">Secondes pour voler (manche 2, 0 = sans) <input type="number" id="cfg-stealTimer" class="field" value="10" min="0" max="120"></label>
-        <label class="setting-row">Secondes pour répondre <input type="number" id="cfg-answerTime" class="field" value="5" min="3" max="30"></label>
-        <label class="setting-row">Faux départ
-            <select id="cfg-falseStart" class="field field-select">
-                <option value="0">Désactivé</option>
-                <option value="1">Doux</option>
-                <option value="2">Strict</option>
-            </select>
-        </label>
-        <p class="setting-note">Faux départ : les buzzers s'ouvrent après le temps de lecture de la question. Doux : 2 s de pénalité. Strict : bloqué pour la question.</p>
-        <div class="pin-row">
-            Code télécommande
-            <span id="master-pin-value" class="pin-hidden" onclick="this.classList.toggle('pin-hidden')" title="Cliquer pour afficher / masquer"></span>
+    <div id="settings-popup" class="settings-modal" style="display: none;" onclick="if (event.target === this) toggleSettings(false)">
+        <div class="settings-sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+            <div class="settings-top">
+                <h2 id="settings-title">Paramètres</h2>
+                <button class="btn btn-ghost" onclick="toggleSettings(false)">Fermer</button>
+            </div>
+            <div id="settings-body"></div>
         </div>
     </div>
+
+    <!-- Pause / entracte (touche E ou télécommande) -->
+    <div id="pause-overlay" class="pause-overlay" style="display: none;"></div>
+    <!-- Réactions des joueurs (emojis qui montent) -->
+    <div id="reactions-layer" class="reactions-layer" aria-hidden="true"></div>
 
     <!-- Bandeau d'alerte réseau et affichage discret du code télécommande (touche P) -->
     <div id="net-banner" style="display: none;"></div>
@@ -91,20 +81,23 @@
     <input id="quiz-file-input" type="file" accept=".zip,application/zip" onchange="onCustomQuizFile(this)" hidden>
 
     <!-- 1. Librairies (copiées en local : pas de dépendance aux CDN le jour J) -->
-    <script src="vendor/peerjs.min.js"></script>
-    <script src="vendor/qrcode.min.js"></script>
-    <script src="vendor/confetti.browser.min.js"></script>
-    <script src="turn-config.js"></script>
-    <script src="common.js"></script>
+    <script src="vendor/peerjs.min.js?v=2026.12.06-1"></script>
+    <script src="vendor/qrcode.min.js?v=2026.12.06-1"></script>
+    <script src="vendor/confetti.browser.min.js?v=2026.12.06-1"></script>
+    <script src="turn-config.js?v=2026.12.06-1"></script>
+    <script src="common.js?v=2026.12.06-1"></script>
+    <script src="settings-ui.js?v=2026.12.06-1"></script>
+    <script src="sounds.js?v=2026.12.06-1"></script>
     <!-- 2. Données et réseau -->
-    <script src="questions.js"></script>
-    <script src="teams.js"></script>
-    <script src="network.js"></script>
+    <script src="questions.js?v=2026.12.06-1"></script>
+    <script src="teams.js?v=2026.12.06-1"></script>
+    <script src="network.js?v=2026.12.06-1"></script>
     <!-- 3. Logique de l'écran -->
-    <script src="vendor/fflate.min.js"></script>
-    <script src="quiz-format.js"></script>
-    <script src="custom-game.js"></script>
-    <script src="index.js"></script>
+    <script src="vendor/fflate.min.js?v=2026.12.06-1"></script>
+    <script src="quiz-format.js?v=2026.12.06-1"></script>
+    <script src="custom-game.js?v=2026.12.06-1"></script>
+    <script src="extras.js?v=2026.12.06-1"></script>
+    <script src="index.js?v=2026.12.06-1"></script>
 
 </body>
 </html>

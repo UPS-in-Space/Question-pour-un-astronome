@@ -6,12 +6,12 @@
     <meta name="theme-color" content="#191631">
     <title>Buzzer · Questions pour un Astronome</title>
     <link rel="icon" type="image/png" href="logo.png">
-    <link href="vendor/fonts/fonts.css" rel="stylesheet">
-    <link rel="stylesheet" href="theme.css">
-    <link rel="stylesheet" href="buzzer.css">
-    <script src="vendor/peerjs.min.js"></script>
-    <script src="turn-config.js"></script>
-    <script src="common.js"></script>
+    <link href="vendor/fonts/fonts.css?v=2026.12.06-1" rel="stylesheet">
+    <link rel="stylesheet" href="theme.css?v=2026.12.06-1">
+    <link rel="stylesheet" href="buzzer.css?v=2026.12.06-1">
+    <script src="vendor/peerjs.min.js?v=2026.12.06-1"></script>
+    <script src="turn-config.js?v=2026.12.06-1"></script>
+    <script src="common.js?v=2026.12.06-1"></script>
 </head>
 <body>
 
@@ -35,6 +35,9 @@
             <label class="eyebrow" for="team-input">Nom de votre équipe</label>
             <input type="text" id="team-input" class="field" placeholder="Les Pulsars" maxlength="15" autocomplete="off" enterkeyhint="go">
 
+            <span class="eyebrow">Avatar</span>
+            <div id="avatar-list" class="avatar-list" role="group" aria-label="Avatar"></div>
+
             <button type="submit" class="btn btn-primary btn-block btn-lg" id="btn-connect">Jouer</button>
             <div id="login-error" role="alert" style="display: none;"></div>
         </form>
@@ -54,6 +57,8 @@
                 <span class="bz-label">Bloqué</span>
             </button>
         </div>
+
+        <button id="btn-joker-second" class="btn btn-secondary joker-btn" onclick="useJoker('second')" hidden>🃏 Deuxième chance</button>
 
         <button id="btn-leave" class="btn btn-ghost" onclick="leaveGame()">Changer d'équipe</button>
     </main>
@@ -88,8 +93,12 @@
         <h2 class="rank-text" id="podium-rank-text">1er</h2>
         <div class="score-text" id="podium-score-text">0 pts</div>
         <p class="podium-thanks">Merci d'avoir joué !</p>
+        <section id="recap" class="recap" hidden></section>
     </main>
 
-    <script src="buzzer.js"></script>
+    <!-- Réactions (si l'écran de jeu les autorise) -->
+    <div id="react-bar" class="react-bar" hidden></div>
+
+    <script src="buzzer.js?v=2026.12.06-1"></script>
 </body>
 </html>

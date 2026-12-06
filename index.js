@@ -18,7 +18,7 @@ window.onload = function() {
 
     // Aperçu ouvert depuis l'éditeur de quiz (index.html?preview=1[&round=…])
     const params = new URLSearchParams(window.location.search);
-    if (params.has('preview')) { startPreviewFromEditor(params.get('round')); return; }
+    if (params.has('preview')) { startPreviewFromEditor(params.get('round'), params.get('question')); return; }
 
     // On affiche l'accueil directement (QUESTIONS sera généré au clic sur "Lancer")
     showHome();
@@ -73,42 +73,45 @@ let removedPlayerIds = []; // Téléphones des équipes retirées : pas de retou
 let currentScreen = 'home';
 
 // ---------------------------------------------------------------------------
-// RÉGLAGES
+// RÉGLAGES (liste et limites : settings-ui.js, commun avec la télécommande)
 // ---------------------------------------------------------------------------
-// [min, max, valeur par défaut]
-const SETTINGS_LIMITS = {
-    p1: [1, 100, 15],      // Questions de qualification
-    p2: [1, 100, 5],       // Questions par thème (au maximum)
-    p3: [1, 100, 5],       // Questions du jeu décisif
-    p2max: [1, 300, 30],   // Questions « À la carte » au total, toutes équipes confondues
-    timer: [0, 120, 20],   // Minuteur en secondes (0 = sans minuteur)
-    stealTimer: [0, 120, 10], // Minuteur du vol en manche 2, plus court (0 = sans minuteur)
-    answerTime: [3, 30, 5],// Temps pour répondre après un buzz (toujours actif)
-    falseStart: [0, 2, 0]  // Faux départ : 0 = désactivé, 1 = doux (pénalité), 2 = strict (bloqué)
-};
+let settingsValues = settingDefaults();
+// Son et volume : gardés d'une partie à l'autre sur cet ordinateur
+const PREFS_KEY = 'qpa_prefs';
+(function loadPrefs() {
+    const p = storageGet(PREFS_KEY);
+    if (p) ['sound', 'volume'].forEach(k => { const c = cleanSetting(k, p[k]); if (c !== undefined) settingsValues[k] = c; });
+})();
+
+Sfx.configure(settingsValues.sound, settingsValues.volume);
 
 const FALSE_START_PENALTY_MS = 2000;
 
 function readSettings() {
-    const out = {};
-    Object.keys(SETTINGS_LIMITS).forEach(k => {
-        const [min, max, def] = SETTINGS_LIMITS[k];
-        const el = document.getElementById('cfg-' + k);
-        const n = el ? parseInt(el.value, 10) : def;
-        out[k] = Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def;
-    });
-    return out;
+    return Object.assign({}, settingsValues);
 }
 
+// Applique les réglages connus et valides de « values » (les autres clés sont ignorées)
 function applySettings(values) {
     if (!values) return;
-    Object.keys(SETTINGS_LIMITS).forEach(k => {
-        const [min, max] = SETTINGS_LIMITS[k];
-        const n = parseInt(values[k], 10);
-        const el = document.getElementById('cfg-' + k);
-        if (el && Number.isFinite(n) && n >= min && n <= max) el.value = n;
+    let changed = false;
+    SETTING_KEYS.forEach(k => {
+        if (values[k] === undefined) return;
+        const c = cleanSetting(k, values[k]);
+        if (c !== undefined && c !== settingsValues[k]) { settingsValues[k] = c; changed = true; }
     });
+    if (changed) onSettingsChanged();
 }
+
+function onSettingsChanged() {
+    storageSet(PREFS_KEY, { sound: settingsValues.sound, volume: settingsValues.volume });
+    if (typeof Sfx !== 'undefined') Sfx.configure(settingsValues.sound, settingsValues.volume);
+    if (typeof onExtrasSettingsChanged === 'function') onExtrasSettingsChanged();
+    if (isSettingsOpen()) renderSettingsPopup();
+}
+
+// Les réglages qui fixent la partie ne bougent plus une fois les règles affichées
+function settingsLockedForGame() { return !['home', 'teams'].includes(currentScreen); }
 
 // ---------------------------------------------------------------------------
 // SAUVEGARDE AUTOMATIQUE DE LA PARTIE (survit à un rechargement de la page)
@@ -122,13 +125,15 @@ function saveGameState() {
     storageSet(SAVE_KEY, {
         v: 1, savedAt: Date.now(), screen: currentScreen,
         roomCode, masterPin,
-        teams: teams.map(t => ({ name: t.name, playerId: t.playerId || null, score: t.score, emoji: t.emoji, falseStartMode: t.falseStartMode == null ? null : t.falseStartMode })),
+        teams: teams.map(t => ({ name: t.name, playerId: t.playerId || null, score: t.score, emoji: t.emoji, falseStartMode: t.falseStartMode == null ? null : t.falseStartMode, jokers: t.jokers || null })),
         QUESTIONS: QUESTIONS || null,
         currentPhase, currentQuestionIndex, activeCategory, activeTeamIndex,
         categoriesDone, phase2Order, phase2Turn, p2PerTheme, p2Played, tiebreak, removedPlayerIds, themeChoice,
         phase2OrderMode,
         custom: customGame ? { key: customQuizKey(customGame.quiz), roundIndex: customGame.roundIndex, simList: customGame.simList, log: customGame.log } : null,
-        settings: readSettings()
+        settings: readSettings(),
+        extras: { stats: gameStats, bonusKey, outcome: qOutcome, outcomeKey: qOutcomeKey },
+        sim: typeof simSaveState === 'function' ? simSaveState() : null
     });
 }
 
@@ -159,7 +164,14 @@ function resumeSavedGame() {
 
     roomCode = s.roomCode;
     masterPin = s.masterPin || '';
-    teams = s.teams.map(t => ({ ...t, blocked: false }));
+    teams = s.teams.map(t => ({ ...t, blocked: false, jokers: t.jokers || freshJokers() }));
+    resetGameStats();
+    if (s.extras) {
+        if (s.extras.stats) gameStats = Object.assign(newGameStats(), s.extras.stats);
+        bonusKey = s.extras.bonusKey || null;
+        qOutcome = s.extras.outcome || {};
+        qOutcomeKey = s.extras.outcomeKey || null;
+    }
     availableEmojis = SPACE_EMOJIS.filter(e => !teams.some(t => t.emoji === e));
     QUESTIONS = s.QUESTIONS;
     currentPhase = s.currentPhase || '';
@@ -188,7 +200,7 @@ function resumeSavedGame() {
         case 'p1': renderGeneralPhase(customRoundTitle('Qualifications'), QUESTIONS.phase1, 'startPhase2Categories'); break;
         case 'c_intro': currentScreen = 'resume'; startCustomRound(customGame.roundIndex); break;
         case 'c_end': roundEndScreen(); break;
-        case 'sim_q': renderSimQuestion(); break;
+        case 'sim_q': renderSimQuestion(s.sim); break;
         case 'tiebreak_intro':
         case 'tiebreak_q':
         case 'p2_cat':
@@ -197,7 +209,8 @@ function resumeSavedGame() {
         case 'p3_intro': startPhase3(); break;
         case 'p3_q': renderPhase3Question(); break;
         case 'pre_podium': preparePodiumTransition(); break;
-        case 'podium': showPodium(); break;
+        case 'podium':
+        case 'stats': showPodium(); break;
         default: showTeamSetup();
     }
 }
@@ -227,6 +240,21 @@ document.addEventListener('keydown', (e) => {
 
     // T : mettre en pause / relancer le minuteur
     if (e.code === 'KeyT') { toggleTimer(); return; }
+
+    // M : couper / remettre le son
+    if (e.code === 'KeyM') { toggleSound(); return; }
+
+    // S : paramètres (aussi pendant la partie : son, minuteurs…)
+    if (e.code === 'KeyS' && currentScreen !== 'home') { toggleSettings(); return; }
+
+    // E : pause / entracte
+    if (e.code === 'KeyE' && currentScreen !== 'home') { togglePause(); return; }
+
+    // B : question bonus (points doublés)
+    if (e.code === 'KeyB') { toggleBonus(); return; }
+
+    // L : lire / mettre en pause le son ou la vidéo de la question
+    if (e.code === 'KeyL') { toggleQuestionMedia(); return; }
 
     // O : ouvrir les buzzers sans attendre la fin de la lecture
     if (e.code === 'KeyO') { endReadingPhase(); return; }
@@ -342,6 +370,9 @@ function extraStateMessagesFor(teamName) {
         const s = scoreMessageFor(teamName);
         if (s) out.push(s);
     }
+    out.push(featuresMessage());
+    // Fin de partie : récapitulatif personnel des questions
+    if (['podium', 'stats'].includes(currentScreen)) out.push(recapMessageFor(teamName));
     return out;
 }
 
@@ -360,6 +391,7 @@ function renderView(html) {
 
     mainContent.innerHTML = `<div class="fit-outer"><div class="fit-inner"><div class="animate-enter">${html}</div></div></div>`;
     watchViewFit();
+    afterRenderView();
     saveGameState();
     setTimeout(syncMaster, 150); // Léger délai pour s'assurer que les variables sont à jour
 }
@@ -454,10 +486,20 @@ function startGame() {
     if (practiceMode) return;
     if (loadSavedGame() && !confirm("Commencer une nouvelle partie ? La partie sauvegardée sera effacée.")) return;
     clearSavedGame();
+    resetGameStats();
+    bonusKey = null;
     if (customGame) applySettings(customGame.quiz.settings);
     keepScreenAwake();
     header.classList.remove('header-hidden');
     showTeamSetup();
+}
+
+function toggleSound() {
+    applySettings({ sound: settingsValues.sound ? 0 : 1 });
+    showToast(settingsValues.sound ? 'Son activé' : 'Son coupé');
+    if (settingsValues.sound) Sfx.play('reveal');
+    saveGameState();
+    syncMaster();
 }
 
 // ---------------------------------------------------------------------------
@@ -518,6 +560,8 @@ function exportResults() {
         }
         content += `${currentRank}. ${allRankedTeams[i].emoji} ${allRankedTeams[i].name} - ${allRankedTeams[i].score} pts\n`;
     }
+
+    content += teamRecapExportText();
 
     content += "\n=========================================\n";
     content += "  QUESTIONS & RÉPONSES DU JEU\n";
@@ -642,7 +686,7 @@ function showTeamSetup() {
 
     renderView(`
         <div class="screen-head">
-            <span class="eyebrow">Inscription des équipes</span>
+            <span class="eyebrow">Inscription des ${words().many}</span>
             <h1>Rejoignez la partie</h1>
         </div>
 
@@ -657,11 +701,13 @@ function showTeamSetup() {
         </div>
         ${isTurnConfigured() ? '' : `<p class="turn-warning">Relais TURN non configuré (turn-config.js) : la connexion peut échouer sur un Wi-Fi public ou en 4G.</p>`}
 
+        <p class="wifi-tip">Conseil : invitez les joueurs à se connecter au même Wi-Fi que cet écran. Les téléphones passent alors en direct, sans relais (et sans consommer le quota du relais TURN).</p>
+
         <div id="team-list" class="team-list"></div>
 
         <div class="screen-actions">
             <form class="manual-add" onsubmit="addTeam(this.elements.name.value); this.reset(); return false;">
-                <input type="text" id="teamName-input" name="name" class="field" maxlength="15" placeholder="Ajouter une équipe à la main" autocomplete="off">
+                <input type="text" id="teamName-input" name="name" class="field" maxlength="15" placeholder="Ajouter ${words().one === 'joueur' ? 'un joueur' : 'une équipe'} à la main" autocomplete="off">
                 <button type="submit" class="btn btn-secondary">Ajouter</button>
             </form>
             <button class="btn btn-primary" onclick="goToRules()">Voir les règles</button>
@@ -681,13 +727,13 @@ function renderRoomQr() {
     if (currentUrl.endsWith('index.html')) currentUrl = currentUrl.replace('index.html', '');
     if (!currentUrl.endsWith('/')) currentUrl += '/';
 
-    const buzzerUrl = currentUrl + "buzzer.html?code=" + roomCode;
+    const buzzerUrl = joinUrl();
 
     // Adresse lisible pour ceux qui ne peuvent pas scanner
-    const joinUrl = document.getElementById('join-url');
-    if (joinUrl) {
+    const urlEl = document.getElementById('join-url');
+    if (urlEl) {
         const shortUrl = (currentUrl + 'buzzer.html').replace(/^https?:\/\//, '');
-        joinUrl.innerHTML = '<strong>' + escapeHtml(shortUrl) + '</strong>';
+        urlEl.innerHTML = '<strong>' + escapeHtml(shortUrl) + '</strong>';
     }
 
     new QRCode(qrContainer, {
@@ -720,6 +766,9 @@ function revealAnswer() {
     stopAnswerTimer();
 
     document.getElementById('answer').classList.add('visible');
+    if (currentPhase !== 'tiebreak') Sfx.play('reveal');
+    commitQuestionStats();
+    startRevealImages();
     const btnReveal = document.getElementById('btn-reveal');
     if (btnReveal) btnReveal.style.display = 'none';
     const controls = document.getElementById('active-team-controls');
@@ -814,7 +863,7 @@ function questionMetaHtml(phaseTitle, index, total, pts, extraHtml = '') {
             ${extraHtml ? `<span class="q-sep"></span>${extraHtml}` : ''}
             <span class="q-sep"></span>
             <span>Question ${index + 1} / ${total}</span>
-            <span class="pts-badge">${ptsLabel(pts)}</span>
+            <span class="pts-badge" data-pts="${pts}">${ptsLabel(pts)}</span>
         </div>`;
 }
 
@@ -883,7 +932,8 @@ function renderGeneralPhase(phaseTitle, questionArray, nextPhaseName) {
         ${questionMetaHtml(phaseTitle, currentQuestionIndex, questionArray.length, q.pts)}
         ${timerHtml()}
         <div class="question-box">
-            ${imageHtml(q.img)}
+            ${q.reveal ? revealImageHtml(q) : imageHtml(q.img)}
+            ${mediaHtml(q.media)}
             <div>${q.q}</div>
             ${answerHtml(q)}
         </div>
@@ -936,7 +986,8 @@ function tiebreakPool() {
     QUESTIONS.phase1.forEach(q => used.add(q.q));
     QUESTIONS.phase3.forEach(q => used.add(q.q));
     Object.keys(QUESTIONS.phase2).forEach(cat => p2Questions(cat).forEach(q => used.add(q.q)));
-    if (customGame) return customTiebreakPool(used);
+    // Quiz personnalisé : ses questions à buzzer, sinon (aucune) celles du quiz de base
+    if (customGame) { const own = customTiebreakPool(used); if (own.length) return own; }
     const bank = window.QUESTION_BANK;
     const pools = [bank.phase1, bank.phase3, Object.values(bank.phase2).flat()];
     for (const pool of pools) {
@@ -1176,6 +1227,7 @@ function renderCategoryGrid() {
         html += `<p class="lead choose-hint">${hasPhone ? "L'équipe choisit sur son téléphone (ou cliquez sur un thème à sa place)." : 'Cliquez sur le thème choisi par l\'équipe.'}</p>`;
     }
     renderView(html);
+    onCategoryGridShown(team, chosen);
 }
 
 function setThemeChoice(cat, by) {
@@ -1266,6 +1318,7 @@ function renderPhase2Question() {
         ${timerHtml()}
         <div class="question-box">
             ${imageHtml(q.img)}
+            ${mediaHtml(q.media)}
             <div>${q.q}</div>
             ${answerHtml(q)}
         </div>
@@ -1299,6 +1352,8 @@ function handleActiveTeamAnswer(isCorrect) {
     // On récupère le vrai NOM de l'équipe active
     let activeTeamName = teams[activeTeamIndex].name;
 
+    recordOutcome(activeTeamName, isCorrect, isCorrect ? getCurrentQuestionPoints() : 0);
+    Sfx.play(isCorrect ? 'correct' : 'wrong');
     if (isCorrect) {
         // 1. Ils ont bon : on donne les points (avec le NOM) et on passe à la suite
         addPoints(activeTeamName, getCurrentQuestionPoints());
@@ -1439,9 +1494,11 @@ function revealAnswerPhase3() {
 
 function showPodium() {
     isAnswerRevealed = false;
-    pendingTransition = { action: 'exportResults', title: 'Fin de la partie', label: 'Exporter les résultats' };
+    pendingTransition = { action: 'exportResults', title: 'Fin de la partie', label: 'Exporter les résultats', alt: { action: 'showStats', label: 'Statistiques' } };
+    const fromStats = currentScreen === 'stats';
     currentPhase = 'podium';
     currentScreen = 'podium';
+    if (!fromStats) Sfx.play('fanfare');
 
     let allRankedTeams = [...teams].sort((a, b) => b.score - a.score);
     let rank = 1;
@@ -1513,11 +1570,13 @@ function showPodium() {
 
     html += `
         <div class="export-container">
+            <button class="btn btn-secondary" onclick="showStats()">Statistiques</button>
             <button class="btn btn-secondary" onclick="exportResults()">Exporter les résultats</button>
         </div>
     `;
 
     renderView(html);
+    if (fromStats) return; // Retour depuis les statistiques : pas de nouvelle animation
 
     setTimeout(() => {
         const p1 = document.getElementById('pod-1');
@@ -1542,10 +1601,11 @@ function showPodium() {
 // DÉROULEMENT D'UNE QUESTION
 // ---------------------------------------------------------------------------
 function getCurrentQuestionPoints() {
-    if (currentPhase === 'p1') return QUESTIONS.phase1[currentQuestionIndex].pts;
-    if (currentPhase === 'p2_q') return p2Questions()[currentQuestionIndex].pts;
-    if (currentPhase === 'p3_q') return QUESTIONS.phase3[currentQuestionIndex].pts;
-    return 0; // Départage : sans points
+    let pts = 0; // Départage : sans points
+    if (currentPhase === 'p1') pts = QUESTIONS.phase1[currentQuestionIndex].pts;
+    else if (currentPhase === 'p2_q') pts = p2Questions()[currentQuestionIndex].pts;
+    else if (currentPhase === 'p3_q') pts = QUESTIONS.phase3[currentQuestionIndex].pts;
+    return pts * bonusFactor();
 }
 
 function goToNextQuestion() {
@@ -1585,6 +1645,8 @@ function resolveBuzz(isCorrect) {
     takeUndoSnapshot();
     stopAnswerTimer(); // Même si le temps est écoulé, l'animateur peut valider la réponse
 
+    recordOutcome(currentBuzzedTeam, isCorrect, isCorrect ? getCurrentQuestionPoints() : 0);
+    Sfx.play(isCorrect ? 'correct' : 'wrong');
     if (isCorrect) {
         // BONNE RÉPONSE
         if (currentPhase === 'tiebreak') tiebreakWinner(currentBuzzedTeam);
@@ -1641,7 +1703,10 @@ function takeUndoSnapshot() {
         p3Index: p3CurrentIndex,
         p2ControlsVisible: !!(controls && controls.style.display !== 'none'),
         tiebreak: tiebreak ? JSON.parse(JSON.stringify(tiebreak)) : null,
-        timer: { total: qTimer.total, remaining: timerRemainingMs(), expired: qTimer.expired, manual: qTimer.manualPause }
+        timer: { total: qTimer.total, remaining: timerRemainingMs(), expired: qTimer.expired, manual: qTimer.manualPause },
+        outcome: JSON.parse(JSON.stringify(qOutcome)), outcomeKey: qOutcomeKey,
+        jokers: teams.map(t => [t.name, Object.assign({}, t.jokers)]),
+        sim: currentPhase === 'sim' && typeof simSaveState === 'function' ? simSaveState() : null
     };
     refreshUndoButton();
 }
@@ -1656,6 +1721,21 @@ function undoLast() {
     s.scores.forEach(([name, score]) => { const t = getTeam(name); if (t) t.score = score; });
     updateScoreboard();
     if (s.tiebreak) tiebreak = s.tiebreak;
+    qOutcome = s.outcome || {};
+    qOutcomeKey = s.outcomeKey || null;
+    (s.jokers || []).forEach(([name, j]) => { const t = getTeam(name); if (t) t.jokers = j; });
+
+    // Question simultanée : on revient avant la révélation (réponses gardées)
+    if (s.phase === 'sim') {
+        isRestoring = true;
+        try { renderSimQuestion(s.sim); } finally { isRestoring = false; }
+        // La question n'est plus dans les statistiques tant qu'elle n'est pas de nouveau révélée
+        gameStats.questions = gameStats.questions.filter(e => e.key !== s.outcomeKey);
+        Object.keys(connections).forEach(sendStateTo);
+        saveGameState();
+        syncMaster();
+        return;
+    }
 
     // On réaffiche la même question, sans prévenir les téléphones (leur état est renvoyé à la fin)
     isRestoring = true;
@@ -1706,7 +1786,13 @@ function timerRemainingMs() {
 }
 
 // « seconds » : durée particulière (ex. vol de la manche 2), sinon le réglage de base
-function startQuestionTimer(seconds = readSettings().timer) {
+// Durée d'une question : la sienne (image qui se dévoile), sinon le réglage général
+function questionTimerSeconds() {
+    const q = currentPhase === 'p1' && QUESTIONS && QUESTIONS.phase1 ? QUESTIONS.phase1[currentQuestionIndex] : null;
+    return q && q.timer ? q.timer : readSettings().timer;
+}
+
+function startQuestionTimer(seconds = questionTimerSeconds()) {
     clearInterval(qTimer.handle);
     Object.assign(qTimer, { total: seconds, remaining: 0, running: false, handle: null, expired: false, manualPause: false });
     if (!qTimer.total) { timerChanged(); return; }
@@ -1750,7 +1836,11 @@ function toggleTimer() {
 }
 
 function tickTimer() {
-    if (timerRemainingMs() > 0) { renderTimer(); return; }
+    const rem = timerRemainingMs();
+    // Petit « tic » à chaque seconde des 5 dernières
+    const sec = Math.ceil(rem / 1000);
+    if (rem > 0 && sec <= 5 && sec !== qTimer.lastTick) { qTimer.lastTick = sec; Sfx.play('tick'); }
+    if (rem > 0) { renderTimer(); return; }
     clearInterval(qTimer.handle);
     Object.assign(qTimer, { handle: null, running: false, remaining: 0, expired: true });
     timerChanged();
@@ -1758,6 +1848,8 @@ function tickTimer() {
 }
 
 function onTimerExpired() {
+    qTimer.lastTick = 0;
+    Sfx.play('timeup');
     if (currentPhase === 'sim') { closeSimAnswers(); return; }
     // Une équipe a buzzé juste avant la fin : l'animateur garde la main
     if (currentBuzzedTeam || buzzWindow || isAnswerRevealed) return;
@@ -2036,7 +2128,7 @@ function handleMasterCommand(data) {
     const transitions = {
         startGame, showTeamSetup, goToRules, startPhase1, startPhase2Categories, startPhase3,
         renderPhase3Question, showPodium, exportResults, tiebreakQuestion, tiebreakRandom,
-        beginCustomRound, nextCustomRound
+        beginCustomRound, nextCustomRound, showStats
     };
     if (data.action === 'resolve') resolveBuzz(data.isCorrect);
     else if (data.action === 'p2_resolve') handleActiveTeamAnswer(data.isCorrect);
@@ -2047,6 +2139,11 @@ function handleMasterCommand(data) {
         else revealAnswer();
     }
     else if (data.action === 'undo') undoLast();
+    else if (data.action === 'pause') togglePause();
+    else if (data.action === 'bonus') toggleBonus();
+    else if (data.action === 'media') toggleQuestionMedia();
+    else if (data.action === 'sound') toggleSound();
+    else if (data.action === 'textVerdict' && typeof data.teamName === 'string') toggleTextVerdict(data.teamName);
     else if (data.action === 'toggleTimer') toggleTimer();
     else if (data.action === 'openNow') endReadingPhase();
     else if (data.action === 'removeTeam' && typeof data.teamName === 'string') removeTeam(data.teamName);
@@ -2062,7 +2159,10 @@ function handleMasterCommand(data) {
         if (delta === 1 || delta === -1) addPoints(data.teamName, delta);
     }
     else if (data.action === 'updateSettings') {
-        applySettings(data);
+        // Les réglages qui fixent la partie ne changent plus une fois la partie lancée
+        const values = Object.assign({}, data);
+        if (settingsLockedForGame()) SETTINGS_SCHEMA.filter(sc => sc.lockedInGame).forEach(sc => sc.items.forEach(i => { delete values[i.key]; }));
+        applySettings(values);
         saveGameState();
     }
     syncMaster();
@@ -2083,11 +2183,19 @@ function currentQuestionObject() {
     return null;
 }
 
+// Plusieurs appels rapprochés (une décision touche souvent plusieurs choses) : un seul envoi
+let syncMasterQueued = false;
 function syncMaster() {
     refreshUndoButton();
+    if (masterConns.size === 0 || syncMasterQueued) return;
+    syncMasterQueued = true;
+    setTimeout(() => { syncMasterQueued = false; syncMasterNow(); }, 30);
+}
+
+function syncMasterNow() {
     if (masterConns.size === 0) return;
 
-    let qText = "En attente..."; let aText = "..."; let descText = ""; let qImg = null;
+    let qText = "En attente..."; let aText = "..."; let descText = ""; let qImg = null; let questionThumb = null;
     let p2Awaiting = false; let p2Cats = null; let currentChoosingTeam = null; let choosingTeamName = null;
     const q = currentQuestionObject();
 
@@ -2116,11 +2224,13 @@ function syncMaster() {
     } else if (q) {
         // Les images d'un quiz personnalisé ne sont que sur cet écran : pas de vignette sur la télécommande
         qText = q.q; aText = q.a; descText = q.d || ""; qImg = typeof q.img === 'string' && !customGame ? q.img : null;
+        // Quiz personnalisé : petite vignette envoyée une seule fois à la télécommande
+        if (customGame && typeof q.img === 'string' && q.img) { sendMasterThumb(q.img); if (masterThumbs.get(q.img)) questionThumb = q.img; }
         if (currentPhase === 'p2_q' && !isQuestionActive && !currentBuzzedTeam && !isAnswerRevealed) p2Awaiting = true;
     }
 
     const msg = {
-        type: 'sync', phase: currentPhase, question: qText, answer: aText, answerDescription: descText, questionImg: qImg,
+        type: 'sync', phase: currentPhase, question: qText, answer: aText, answerDescription: descText, questionImg: qImg, questionThumb,
         answerRevealed: isAnswerRevealed,
         // C'est l'écran qui décide si « Question suivante » est possible (la télécommande n'a pas à connaître les phases)
         canSkip: isAnswerRevealed && !pendingTransition && ['p1', 'p2_q', 'p3_q', 'tiebreak', 'sim'].includes(currentPhase), buzzedTeam: currentBuzzedTeam,
@@ -2138,15 +2248,99 @@ function syncMaster() {
         phaseLabel: customGame && currentRound() ? (currentRound().title || null) : null,
 
         teamsList: teams.map(t => ({ name: t.name, score: t.score, emoji: t.emoji, online: !isTeamOffline(t.name), falseStartMode: t.falseStartMode == null ? null : t.falseStartMode })),
-        settings: readSettings()
+        settings: readSettings(),
+        settingsLocked: settingsLockedForGame(), custom: !!customGame,
+        textReview: q && q.textReview ? q.textReview : null,
+        paused: !!pauseState,
+        bonus: isBonusQuestion(), canBonus: !!questionKey() && !isAnswerRevealed,
+        hasMedia: !!mainContent.querySelector('video, audio'),
+        sound: !!settingsValues.sound,
+        stand: standActive()
     };
-    masterConns.forEach(c => safeSend(c, msg));
+    // Message identique au précédent : inutile de le renvoyer
+    const json = JSON.stringify(msg);
+    masterConns.forEach(c => { if (c._lastSync !== json) { c._lastSync = json; safeSend(c, msg); } });
 }
 
-function toggleSettings() {
+// ---------------------------------------------------------------------------
+// FENÊTRE DES PARAMÈTRES
+// ---------------------------------------------------------------------------
+function isSettingsOpen() {
     const popup = document.getElementById('settings-popup');
-    popup.style.display = (popup.style.display === 'none' || popup.style.display === '') ? 'flex' : 'none';
+    return !!popup && popup.style.display !== 'none' && popup.style.display !== '';
 }
+
+function toggleSettings(open = !isSettingsOpen()) {
+    const popup = document.getElementById('settings-popup');
+    if (!popup) return;
+    popup.style.display = open ? 'flex' : 'none';
+    if (open) { renderSettingsPopup(); updateNetStats(); }
+}
+
+function renderSettingsPopup() {
+    const body = document.getElementById('settings-body');
+    if (!body) return;
+    const footer = document.createElement('div');
+    footer.className = 'set-footer';
+
+    // Code de la télécommande (masqué : cliquer pour l'afficher)
+    const pin = document.createElement('div');
+    pin.className = 'set-info';
+    pin.innerHTML = `<span>Code télécommande</span><span id="master-pin-value" class="pin-hidden" title="Cliquer pour afficher / masquer">${escapeHtml(masterPin || '—')}</span>`;
+    pin.querySelector('#master-pin-value').addEventListener('click', e => e.currentTarget.classList.toggle('pin-hidden'));
+
+    // Données échangées et relais TURN (quota Metered)
+    const net = document.createElement('div');
+    net.className = 'set-info';
+    net.id = 'set-net';
+    net.innerHTML = netStatsHtml();
+
+    const reset = makeConfirmButton('Réinitialiser les réglages', 'Appuyer encore pour confirmer', () => {
+        const defs = settingDefaults();
+        const keep = settingsLockedForGame() ? SETTINGS_SCHEMA.filter(sc => sc.lockedInGame).flatMap(sc => sc.items.map(i => i.key)) : [];
+        keep.forEach(k => { defs[k] = settingsValues[k]; });
+        applySettings(defs);
+        saveGameState();
+        syncMaster();
+        showToast('Réglages par défaut');
+    });
+    footer.append(pin, net, reset);
+
+    renderSettingsPanel(body, {
+        values: settingsValues,
+        isLocked: section => section.lockedInGame && settingsLockedForGame(),
+        isHidden: section => section.baseOnly && !!customGame,
+        onChange: (key, value) => {
+            settingsValues[key] = value;
+            storageSet(PREFS_KEY, { sound: settingsValues.sound, volume: settingsValues.volume });
+            Sfx.configure(settingsValues.sound, settingsValues.volume);
+            if (key === 'volume' || key === 'sound') Sfx.play('reveal');
+            // Réglage dont dépend un autre (le volume dépend du son) : on redessine
+            if (SETTINGS_ITEMS.some(i => i.dependsOn === key)) setTimeout(renderSettingsPopup, 0);
+            if (typeof onExtrasSettingsChanged === 'function') onExtrasSettingsChanged();
+            saveGameState();
+            syncMaster();
+        },
+        footer
+    });
+}
+
+function formatMo(bytes) {
+    return (bytes / 1048576).toLocaleString('fr-FR', { maximumFractionDigits: bytes < 10 * 1048576 ? 1 : 0 }) + ' Mo';
+}
+
+function netStatsHtml() {
+    const n = netStatsSummary();
+    if (!n.connections && !n.totalBytes) return '<span>Relais TURN (Metered)</span><span class="muted">Aucun appareil connecté</span>';
+    return `<span>Relais TURN (Metered)</span><span><b>${n.relayed}</b> / ${n.connections} appareil${n.connections > 1 ? 's' : ''} par le relais · <b>${formatMo(n.relayBytes)}</b> relayés sur ${formatMo(n.totalBytes)}</span>`;
+}
+
+function onNetStatsUpdated() {
+    const el = document.getElementById('set-net');
+    if (el) el.innerHTML = netStatsHtml();
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && isSettingsOpen()) toggleSettings(false); });
 
 function skipQuestion() {
     if (!isAnswerRevealed) return; // On ne passe qu'une fois la réponse révélée
@@ -2158,10 +2352,10 @@ function goToRules() {
     if (currentScreen !== 'teams') return;
     if (customGame) { QUESTIONS = { phase1: [], phase2: {}, phase3: [] }; customGame.roundIndex = -1; customGame.log = []; }
     else buildGameQuestions();
+    // Les paramètres restent accessibles (touche S) ; le bouton disparaît pour ne pas gêner
     const btnSettings = document.getElementById('btn-settings-toggle');
     if (btnSettings) btnSettings.style.display = 'none';
-    const popupSettings = document.getElementById('settings-popup');
-    if (popupSettings) popupSettings.style.display = 'none';
+    toggleSettings(false);
 
     showRules();
 }

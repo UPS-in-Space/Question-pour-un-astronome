@@ -1,7 +1,7 @@
 # Format des quiz personnalisés (`.quiz.zip`), version 1
 
 Les quiz créés avec l'éditeur (`editor.html`) sont des fichiers zip.
-Le module `quiz-format.js` lit, écrit et valide ce format. L'éditeur s'en sert aujourd'hui, et le jeu s'en servira plus tard.
+Le module `quiz-format.js` lit, écrit et valide ce format. L'éditeur et le jeu s'en servent.
 
 ## Contenu du zip
 
@@ -9,12 +9,13 @@ Le module `quiz-format.js` lit, écrit et valide ce format. L'éditeur s'en sert
 mon-quiz.quiz.zip
 ├── quiz.json        description complète du quiz (UTF-8)
 ├── images/…         images de l'écran principal (questions, réponses, plateaux, couverture)
+├── media/…          sons et vidéos des questions (écran principal uniquement)
 └── phone/…          images allégées envoyées aux téléphones (variante « épingle » seulement)
 ```
 
 - `quiz.json` peut être à la racine ou dans un unique dossier. Il fait au plus 5 Mo.
 - Les chemins d'images sont relatifs au dossier de `quiz.json`. Ils ne contiennent ni `..` ni chemin absolu.
-- Extensions acceptées : png, jpg, jpeg, webp, gif, svg, avif.
+- Extensions acceptées : png, jpg, jpeg, webp, gif, svg, avif ; pour `media` : mp3, ogg, oga, wav, m4a, mp4, webm, m4v.
 - Les images importées dans l'éditeur sont redimensionnées à 1920 px de côté au maximum. Elles sont converties en WebP (qualité 0,85), sauf SVG et GIF.
 - `phone/…` est régénéré à chaque export. À l'ouverture d'un zip, l'éditeur l'ignore.
 - Limites de lecture : 2000 fichiers et 300 Mo décompressés au plus.
@@ -49,7 +50,7 @@ mon-quiz.quiz.zip
 ```jsonc
 {
   "id": "r8f2k1x",
-  "type": "buzzer",          // buzzer | carte | progressive | qcm | truefalse | estimate | image
+  "type": "buzzer",          // buzzer | carte | progressive | reveal | qcm | truefalse | estimate | image | order | match | text
   "title": "Qualifications",
   "intro": "Texte affiché avant la manche",
   "draw": { "mode": "all", "count": 10, "order": "fixed" },
@@ -69,9 +70,15 @@ mon-quiz.quiz.zip
 | `truefalse`   | `duration` (s), `speedBonus`                        | `questions`    |
 | `estimate`    | `duration` (s)                                      | `questions`    |
 | `image`       | `duration` (s)                                      | `questions`    |
+| `order`       | `duration` (s)                                      | `questions`    |
+| `match`       | `duration` (s)                                      | `questions`    |
+| `text`        | `duration` (s)                                      | `questions`    |
+| `reveal`      | `duration` (s, durée du dévoilement), `revealMode` (`blur` par défaut, `zoom`) | `questions` |
 
 `QuizFormat.orderQuestions(liste, manche)` donne les questions dans l'ordre de jeu (tirage, puis ordre), et
 `QuizFormat.choiceOrder(question, manche)` l'ordre d'affichage des propositions d'un QCM.
+
+`reveal` (image qui se dévoile) se joue au buzzer comme `buzzer` ; `img` est obligatoire. L'image est nette à la fin de `duration`.
 
 `speedBonus` : une bonne réponse rapporte de 100 % des points (immédiate) à 50 % (à la fin de `duration`), arrondi, au moins 1.
 La durée d'une question (`duration` de la question) remplace celle de la manche.
@@ -92,7 +99,8 @@ Le **tirage équilibré** fonctionne comme dans le jeu actuel (`QuizFormat.drawQ
   "difficulty": 1,           // 1 facile, 2 moyenne, 3 difficile
   "points": null,            // points libres ; null = points = difficulté
   "img": null,               // image de la question (écran principal)
-  "imgAnswer": null          // image montrée avec la réponse
+  "imgAnswer": null,         // image montrée avec la réponse
+  "media": null              // son ou vidéo (chemin media/…), joué sur l'écran principal ; pas pour progressive
 }
 ```
 
@@ -134,7 +142,8 @@ Le **tirage équilibré** fonctionne comme dans le jeu actuel (`QuizFormat.drawQ
 ```
 
 **Variante grille**
-- Les téléphones n'affichent qu'une grille de boutons, nommés A1, B1… Aucune image n'est envoyée.
+- Les téléphones affichent une grille de boutons, nommés A1, B1…, posée sur une version allégée de l'image
+  (480 px, envoyée une fois par téléphone). `grid.phone: false` : grille seule, aucune image envoyée.
 - Marquent tous ceux qui choisissent une case correcte.
 
 **Variante épingle**
@@ -150,9 +159,42 @@ Le **tirage équilibré** fonctionne comme dans le jeu actuel (`QuizFormat.drawQ
 - `gradient` : tous les points (difficulté, ou points libres) à moins de `radius`, puis linéairement de moins en moins
   jusqu'à 0 à la distance `outer` (arrondi à l'entier). Plusieurs joueurs peuvent marquer.
 
+**`order`** (remettre dans l'ordre)
+```jsonc
+"items": ["Mercure", "Vénus", "Terre"],    // 2 à 8, dans le BON ordre (mélangés pendant le jeu ; vides ignorés)
+"scoring": { "mode": "partial" },           // "partial" : points × part d'éléments bien placés ; "exact" : tout ou rien
+"duration": null
+```
+
+**`match`** (associer)
+```jsonc
+"pairs": [ { "left": "Mars", "right": "Phobos" }, { "left": "Jupiter", "right": "Europe" } ],  // 2 à 6
+"scoring": { "mode": "partial" },
+"duration": null
+```
+- La colonne de droite est mélangée. Réponse d'un joueur : pour chaque élément de gauche, l'indice de la paire choisie à droite.
+- `QuizFormat.sequenceScore(réponse, n)` donne la part de bonnes positions (ordre et association).
+- `speedBonus` n'existe pas pour ces types ; une réponse parfaite rapporte tous les points.
+
+**`text`** (réponse libre)
+```jsonc
+"a": "Neil Armstrong",
+"accept": ["Armstrong"],    // autres réponses acceptées (facultatif)
+"duration": null
+```
+- `QuizFormat.textAnswerMatches(question, réponse)` : comparaison sans majuscules, accents, ponctuation ni article
+  initial, avec 1 faute tolérée à partir de 5 lettres et 2 à partir de 9. Pas de tolérance si la réponse contient un chiffre.
+- Le maître du jeu peut corriger chaque verdict après la révélation.
+
+## Partage sur le serveur
+
+Les `.quiz.zip` déposés dans `quizzes/` sont proposés sur l'accueil du jeu. `node outils/liste-quiz.js` génère
+`quizzes/index.json` : `[{ "file", "title", "author", "description", "playMode", "rounds", "questions" }]`.
+Les noms de fichiers sont limités à lettres, chiffres, espaces, `.`, `-` et `_`.
+
 ## Compatibilité
 
 - Un lecteur doit ignorer les champs qu'il ne connaît pas. L'éditeur les conserve.
 - Si `version` est plus récente que celle prise en charge, le fichier s'ouvre quand même, avec un avertissement.
-- Le futur hébergement sur le serveur de l'association n'a besoin d'aucun code serveur : le navigateur lit le zip lui-même.
+- L'hébergement sur le serveur de l'association n'a besoin d'aucun code serveur : le navigateur lit le zip lui-même.
 - On pourra plus tard servir les images directement depuis le zip, par exemple avec un petit script PHP.

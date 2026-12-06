@@ -2,6 +2,35 @@
 // À charger APRÈS vendor/peerjs.min.js et turn-config.js.
 
 // ---------------------------------------------------------------------------
+// Version du jeu
+// ---------------------------------------------------------------------------
+// À changer à chaque mise en ligne (commande : node outils/maj-version.js), en même temps que
+// les « ?v=… » des fichiers .html : un téléphone ou une télécommande restés ouverts avec une
+// ancienne version le voient en se connectant à l'écran, et se rechargent tout seuls.
+const APP_VERSION = '2026.12.06-1';
+
+// Appelé par les téléphones et la télécommande avec la version annoncée par l'écran de jeu.
+// Recharge la page une seule fois par version (pas de boucle si l'écran est lui-même en retard).
+function checkAppVersion(hostVersion) {
+    if (typeof hostVersion !== 'string' || !hostVersion || hostVersion === APP_VERSION) return true;
+    let already = null;
+    try { already = sessionStorage.getItem('qpa_reloaded_for'); } catch (e) { }
+    if (already === hostVersion) {
+        console.warn('Version différente de l\'écran de jeu :', APP_VERSION, '≠', hostVersion);
+        return false;
+    }
+    try { sessionStorage.setItem('qpa_reloaded_for', hostVersion); } catch (e) { }
+    // Adresse avec la version : la page est relue sans cache, et ses fichiers « ?v=… » aussi
+    const url = new URL(window.location.href);
+    url.searchParams.set('_v', hostVersion);
+    window.location.replace(url.toString());
+    return false;
+}
+
+// Avatars proposés aux équipes (téléphone) et attribués à celles ajoutées à la main
+const AVATARS = ['🚀', '🛸', '🪐', '☄️', '🛰️', '🔭', '👽', '🌠', '🌕', '🌌', '👩‍🚀', '🌞', '🌟', '🌍', '🔥', '🦄'];
+
+// ---------------------------------------------------------------------------
 // Serveurs ICE (STUN / TURN)
 // ---------------------------------------------------------------------------
 const STUN_FALLBACK = [
@@ -162,10 +191,11 @@ function createReconnectingClient({ code, onOpen, onData, onStatus }) {
         retryTimer = setTimeout(() => { retryTimer = null; connectNow(); }, delay);
     }
 
-    // L'écran public envoie un "ping" toutes les 3 s : sans nouvelles depuis 10 s,
-    // la connexion est morte (veille, changement de réseau...) même si le navigateur ne l'a pas vu.
+    // L'écran public envoie un "ping" toutes les 3 s pendant les questions, toutes les 8 s sinon
+    // (économie de données) : sans nouvelles depuis 20 s, la connexion est morte (veille,
+    // changement de réseau...) même si le navigateur ne l'a pas vu.
     const watchdog = setInterval(() => {
-        if (!stopped && conn && conn.open && Date.now() - lastMessageAt > 10000) connectionLost(conn);
+        if (!stopped && conn && conn.open && Date.now() - lastMessageAt > 20000) connectionLost(conn);
     }, 2000);
 
     const retryImmediately = () => {

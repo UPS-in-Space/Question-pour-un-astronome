@@ -26,6 +26,12 @@
         png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp',
         gif: 'image/gif', svg: 'image/svg+xml', avif: 'image/avif'
     };
+    // Sons et vidéos d'une question (champ « media »), joués sur l'écran principal uniquement
+    const MEDIA_TYPES = {
+        mp3: 'audio/mpeg', ogg: 'audio/ogg', oga: 'audio/ogg', wav: 'audio/wav', m4a: 'audio/mp4',
+        mp4: 'video/mp4', webm: 'video/webm', m4v: 'video/mp4'
+    };
+    const FILE_TYPES = Object.assign({}, IMAGE_TYPES, MEDIA_TYPES);
 
     // Types de manche. `perQuestionTime` : la question a sa propre durée de réponse
     // (tout le monde répond en même temps sur son téléphone).
@@ -64,8 +70,29 @@
             label: "Placer sur l'image", short: 'Image',
             desc: "Une image sur l'écran : chacun choisit une case de la grille ou place une épingle sur son téléphone.",
             perQuestionTime: true
+        },
+        order: {
+            label: "Remettre dans l'ordre", short: 'Ordre',
+            desc: "Des éléments à classer (dates, tailles, distances…). Chacun remet l'ordre sur son téléphone.",
+            perQuestionTime: true
+        },
+        match: {
+            label: 'Associer', short: 'Associer',
+            desc: 'Relier chaque élément de gauche à son partenaire de droite, sur le téléphone.',
+            perQuestionTime: true
+        },
+        text: {
+            label: 'Réponse libre', short: 'Réponse libre',
+            desc: "Chacun tape sa réponse. Les petites fautes de frappe sont acceptées ; le maître du jeu peut corriger avant de révéler.",
+            perQuestionTime: true, hasAnswerText: true
+        },
+        reveal: {
+            label: "Image qui se dévoile", short: 'Dévoilement',
+            desc: "Une image floue (ou très zoomée) devient nette au fil du temps : le premier qui buzze répond.",
+            hasAnswerText: true, buzzer: true
         }
     };
+    const REVEAL_MODES = { blur: 'Flou', zoom: 'Zoom' };
     const TYPE_KEYS = Object.keys(TYPES);
 
     // Ordre de choix des thèmes (manche À la carte)
@@ -124,6 +151,10 @@
             case 'truefalse': return { duration: 10, speedBonus: false };
             case 'estimate': return { duration: 30 };
             case 'image': return { duration: 30 };
+            case 'order': return { duration: 30 };
+            case 'match': return { duration: 40 };
+            case 'text': return { duration: 30 };
+            case 'reveal': return { duration: 30, revealMode: 'blur' };
             default: return {};
         }
     }
@@ -148,7 +179,7 @@
     }
 
     function newQuestion(type) {
-        const q = { id: uid('q'), q: '', a: '', d: '', difficulty: 1, points: null, img: null, imgAnswer: null };
+        const q = { id: uid('q'), q: '', a: '', d: '', difficulty: 1, points: null, img: null, imgAnswer: null, media: null };
         switch (type) {
             case 'qcm':
                 q.choices = [
@@ -169,10 +200,24 @@
                 break;
             case 'image':
                 q.variant = 'grid';
-                q.grid = { rows: 3, cols: 4, cells: [] };
+                q.grid = { rows: 3, cols: 4, cells: [], phone: true };
                 q.pin = { x: null, y: null, radius: 0.06, outer: 0.2, aspect: null, quality: 'tiny' };
                 q.phoneImg = null;
                 q.scoring = { mode: 'closest' };
+                q.duration = null;
+                break;
+            case 'order':
+                q.items = ['', '', ''];
+                q.scoring = { mode: 'partial' };
+                q.duration = null;
+                break;
+            case 'match':
+                q.pairs = [{ left: '', right: '' }, { left: '', right: '' }, { left: '', right: '' }];
+                q.scoring = { mode: 'partial' };
+                q.duration = null;
+                break;
+            case 'text':
+                q.accept = [];
                 q.duration = null;
                 break;
         }
@@ -226,6 +271,7 @@
         if ('shuffleChoices' in r.settings) r.settings.shuffleChoices = !!r.settings.shuffleChoices;
         if ('steal' in r.settings) r.settings.steal = r.settings.steal !== false;
         if ('order' in r.settings) r.settings.order = ORDER_MODES[r.settings.order] ? r.settings.order : 'lowestFirst';
+        if ('revealMode' in r.settings) r.settings.revealMode = REVEAL_MODES[r.settings.revealMode] ? r.settings.revealMode : 'blur';
 
         if (TYPES[type].themes) {
             r.themes = (Array.isArray(raw.themes) ? raw.themes : []).filter(isPlainObject).map(t => ({
@@ -253,6 +299,7 @@
         q.points = (raw.points == null || raw.points === '') ? null : clampInt(raw.points, 0, 1000, null);
         q.img = cleanPath(raw.img);
         q.imgAnswer = cleanPath(raw.imgAnswer);
+        q.media = cleanMediaPath(raw.media);
         delete q.pts;
         if ('duration' in base) q.duration = (raw.duration == null || raw.duration === '') ? null : clampInt(raw.duration, 3, 300, null);
 
@@ -301,8 +348,24 @@
                 q.phoneImg = cleanPath(raw.phoneImg);
                 q.scoring = Object.assign(base.scoring, isPlainObject(raw.scoring) ? raw.scoring : {});
                 q.scoring.mode = ['zone', 'gradient'].includes(q.scoring.mode) ? q.scoring.mode : 'closest';
+                // Grille : image allégée aussi sur les téléphones (désactivable)
+                q.grid.phone = q.grid.phone !== false;
                 break;
             }
+            case 'order':
+                q.items = (Array.isArray(raw.items) ? raw.items : base.items).map(str).slice(0, 8);
+                while (q.items.length < 2) q.items.push('');
+                q.scoring = { mode: isPlainObject(raw.scoring) && raw.scoring.mode === 'exact' ? 'exact' : 'partial' };
+                break;
+            case 'match':
+                q.pairs = (Array.isArray(raw.pairs) ? raw.pairs : base.pairs).filter(isPlainObject)
+                    .map(p => ({ left: str(p.left), right: str(p.right) })).slice(0, 6);
+                while (q.pairs.length < 2) q.pairs.push({ left: '', right: '' });
+                q.scoring = { mode: isPlainObject(raw.scoring) && raw.scoring.mode === 'exact' ? 'exact' : 'partial' };
+                break;
+            case 'text':
+                q.accept = (Array.isArray(raw.accept) ? raw.accept : []).map(str).map(s => s.trim()).filter(Boolean).slice(0, 30);
+                break;
         }
         return q;
     }
@@ -320,6 +383,17 @@
         if (path.startsWith('/') || path.split('/').some(seg => seg === '..' || seg === '') || /^[a-z]+:/i.test(path)) return null;
         return IMAGE_TYPES[extOf(path)] ? path : null;
     }
+
+    // Même règle pour un son ou une vidéo
+    function cleanMediaPath(p) {
+        if (typeof p !== 'string' || !p) return null;
+        const path = p.replace(/\\/g, '/').replace(/^\.\//, '');
+        if (path.startsWith('/') || path.split('/').some(seg => seg === '..' || seg === '') || /^[a-z]+:/i.test(path)) return null;
+        return MEDIA_TYPES[extOf(path)] ? path : null;
+    }
+
+    function cleanFilePath(p) { return cleanPath(p) || cleanMediaPath(p); }
+    function isMediaPath(p) { return !!MEDIA_TYPES[extOf(p || '')]; }
 
     function extOf(path) {
         const m = /\.([a-z0-9]+)$/i.exec(path || '');
@@ -351,6 +425,7 @@
             if (q.img) paths.add(q.img);
             if (q.imgAnswer) paths.add(q.imgAnswer);
             if (q.phoneImg) paths.add(q.phoneImg);
+            if (q.media) paths.add(q.media);
         });
         return paths;
     }
@@ -443,8 +518,56 @@
             case 'qcm': return q.choices.filter(c => c.correct).map(c => c.text).join(' / ');
             case 'truefalse': return q.answer ? 'Vrai' : 'Faux';
             case 'estimate': return q.value == null ? '' : formatNumber(q.value) + (q.unit ? ' ' + q.unit : '');
+            case 'order': return (q.items || []).filter(s => s.trim()).join(' → ');
+            case 'match': return (q.pairs || []).filter(p => p.left.trim() && p.right.trim()).map(p => p.left + ' = ' + p.right).join(' · ');
             default: return q.a;
         }
+    }
+
+    // ------------------------------------------------- réponses libres, ordre, association
+    // Texte comparable : minuscules, sans accents ni ponctuation, sans article au début
+    function normalizeAnswer(s) {
+        return str(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+            .replace(/['’`´]/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim()
+            .replace(/^(le|la|les|l|un|une|des|du|de la|de|d|the|a|an) /, '').replace(/\s+/g, ' ');
+    }
+
+    function levenshtein(a, b) {
+        if (a === b) return 0;
+        if (!a.length) return b.length;
+        if (!b.length) return a.length;
+        let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+        for (let i = 1; i <= a.length; i++) {
+            const cur = [i];
+            for (let j = 1; j <= b.length; j++) {
+                cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+            }
+            prev = cur;
+        }
+        return prev[b.length];
+    }
+
+    // Réponse libre juste ? (réponse attendue ou variante acceptée, petites fautes tolérées)
+    function textAnswerMatches(q, answer) {
+        const given = normalizeAnswer(answer);
+        if (!given) return false;
+        const targets = [q.a].concat(q.accept || []).map(normalizeAnswer).filter(Boolean);
+        return targets.some(t => {
+            if (t === given) return true;
+            // Nombres : pas de tolérance (1969 ≠ 1968)
+            if (/\d/.test(t)) return t.replace(/ /g, '') === given.replace(/ /g, '');
+            const allowed = t.length >= 9 ? 2 : t.length >= 5 ? 1 : 0;
+            return levenshtein(t, given) <= allowed;
+        });
+    }
+
+    // Ordre / association : part de bonnes positions (0 à 1). `value` : indices d'origine dans l'ordre donné
+    // (ordre) ou, pour chaque élément de gauche, l'indice de l'élément de droite choisi (association).
+    function sequenceScore(value, n) {
+        if (!Array.isArray(value) || value.length !== n) return 0;
+        let ok = 0;
+        value.forEach((v, i) => { if (v === i) ok++; });
+        return ok / n;
     }
 
     function formatNumber(n) {
@@ -514,6 +637,7 @@
         if (q.points != null && !(q.points >= 0)) err('points invalides.');
         if (q.img && !hasImage(q.img)) err("l'image de la question est introuvable.");
         if (q.imgAnswer && !hasImage(q.imgAnswer)) err("l'image de la réponse est introuvable.");
+        if (q.media && !hasImage(q.media)) err('le son ou la vidéo est introuvable.');
 
         switch (type) {
             case 'qcm': {
@@ -541,6 +665,23 @@
                         if (questionPoints(q) < 2) warn('avec 1 point, le dégradé ne donne que 1 ou 0 : mettez des points libres (ex. 10).');
                     }
                 }
+                break;
+            case 'order': {
+                const filled = q.items.filter(s => s.trim());
+                if (filled.length < 2) err('il faut au moins 2 éléments à remettre dans l\'ordre.');
+                if (filled.length !== q.items.length) warn('des éléments vides seront ignorés.');
+                if (new Set(filled.map(s => s.trim().toLowerCase())).size !== filled.length) warn('deux éléments sont identiques.');
+                break;
+            }
+            case 'match': {
+                const full = q.pairs.filter(p => p.left.trim() && p.right.trim());
+                if (full.length < 2) err('il faut au moins 2 paires complètes.');
+                if (q.pairs.some(p => !!p.left.trim() !== !!p.right.trim())) err('une paire est à moitié remplie.');
+                if (new Set(full.map(p => p.right.trim().toLowerCase())).size !== full.length) warn('deux éléments de droite sont identiques.');
+                break;
+            }
+            case 'reveal':
+                if (!q.img) err("il faut une image à dévoiler.");
                 break;
         }
         return out;
@@ -603,7 +744,7 @@
                 if (count > MAX_FILES) throw new Error('Le zip contient trop de fichiers.');
                 if (total > MAX_TOTAL_BYTES) throw new Error('Le zip est trop volumineux une fois décompressé.');
                 const name = file.name.replace(/\\/g, '/');
-                return /(^|\/)quiz\.json$/i.test(name) || !!IMAGE_TYPES[extOf(name)];
+                return /(^|\/)quiz\.json$/i.test(name) || !!FILE_TYPES[extOf(name)];
             }
         });
 
@@ -630,14 +771,14 @@
         Object.keys(files).forEach(name => {
             const norm = name.replace(/\\/g, '/');
             if (norm === jsonName.replace(/\\/g, '/') || !norm.startsWith(prefix)) return;
-            const path = cleanPath(norm.slice(prefix.length));
+            const path = cleanFilePath(norm.slice(prefix.length));
             if (!path) return;
-            images.set(path, new Blob([files[name]], { type: IMAGE_TYPES[extOf(path)] }));
+            images.set(path, new Blob([files[name]], { type: FILE_TYPES[extOf(path)] }));
         });
 
         // Références vers des images absentes : on les signale (la validation les listera)
         collectImagePaths(quiz).forEach(p => {
-            if (!images.has(p)) warnings.push(`Image manquante dans le zip : ${p}`);
+            if (!images.has(p)) warnings.push(`${isMediaPath(p) ? 'Son ou vidéo' : 'Image'} manquant(e) dans le zip : ${p}`);
         });
         return { quiz, images, warnings };
     }
@@ -738,8 +879,9 @@
     }
 
     window.QuizFormat = {
-        FORMAT, VERSION, TYPES, TYPE_KEYS, DIFFICULTY_LABELS, ORDER_MODES, PHONE_QUALITY, IMAGE_TYPES,
-        uid, clone, extOf, cleanPath,
+        FORMAT, VERSION, TYPES, TYPE_KEYS, DIFFICULTY_LABELS, ORDER_MODES, PHONE_QUALITY, IMAGE_TYPES, MEDIA_TYPES, REVEAL_MODES,
+        uid, clone, extOf, cleanPath, cleanMediaPath, isMediaPath,
+        normalizeAnswer, textAnswerMatches, sequenceScore,
         newQuiz, newRound, newTheme, newQuestion,
         normalizeQuiz, normalizeRound, normalizeQuestion,
         forEachQuestion, roundQuestions, countQuestions, collectImagePaths,

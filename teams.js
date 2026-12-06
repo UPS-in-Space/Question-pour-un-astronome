@@ -1,12 +1,16 @@
 // teams.js
-const SPACE_EMOJIS = ['🚀', '🛸', '🪐', '☄️', '🛰️', '🔭', '👽', '🌠', '🌕', '🌌', '👩‍🚀', '☄️'];
+const SPACE_EMOJIS = AVATARS;   // Liste commune (common.js) : les téléphones peuvent en choisir un
 let availableEmojis = [...SPACE_EMOJIS];
 let teams = [];
 
 const TEAM_NAME_MAX_LENGTH = 15;
 
+// Jokers de départ de chaque équipe (option « Jokers » des paramètres)
+function freshJokers() { return { fifty: 1, second: 1 }; }
+
 // playerId : identifiant unique du téléphone de l'équipe (null si ajoutée à la main)
-function addTeam(rawName, playerId = null) {
+// wantedEmoji : avatar choisi sur le téléphone (gardé s'il n'est pas déjà pris)
+function addTeam(rawName, playerId = null, wantedEmoji = null) {
     const name = (typeof rawName === 'string' ? rawName : '').trim().slice(0, TEAM_NAME_MAX_LENGTH);
     if (!name) return null;
 
@@ -14,18 +18,26 @@ function addTeam(rawName, playerId = null) {
     const existing = teams.find(t => t.name.toLowerCase() === name.toLowerCase());
     if (existing) return existing;
 
-    const emoji = availableEmojis.length > 0
-        ? availableEmojis.splice(Math.floor(Math.random() * availableEmojis.length), 1)[0]
-        : '⭐';
+    let emoji;
+    if (wantedEmoji && AVATARS.includes(wantedEmoji) && !teams.some(t => t.emoji === wantedEmoji)) {
+        emoji = wantedEmoji;
+        availableEmojis = availableEmojis.filter(e => e !== wantedEmoji);
+    } else {
+        emoji = availableEmojis.length > 0
+            ? availableEmojis.splice(Math.floor(Math.random() * availableEmojis.length), 1)[0]
+            : '⭐';
+    }
 
     const team = {
         name: name,
         playerId: playerId,
         score: 0,
         emoji: emoji,
+        jokers: freshJokers(),
         blocked: false // Devient true si l'équipe buzze et se trompe
     };
     teams.push(team);
+    if (typeof Sfx !== 'undefined' && playerId) Sfx.play('join');
 
     renderTeamList(); // Met à jour l'écran d'accueil
     updateScoreboard(); // Met à jour le bandeau haut

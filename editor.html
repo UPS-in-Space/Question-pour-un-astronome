@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Éditeur de quiz · Questions pour un Astronome</title>
     <link rel="icon" type="image/png" href="logo.png">
-    <link href="vendor/fonts/fonts.css" rel="stylesheet">
-    <link rel="stylesheet" href="theme.css">
-    <link rel="stylesheet" href="editor.css">
+    <link href="vendor/fonts/fonts.css?v=2026.12.06-1" rel="stylesheet">
+    <link rel="stylesheet" href="theme.css?v=2026.12.06-1">
+    <link rel="stylesheet" href="editor.css?v=2026.12.06-1">
 </head>
 <body>
     <header class="ed-header">
@@ -24,6 +24,7 @@
             <button class="btn btn-ghost btn-sm" onclick="document.getElementById('open-zip').click()">Ouvrir un .zip</button>
             <button class="btn btn-ghost btn-sm" onclick="importBaseQuiz()">Importer le quiz de base</button>
             <button class="btn btn-secondary btn-sm" onclick="testQuiz()" title="Jouer le quiz en entraînement, avec des équipes fictives">Tester le quiz</button>
+            <button class="btn btn-ghost btn-sm" onclick="showPrintChoice()">Imprimer</button>
             <button class="btn btn-secondary btn-sm" onclick="showCheck()">Vérifier <span id="check-count" class="count-pill"></span></button>
             <button class="btn btn-primary btn-sm" onclick="exportZip()">Exporter le .zip</button>
         </nav>
@@ -39,9 +40,10 @@
     <div id="drop-hint" class="drop-hint" hidden><span>Déposez le .quiz.zip pour l'ouvrir</span></div>
     <div id="toast" class="ed-toast" role="status"></div>
     <input type="file" id="image-input" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/avif" hidden>
+    <input type="file" id="media-input" accept="audio/*,video/mp4,video/webm,.mp3,.ogg,.wav,.m4a,.mp4,.webm" hidden>
 
-    <script src="vendor/fflate.min.js"></script>
-    <script src="quiz-format.js"></script>
-    <script src="editor.js"></script>
+    <script src="vendor/fflate.min.js?v=2026.12.06-1"></script>
+    <script src="quiz-format.js?v=2026.12.06-1"></script>
+    <script src="editor.js?v=2026.12.06-1"></script>
 </body>
 </html>

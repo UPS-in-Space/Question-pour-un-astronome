@@ -164,9 +164,11 @@ function scheduleSave() {
 }
 
 // Aperçu : le jeu s'ouvre dans un nouvel onglet en mode entraînement et lit le brouillon enregistré
-async function testQuiz(roundId) {
+// (tout le quiz, une manche, ou une seule question)
+async function testQuiz(roundId, questionId) {
     if (!QF.countQuestions(state.quiz)) { alert('Ajoutez au moins une question avant de tester.'); return; }
-    const url = 'index.html?preview=1' + (roundId ? '&round=' + encodeURIComponent(roundId) : '');
+    const url = 'index.html?preview=1' + (roundId ? '&round=' + encodeURIComponent(roundId) : '')
+        + (questionId ? '&question=' + encodeURIComponent(questionId) : '');
     const win = window.open('about:blank', '_blank');   // Ouvert tout de suite (sinon bloqué comme pop-up)
     await saveDraft();
     if ($('#save-status').dataset.kind === 'error') {
@@ -461,6 +463,17 @@ function roundViewHtml(round) {
                 <small class="hint">D'après le classement à la fin de la manche précédente. En cas d'égalité, une question de départage.</small></div>
             ${orderSegHtml(round, 'Ordre des questions dans chaque thème')}`;
     }
+    if (round.type === 'reveal') {
+        settings += `
+            <div class="f"><span class="f-label">Effet</span>
+                <div class="seg">
+                    ${Object.entries(QF.REVEAL_MODES).map(([k, l]) => segBtn('round', round.id, 'settings.revealMode', k, l, st.revealMode, 'str', 'main')).join('')}
+                </div>
+                <small class="hint">${st.revealMode === 'zoom' ? "L'image part d'un détail très zoomé et se dézoome." : "L'image part très floue et devient nette."}</small></div>
+            <label class="f"><span class="f-label">Durée du dévoilement (s)</span>
+                <input class="input" type="number" min="3" max="300" ${bind('round', round.id, 'settings.duration', 'int')} value="${st.duration}">
+                <small class="hint">L'image est nette à la fin ; le dévoilement s'arrête pendant qu'une ${w.one} répond.</small></label>`;
+    }
     if (t.perQuestionTime) {
         settings += `
             <label class="f"><span class="f-label">Temps pour répondre (s)</span>
@@ -526,6 +539,7 @@ function roundViewHtml(round) {
             <div class="list-head">
                 <h2>${round.themes ? 'Thèmes' : 'Questions'} <span class="muted">(${total} question${total > 1 ? 's' : ''})</span></h2>
                 <span class="tools">
+                    <button class="btn btn-ghost btn-xs" data-act="library" data-id="${round.id}" title="Reprendre des questions d'un autre quiz (.zip)">Importer d'un autre quiz</button>
                     <button class="btn btn-ghost btn-xs" data-act="expand-all" data-id="${round.id}">Tout déplier</button>
                     <button class="btn btn-ghost btn-xs" data-act="collapse-all">Tout replier</button>
                 </span>
@@ -554,6 +568,7 @@ function cardHeadInner(q, i, round) {
     const pts = QF.questionPoints(q);
     const badges = [];
     if (q.img && round.type !== 'image') badges.push('<span class="badge">Image</span>');
+    if (q.media) badges.push(`<span class="badge">${/\.(mp4|webm|m4v)$/i.test(q.media) ? 'Vidéo' : 'Son'}</span>`);
     if (round.type === 'image') badges.push(`<span class="badge">${q.variant === 'pin' ? 'Épingle' : `Grille ${q.grid.rows}×${q.grid.cols}`}</span>`);
     if (iss.errors) badges.push(`<span class="badge badge-error">${plural(iss.errors, 'erreur')}</span>`);
     else if (iss.warnings) badges.push(`<span class="badge badge-warning">${plural(iss.warnings, 'remarque')}</span>`);
@@ -566,6 +581,7 @@ function cardHeadInner(q, i, round) {
         </span>
         <span class="q-badges">${badges.join('')}</span>
         <span class="tools">
+            <button class="icon-btn" data-act="q-test" data-id="${q.id}" title="Tester cette question dans le jeu (équipes fictives)">${ICON.play}</button>
             <button class="icon-btn" data-act="q-preview" data-id="${q.id}" title="Aperçu">${ICON.eye}</button>
             <button class="icon-btn" data-act="q-move" data-id="${q.id}" data-delta="-1" title="Monter">${ICON.up}</button>
             <button class="icon-btn" data-act="q-move" data-id="${q.id}" data-delta="1" title="Descendre">${ICON.down}</button>
@@ -633,6 +649,14 @@ function questionFormHtml(q, round) {
     }
     if (type === 'estimate') parts.push(estimateBlockHtml(q));
     if (type === 'image') parts.push(imageBlockHtml(q));
+    if (type === 'order') parts.push(orderBlockHtml(q));
+    if (type === 'match') parts.push(matchBlockHtml(q));
+    if (type === 'text') {
+        parts.push(`
+            <label class="f f-wide"><span class="f-label">Autres réponses acceptées <span class="muted">(une par ligne, facultatif)</span></span>
+                <textarea class="input" rows="2" ${B('accept', 'lines')} maxlength="1500" placeholder="ex. Neil Armstrong&#10;Armstrong">${esc((q.accept || []).join('\n'))}</textarea>
+                <small class="hint">Majuscules, accents, articles et petites fautes de frappe sont ignorés (pas pour les nombres). Le maître du jeu peut corriger après la révélation.</small></label>`);
+    }
 
     parts.push(`
         <label class="f f-wide"><span class="f-label">Anecdote / explication <span class="muted">(affichée avec la réponse, facultatif)</span></span>
@@ -656,12 +680,17 @@ function questionFormHtml(q, round) {
 
     if (type !== 'image') {
         parts.push(`
-            <div class="f f-half"><span class="f-label">Image de la question <span class="muted">(écran principal)</span></span>
-                ${imageFieldHtml('question', q.id, 'img', 'Ajouter une image')}</div>`);
+            <div class="f f-half"><span class="f-label">${type === 'reveal' ? 'Image à dévoiler' : 'Image de la question'} <span class="muted">(écran principal)</span></span>
+                ${imageFieldHtml('question', q.id, 'img', type === 'reveal' ? "Ajouter l'image à deviner" : 'Ajouter une image')}</div>`);
     }
     parts.push(`
         <div class="f f-half"><span class="f-label">Image de la réponse <span class="muted">(montrée avec la réponse)</span></span>
             ${imageFieldHtml('question', q.id, 'imgAnswer', 'Ajouter une image')}</div>`);
+    if (type !== 'progressive') {
+        parts.push(`
+            <div class="f f-wide"><span class="f-label">Son ou vidéo <span class="muted">(joué sur l'écran principal, facultatif)</span></span>
+                ${mediaFieldHtml(q)}</div>`);
+    }
 
     return `
         <div class="q-issues">${issuesListHtml(questionIssues(q, round))}</div>
@@ -682,6 +711,75 @@ function qcmBlockHtml(q) {
             <div class="choices">${rows}</div>
             ${q.choices.length < 4 ? `<button type="button" class="btn btn-ghost btn-xs" data-act="choice-add" data-id="${q.id}">${ICON.plus} Ajouter une proposition</button>` : ''}
         </div>`;
+}
+
+// Remettre dans l'ordre : éléments saisis dans le BON ordre (ils sont mélangés pendant le jeu)
+function orderBlockHtml(q) {
+    const rows = q.items.map((it, i) => `
+        <div class="seq-row">
+            <span class="seq-num">${i + 1}</span>
+            <input class="input" ${bind('question', q.id, `items.${i}`, 'text', 'data-refresh="head"')} value="${valueAttr(it)}" maxlength="80" placeholder="${['ex. Mercure', 'ex. Vénus', 'ex. Terre', 'ex. Mars'][i] || 'Élément ' + (i + 1)}">
+            <button type="button" class="icon-btn" data-act="seq-move" data-id="${q.id}" data-list="items" data-i="${i}" data-delta="-1" title="Monter" ${i === 0 ? 'disabled' : ''}>${ICON.up}</button>
+            <button type="button" class="icon-btn" data-act="seq-move" data-id="${q.id}" data-list="items" data-i="${i}" data-delta="1" title="Descendre" ${i === q.items.length - 1 ? 'disabled' : ''}>${ICON.down}</button>
+            <button type="button" class="icon-btn" data-act="seq-del" data-id="${q.id}" data-list="items" data-i="${i}" title="Retirer" ${q.items.length <= 2 ? 'disabled' : ''}>${ICON.x}</button>
+        </div>`).join('');
+    return `
+        <div class="f f-wide"><span class="f-label">Éléments, dans le bon ordre <span class="muted">(du premier au dernier ; mélangés pendant le jeu)</span></span>
+            <div class="seq-list">${rows}</div>
+            ${q.items.length < 8 ? `<button type="button" class="btn btn-ghost btn-xs" data-act="seq-add" data-id="${q.id}" data-list="items">${ICON.plus} Ajouter un élément</button>` : ''}
+        </div>
+        ${scoringSegHtml(q)}`;
+}
+
+function matchBlockHtml(q) {
+    const rows = q.pairs.map((p, i) => `
+        <div class="seq-row pair-row">
+            <input class="input" ${bind('question', q.id, `pairs.${i}.left`, 'text', 'data-refresh="head"')} value="${valueAttr(p.left)}" maxlength="60" placeholder="${['ex. Mars', 'ex. Jupiter', 'ex. Saturne'][i] || 'Gauche'}">
+            <span class="pair-link">↔</span>
+            <input class="input" ${bind('question', q.id, `pairs.${i}.right`, 'text', 'data-refresh="head"')} value="${valueAttr(p.right)}" maxlength="60" placeholder="${['ex. Phobos', 'ex. Europe', 'ex. Titan'][i] || 'Droite'}">
+            <button type="button" class="icon-btn" data-act="seq-del" data-id="${q.id}" data-list="pairs" data-i="${i}" title="Retirer" ${q.pairs.length <= 2 ? 'disabled' : ''}>${ICON.x}</button>
+        </div>`).join('');
+    return `
+        <div class="f f-wide"><span class="f-label">Paires à retrouver <span class="muted">(la colonne de droite est mélangée pendant le jeu)</span></span>
+            <div class="seq-list">${rows}</div>
+            ${q.pairs.length < 6 ? `<button type="button" class="btn btn-ghost btn-xs" data-act="seq-add" data-id="${q.id}" data-list="pairs">${ICON.plus} Ajouter une paire</button>` : ''}
+        </div>
+        ${scoringSegHtml(q)}`;
+}
+
+function scoringSegHtml(q) {
+    return `
+        <div class="f"><span class="f-label">Points</span>
+            <div class="seg">
+                ${segBtn('question', q.id, 'scoring.mode', 'partial', 'Selon les bonnes places', q.scoring.mode)}
+                ${segBtn('question', q.id, 'scoring.mode', 'exact', 'Tout ou rien', q.scoring.mode)}
+            </div>
+            <small class="hint">${q.scoring.mode === 'exact' ? 'Les points seulement si tout est juste.' : 'Une partie des points pour chaque élément bien placé.'}</small></div>`;
+}
+
+// Son ou vidéo d'une question (écran principal uniquement)
+function mediaFieldHtml(q) {
+    const attrs = `data-id="${q.id}"`;
+    if (q.media && hasImage(q.media)) {
+        const f = state.images.get(q.media);
+        const video = /\.(mp4|webm|m4v)$/i.test(q.media);
+        return `
+            <div class="media-field">
+                ${video ? `<video src="${f.url}" controls preload="metadata"></video>` : `<audio src="${f.url}" controls preload="metadata"></audio>`}
+                <div class="img-field-info">
+                    <span>${QF.extOf(q.media).toUpperCase()} · ${QF.formatBytes(f.blob.size)}${f.blob.size > 8 * 1024 * 1024 ? ' · lourd pour le zip' : ''}</span>
+                    <span class="tools">
+                        <button type="button" class="btn btn-ghost btn-xs" data-act="media-pick" ${attrs}>Remplacer</button>
+                        <button type="button" class="btn btn-ghost btn-xs danger" data-act="media-remove" ${attrs}>Retirer</button>
+                    </span>
+                </div>
+            </div>`;
+    }
+    return `
+        <button type="button" class="img-field drop media-drop ${q.media ? 'missing' : ''}" data-act="media-pick" ${attrs}>
+            <span>${q.media ? `Fichier introuvable (${esc(q.media)}) : cliquez pour le remplacer` : 'Ajouter un son ou une vidéo'}</span>
+            <small>MP3, OGG, WAV, M4A, MP4, WebM · 30 Mo maximum · lancé avec la touche L ou la télécommande</small>
+        </button>`;
 }
 
 function estimateBlockHtml(q) {
@@ -740,7 +838,9 @@ function imageBlockHtml(q) {
                 <input class="input" type="number" min="1" max="12" ${B('grid.rows', 'int', 'data-refresh="card"')} value="${g.rows}"></label>
             <label class="f"><span class="f-label">Colonnes</span>
                 <input class="input" type="number" min="1" max="12" ${B('grid.cols', 'int', 'data-refresh="card" data-hook="grid-cols"')} value="${g.cols}"></label>
-            <p class="hint f-wide">Cliquez les cases correctes sur l'image (plusieurs possibles). ${words().each[0].toUpperCase() + words().each.slice(1)} choisit une case ; tous ceux sur une case correcte marquent.</p>`;
+            <p class="hint f-wide">Cliquez les cases correctes sur l'image (plusieurs possibles). ${words().each[0].toUpperCase() + words().each.slice(1)} choisit une case ; tous ceux sur une case correcte marquent.</p>
+            <label class="f check f-wide"><input type="checkbox" ${B('grid.phone', 'bool')} ${g.phone !== false ? 'checked' : ''}>
+                <span><b>Image allégée sur les téléphones</b><small class="hint">La grille s'affiche sur une petite version de l'image (envoyée une seule fois par téléphone). Décochez pour économiser le relais TURN : les cases restent lisibles A1, B2…</small></span></label>`;
     } else {
         const p = q.pin;
         const placed = p.x != null && p.y != null;
@@ -974,8 +1074,14 @@ function showPreview(qid, reveal = false) {
             overlay = `<div class="pin-overlay static">${pinCirclesHtml(q)}</div>`;
         }
         middle = `<div class="board-wrap"><div class="board"><img src="${imageUrl(q.img)}" alt="">${overlay}</div></div>`;
+    } else if (type === 'order') {
+        const items = q.items.filter(s => s.trim());
+        middle = `<ol class="pv-seq">${items.map(s => `<li>${esc(s)}</li>`).join('')}</ol>`;
+    } else if (type === 'match') {
+        middle = `<ul class="pv-seq pairs">${q.pairs.filter(p => p.left.trim() && p.right.trim()).map(p => `<li>${esc(p.left)} <b>↔</b> ${reveal ? esc(p.right) : '?'}</li>`).join('')}</ul>`;
     }
-    const qImg = type !== 'image' && q.img && hasImage(q.img) ? `<img class="pv-img" src="${imageUrl(q.img)}" alt="">` : '';
+    const qImg = type !== 'image' && q.img && hasImage(q.img)
+        ? `<img class="pv-img ${type === 'reveal' && !reveal ? 'pv-blur' : ''}" src="${imageUrl(q.img)}" alt="">` : '';
     const answer = QF.answerText(q, type);
     const answerBlock = reveal ? `
         <div class="pv-answer">
@@ -1019,6 +1125,9 @@ function phoneMockHtml(q, type) {
     if (type === 'qcm') return `<div class="ph-choices">${q.choices.map((c, i) => c.text.trim() ? `<span class="pv-choice c${i}"><span class="choice-letter">${CHOICE_LETTERS[i]}</span>${esc(c.text)}</span>` : '').join('')}</div>`;
     if (type === 'truefalse') return '<div class="ph-choices"><span class="pv-choice c2">Vrai</span><span class="pv-choice c3">Faux</span></div>';
     if (type === 'estimate') return `<div class="ph-estimate"><span class="ph-input">…</span>${q.unit ? `<span>${esc(q.unit)}</span>` : ''}</div><span class="ph-btn">Valider</span>`;
+    if (type === 'text') return '<div class="ph-estimate"><span class="ph-input">Votre réponse</span></div><span class="ph-btn">Valider</span>';
+    if (type === 'order') return `<span class="ph-note">Toucher les éléments dans l'ordre</span><div class="ph-choices">${q.items.filter(s => s.trim()).map(s => `<span class="pv-choice c1">${esc(s)}</span>`).reverse().join('')}</div><span class="ph-btn">Valider</span>`;
+    if (type === 'match') return `<div class="ph-choices">${q.pairs.filter(p => p.left.trim()).map(p => `<span class="pv-choice c0">${esc(p.left)} → …</span>`).join('')}</div><span class="ph-btn">Valider</span>`;
     if (type === 'image') {
         if (q.variant === 'grid') {
             const g = q.grid;
@@ -1149,6 +1258,45 @@ const ACTIONS = {
         renderMain();
     },
     'q-preview': el => showPreview(el.dataset.id),
+    'q-test': el => { const f = findQuestion(el.dataset.id); if (f) testQuiz(f.round.id, f.q.id); },
+
+    // Listes d'une question : éléments à ordonner (« items ») ou paires (« pairs »)
+    'seq-add': el => {
+        const q = findQuestion(el.dataset.id).q;
+        const list = q[el.dataset.list];
+        if (el.dataset.list === 'items' && list.length < 8) list.push('');
+        if (el.dataset.list === 'pairs' && list.length < 6) list.push({ left: '', right: '' });
+        touch();
+        rerenderCard(q.id);
+        const inputs = document.querySelectorAll(`#card-${q.id} .seq-row input`);
+        if (inputs.length) inputs[el.dataset.list === 'pairs' ? inputs.length - 2 : inputs.length - 1].focus();
+    },
+    'seq-del': el => {
+        const q = findQuestion(el.dataset.id).q;
+        const list = q[el.dataset.list];
+        if (list.length > 2) list.splice(Number(el.dataset.i), 1);
+        touch();
+        rerenderCard(q.id);
+    },
+    'seq-move': el => {
+        const q = findQuestion(el.dataset.id).q;
+        if (moveItem(q[el.dataset.list], Number(el.dataset.i), Number(el.dataset.delta))) { touch(); rerenderCard(q.id); }
+    },
+    'media-pick': el => {
+        pendingMediaTarget = el.dataset.id;
+        const input = $('#media-input');
+        input.value = '';
+        input.click();
+    },
+    'media-remove': el => {
+        const q = findQuestion(el.dataset.id).q;
+        q.media = null;
+        touch();
+        rerenderCard(q.id);
+    },
+    'library': el => openLibrary(el.dataset.id),
+    'library-import': () => importFromLibrary(),
+    'print': el => printQuiz(el.dataset.answers === '1'),
     'preview-reveal': () => showPreview(previewState.qid, !previewState.reveal),
     'preview-nav': el => {
         const f = findQuestion(previewState.qid);
@@ -1296,6 +1444,7 @@ function readInput(el) {
             return n == null ? null : (Number.isNaN(n) ? undefined : n);
         }
         case 'pct': return Number(v) / 100;
+        case 'lines': return v.split('\n').map(s => s.trim()).filter(Boolean);
         default: return v;
     }
 }
@@ -1398,6 +1547,28 @@ $('#image-input').addEventListener('change', e => {
     const file = e.target.files[0];
     if (file && pendingImageTarget) setImageFromFile(pendingImageTarget, file);
 });
+
+// Son / vidéo
+let pendingMediaTarget = null;
+$('#media-input').addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (file && pendingMediaTarget) setMediaFromFile(pendingMediaTarget, file);
+});
+
+async function setMediaFromFile(qid, file) {
+    const found = findQuestion(qid);
+    if (!found) return;
+    const ext = QF.extOf(file.name || '');
+    if (!QF.MEDIA_TYPES[ext]) { showToast('Format non pris en charge (MP3, OGG, WAV, M4A, MP4, WebM).', 'error'); return; }
+    if (file.size > 30 * 1024 * 1024) { showToast('Fichier trop lourd (30 Mo maximum) : raccourcissez-le ou compressez-le.', 'error'); return; }
+    const path = `media/${QF.uid('m')}.${ext}`;
+    const blob = new Blob([file], { type: QF.MEDIA_TYPES[ext] });
+    state.images.set(path, { blob, url: URL.createObjectURL(blob) });
+    found.q.media = path;
+    touch();
+    rerenderCard(qid);
+    showToast(`Fichier ajouté (${QF.formatBytes(blob.size)}).`, 'ok');
+}
 
 async function setImageFromFile(target, file) {
     const obj = scopeObject(target.scope, target.id);
@@ -1607,7 +1778,8 @@ const ICON = {
     eye: svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
     image: svg('<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/>'),
     open: svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
-    star: svg('<path d="M12 2c.9 7.2 4.8 9.1 10 10-5.2.9-9.1 2.8-10 10-.9-7.2-4.8-9.1-10-10 5.2-.9 9.1-2.8 10-10z"/>')
+    star: svg('<path d="M12 2c.9 7.2 4.8 9.1 10 10-5.2.9-9.1 2.8-10 10-.9-7.2-4.8-9.1-10-10 5.2-.9 9.1-2.8 10-10z"/>'),
+    play: svg('<path d="M8 5.5v13l11-6.5z"/>')
 };
 
 // =====================================================================
@@ -1619,3 +1791,164 @@ const ICON = {
     if (restored) setSaveStatus('saved');
     else $('#save-status').textContent = '';
 })();
+
+// =====================================================================
+// Bibliothèque : reprendre des questions d'anciens quiz (.zip)
+// =====================================================================
+let library = null;   // { roundId, quiz, images, rows: [{ q, label, theme }] }
+
+function openLibrary(roundId) {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.zip,application/zip';
+    input.multiple = true;
+    input.addEventListener('change', () => loadLibrary(roundId, [...input.files]));
+    input.click();
+}
+
+async function loadLibrary(roundId, files) {
+    const round = findRound(roundId);
+    if (!round || !files.length) return;
+    const rows = [];
+    const images = new Map();
+    for (const file of files) {
+        try {
+            const { quiz, images: imgs } = await QF.readQuizZip(file);
+            imgs.forEach((blob, path) => images.set(file.name + '|' + path, blob));
+            quiz.rounds.filter(r => r.type === round.type).forEach(r => {
+                if (r.themes) r.themes.forEach(t => t.questions.forEach(q => rows.push({ q, src: file.name, theme: t.name, from: r.title })));
+                else r.questions.forEach(q => rows.push({ q, src: file.name, theme: null, from: r.title }));
+            });
+        } catch (e) {
+            showToast(`${file.name} : ${e.message}`, 'error');
+        }
+    }
+    if (!rows.length) {
+        showToast(`Aucune question de type « ${TYPES[round.type].label} » dans ce(s) fichier(s).`, 'error');
+        return;
+    }
+    // Questions déjà présentes (même texte) : décochées par défaut
+    const existing = new Set(QF.roundQuestions(round).map(q => QF.plainText(q.q).trim().toLowerCase()));
+    library = { roundId, rows, images };
+    const list = rows.map((r, i) => {
+        const dup = existing.has(QF.plainText(r.q.q).trim().toLowerCase());
+        return `
+        <label class="lib-row ${dup ? 'dup' : ''}">
+            <input type="checkbox" data-lib="${i}" ${dup ? '' : 'checked'}>
+            <span class="lib-text">${esc(QF.plainText(r.q.q)) || '<i>(vide)</i>'}
+                <small>${esc(QF.plainText(QF.answerText(r.q, round.type)))}${r.theme ? ' · thème ' + esc(r.theme) : ''} · ${esc(r.from || r.src)}${dup ? ' · déjà dans la manche' : ''}</small></span>
+        </label>`;
+    }).join('');
+    openModal(`
+        <h2>Importer des questions</h2>
+        <p class="muted">${plural(rows.length, 'question')} de type « ${TYPES[round.type].label} » trouvée${rows.length > 1 ? 's' : ''}. Cochez celles à ajouter à « ${esc(round.title)} ».</p>
+        <div class="lib-tools"><button class="btn btn-ghost btn-xs" onclick="document.querySelectorAll('[data-lib]').forEach(c => c.checked = true)">Tout cocher</button>
+            <button class="btn btn-ghost btn-xs" onclick="document.querySelectorAll('[data-lib]').forEach(c => c.checked = false)">Tout décocher</button></div>
+        <div class="lib-list">${list}</div>
+        <div class="modal-actions">
+            <button class="btn btn-ghost" data-act="modal-close">Annuler</button>
+            <button class="btn btn-primary" data-act="library-import">Ajouter la sélection</button>
+        </div>`, { wide: true });
+}
+
+function importFromLibrary() {
+    if (!library) return;
+    const round = findRound(library.roundId);
+    if (!round) { closeModal(); return; }
+    const picked = [...document.querySelectorAll('[data-lib]:checked')].map(c => library.rows[Number(c.dataset.lib)]);
+    let n = 0;
+    picked.forEach(r => {
+        const q = QF.normalizeQuestion(QF.clone(r.q), round.type);
+        q.id = QF.uid('q');
+        // Images et sons : copiés sous un nouveau nom (pas de collision avec ceux du quiz)
+        ['img', 'imgAnswer', 'phoneImg', 'media'].forEach(field => {
+            if (!q[field]) return;
+            const blob = library.images.get(r.src + '|' + q[field]);
+            if (!blob) { q[field] = null; return; }
+            const ext = QF.extOf(q[field]);
+            const path = `${QF.isMediaPath(q[field]) ? 'media' : 'images'}/${QF.uid(QF.isMediaPath(q[field]) ? 'm' : 'i')}.${ext}`;
+            state.images.set(path, { blob, url: URL.createObjectURL(blob) });
+            q[field] = path;
+        });
+        if (round.themes) {
+            const name = r.theme || 'Importé';
+            let theme = round.themes.find(t => t.name.trim().toLowerCase() === name.trim().toLowerCase());
+            if (!theme) { theme = QF.newTheme(name); round.themes.push(theme); }
+            theme.questions.push(q);
+        } else {
+            round.questions.push(q);
+        }
+        n++;
+    });
+    library = null;
+    closeModal();
+    if (!n) return;
+    touch();
+    renderAll();
+    showToast(`${plural(n, 'question')} ajoutée${n > 1 ? 's' : ''}.`, 'ok');
+}
+
+// =====================================================================
+// Fiche à imprimer (questions, avec ou sans les réponses)
+// =====================================================================
+function printQuiz(withAnswers) {
+    closeModal();
+    const quiz = state.quiz;
+    const blocks = quiz.rounds.map((round, ri) => {
+        const t = TYPES[round.type];
+        const qHtml = (q, i) => {
+            let extra = '';
+            if (round.type === 'qcm') extra = `<ol class="pr-choices" type="A">${q.choices.filter(c => c.text.trim()).map(c => `<li class="${withAnswers && c.correct ? 'ok' : ''}">${esc(c.text)}</li>`).join('')}</ol>`;
+            if (round.type === 'order') extra = `<p class="pr-items">${esc(q.items.filter(s => s.trim()).slice().sort().join(' · '))}</p>`;
+            if (round.type === 'match') extra = `<p class="pr-items">${esc(q.pairs.map(p => p.left).filter(Boolean).join(' · '))} ⟷ ${esc(q.pairs.map(p => p.right).filter(Boolean).slice().sort().join(' · '))}</p>`;
+            const pts = QF.questionPoints(q);
+            const ans = round.type === 'image' && q.variant === 'grid'
+                ? 'Case(s) ' + q.grid.cells.map(i => cellLabel(i, q.grid.cols)).join(', ') + (q.a ? ' · ' + q.a : '')
+                : QF.answerText(q, round.type);
+            return `
+                <li class="pr-q">
+                    <div class="pr-head"><span>${TYPES[round.type].plainText ? esc(q.q) : QF.formatText(q.q)}</span><small>${pts} pt${pts > 1 ? 's' : ''}</small></div>
+                    ${extra}
+                    ${withAnswers ? `<p class="pr-a"><b>Réponse :</b> ${esc(ans) || '—'}${q.d ? `<br><span class="pr-d">${QF.formatText(q.d)}</span>` : ''}</p>` : '<div class="pr-blank"></div>'}
+                </li>`;
+        };
+        const body = round.themes
+            ? round.themes.map(th => `<h3>${esc(th.name)}</h3><ol>${th.questions.map(qHtml).join('')}</ol>`).join('')
+            : `<ol>${round.questions.map(qHtml).join('')}</ol>`;
+        return `<section><h2>Manche ${ri + 1} · ${esc(round.title || t.label)} <small>${t.label}</small></h2>${body}</section>`;
+    }).join('');
+    const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>${esc(quiz.meta.title || 'Quiz')}${withAnswers ? ' · réponses' : ''}</title>
+<style>
+body { font: 11pt/1.4 Georgia, serif; color: #111; margin: 1.5cm; }
+h1 { font-size: 20pt; margin: 0 0 0.2em; } .meta { color: #555; margin: 0 0 1.5em; }
+h2 { font-size: 14pt; border-bottom: 2px solid #191631; padding-bottom: 0.2em; margin-top: 1.6em; } h2 small { font-weight: normal; color: #666; font-size: 10pt; }
+h3 { font-size: 12pt; margin: 1em 0 0.3em; }
+ol { padding-left: 1.6em; } .pr-q { margin: 0 0 0.9em; break-inside: avoid; }
+.pr-head { display: flex; justify-content: space-between; gap: 1em; } .pr-head small { color: #666; white-space: nowrap; }
+.pr-choices { margin: 0.3em 0; } .pr-choices li.ok { font-weight: bold; text-decoration: underline; }
+.pr-items { margin: 0.3em 0; color: #333; } .pr-a { margin: 0.3em 0 0; } .pr-d { color: #555; font-size: 10pt; }
+.pr-blank { border-bottom: 1px dotted #999; height: 1.6em; }
+@media print { body { margin: 0; } }
+</style></head><body>
+<h1>${esc(quiz.meta.title || 'Quiz')}</h1>
+<p class="meta">${quiz.meta.author ? esc(quiz.meta.author) + ' · ' : ''}${plural(QF.countQuestions(quiz), 'question')}${withAnswers ? ' · avec les réponses' : ''}</p>
+${blocks}
+<script>window.onload = () => setTimeout(() => window.print(), 300);<\/script>
+</body></html>`;
+    const win = window.open('', '_blank');
+    if (!win) { alert('Autorisez les fenêtres pop-up pour imprimer.'); return; }
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+}
+
+function showPrintChoice() {
+    openModal(`
+        <h2>Imprimer le quiz</h2>
+        <p class="muted">Une fiche pour l'animateur (avec les réponses), ou une feuille de questions à distribuer.</p>
+        <div class="modal-actions">
+            <button class="btn btn-ghost" data-act="modal-close">Annuler</button>
+            <button class="btn btn-secondary" data-act="print" data-answers="0">Sans les réponses</button>
+            <button class="btn btn-primary" data-act="print" data-answers="1">Avec les réponses</button>
+        </div>`);
+}

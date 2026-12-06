@@ -11,6 +11,16 @@ let themeSending = false;
 // Quiz personnalisé, écran de réponse (key : ce qui est affiché, pour ne pas tout redessiner à chaque message identique)
 let askState = { key: null, qid: null, kind: null, value: null, sending: false, zoom: 1, sendTimer: null };
 
+// Fonctions activées par l'écran de jeu (réactions, jokers)
+let features = { reactions: false, jokers: false };
+// Dernière image reçue pour une question (l'écran ne l'envoie qu'une fois par téléphone)
+let askImgCache = { ref: null, src: null };
+const AVATAR_KEY = 'qpa_avatar';
+const REACTIONS = ['👏', '🔥', '😮', '😂', '🤯', '❤️'];
+let lastReactionAt = 0;
+// Mode « Chacun pour soi » (quiz personnalisé) : on parle de joueur, pas d'équipe
+const SOLO = new URLSearchParams(window.location.search).get('mode') === 'solo';
+
 // Minuteur de la question (compté localement entre deux messages de l'écran)
 const bzTimer = { total: 0, remaining: 0, running: false, deadline: 0, expired: false, handle: null };
 // Temps pour répondre après un buzz (prioritaire sur le minuteur de la question)
@@ -27,6 +37,9 @@ function getPlayerId() {
 window.onload = function() {
     const codeParam = new URLSearchParams(window.location.search).get('code');
     const saved = storageGet(SESSION_KEY);
+    applySoloWording();
+    renderAvatarPicker();
+    renderReactionBar();
 
     // Session précédente sur le même salon : on rejoint automatiquement
     if (saved && saved.code && saved.teamName && (!codeParam || codeParam === saved.code)) {
@@ -41,6 +54,81 @@ window.onload = function() {
         document.getElementById('team-input').focus();
     }
 };
+
+function applySoloWording() {
+    if (!SOLO) return;
+    document.querySelector('label[for="team-input"]').textContent = 'Votre prénom';
+    document.getElementById('team-input').placeholder = 'Camille';
+    document.getElementById('btn-leave').textContent = 'Changer de nom';
+}
+
+// Choix de l'avatar (gardé pour les prochaines parties ; l'écran en donne un autre s'il est déjà pris)
+function renderAvatarPicker() {
+    const list = document.getElementById('avatar-list');
+    if (!list) return;
+    let current = storageGet(AVATAR_KEY);
+    if (!AVATARS.includes(current)) current = null;
+    list.innerHTML = '';
+    [null, ...AVATARS].forEach(a => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'avatar-btn' + (a === current ? ' selected' : '');
+        b.textContent = a || '🎲';
+        b.title = a ? 'Choisir ' + a : 'Au hasard';
+        b.setAttribute('aria-pressed', a === current ? 'true' : 'false');
+        b.addEventListener('click', () => {
+            if (a) storageSet(AVATAR_KEY, a); else storageRemove(AVATAR_KEY);
+            renderAvatarPicker();
+        });
+        list.appendChild(b);
+    });
+}
+
+// Barre de réactions (emojis qui s'affichent sur l'écran de jeu)
+function renderReactionBar() {
+    const bar = document.getElementById('react-bar');
+    if (!bar) return;
+    bar.innerHTML = '';
+    REACTIONS.forEach((e, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'react-btn';
+        b.textContent = e;
+        b.setAttribute('aria-label', 'Réaction ' + e);
+        b.addEventListener('click', () => {
+            const now = Date.now();
+            if (!client || now - lastReactionAt < 1500) return;
+            lastReactionAt = now;
+            client.send({ type: 'react', e: i });
+            b.classList.remove('sent'); void b.offsetWidth; b.classList.add('sent');
+            if (navigator.vibrate) navigator.vibrate(10);
+        });
+        bar.appendChild(b);
+    });
+    updateReactionBar();
+}
+
+function updateReactionBar() {
+    const bar = document.getElementById('react-bar');
+    if (bar) bar.hidden = !features.reactions || !joined;
+}
+
+function useJoker(kind) {
+    if (!client) return;
+    const msg = { type: 'joker', kind };
+    if (kind === 'fifty') msg.qid = askState.qid;
+    if (client.send(msg)) {
+        document.querySelectorAll('.joker-btn').forEach(b => { b.disabled = true; });
+        if (navigator.vibrate) navigator.vibrate([20, 40, 20]);
+    }
+}
+
+function setSecondChance(on) {
+    const b = document.getElementById('btn-joker-second');
+    if (!b) return;
+    b.hidden = !on;
+    b.disabled = false;
+}
 
 function joinGame() {
     const code = document.getElementById('code-input').value.trim();
@@ -63,7 +151,7 @@ function startSession(code, teamName) {
 
     client = createReconnectingClient({
         code,
-        onOpen: () => client.send({ type: 'join', teamName: myTeamName, playerId: getPlayerId() }),
+        onOpen: () => client.send({ type: 'join', teamName: myTeamName, playerId: getPlayerId(), emoji: storageGet(AVATAR_KEY) || null, v: APP_VERSION }),
         onData: handleData,
         onStatus: updateConnectionBadge
     });
@@ -79,6 +167,8 @@ function leaveGame() {
 function resetToLogin(errorMessage) {
     if (client) { client.stop(); client = null; }
     joined = false;
+    updateReactionBar();
+    setSecondChance(false);
     storageRemove(SESSION_KEY);
     document.body.className = '';
     handleTimer({ total: 0 });
@@ -126,14 +216,19 @@ function updateConnectionBadge(status) {
 function handleData(data) {
     if (!data || typeof data !== 'object') return;
 
+    // Bouton « deuxième chance » : seulement tant que l'écran le propose
+    if (['lock', 'unlock', 'listen', 'ask', 'ask_result', 'choose_theme', 'podium_result'].includes(data.type)) setSecondChance(data.type === 'lock' && data.joker === 'second');
+
     if (data.type === 'joined') {
         joined = true;
+        if (data.v) checkAppVersion(data.v);
+        updateReactionBar();
         if (typeof data.teamName === 'string') {
             myTeamName = data.teamName; // Nom officiel (orthographe de l'écran)
             const saved = storageGet(SESSION_KEY);
             if (saved) storageSet(SESSION_KEY, { ...saved, teamName: myTeamName });
         }
-        document.getElementById('my-team-name').innerText = myTeamName;
+        document.getElementById('my-team-name').innerText = (typeof data.emoji === 'string' ? data.emoji + ' ' : '') + myTeamName;
         document.getElementById('login-screen').style.display = 'none';
         if (document.getElementById('podium-screen').style.display !== 'flex') {
             document.getElementById('buzzer-screen').style.display = 'flex';
@@ -150,7 +245,17 @@ function handleData(data) {
     else if (data.type === 'choose_theme') {
         renderThemeChoice(data);
     }
+    else if (data.type === 'features') {
+        features = { reactions: !!data.reactions, jokers: !!data.jokers };
+        updateReactionBar();
+    }
+    else if (data.type === 'recap') {
+        renderRecap(Array.isArray(data.items) ? data.items : []);
+    }
     else if (data.type === 'ask') {
+        // Image déjà reçue pour cette question : l'écran ne la renvoie pas
+        if (typeof data.img === 'string' && data.imgRef) askImgCache = { ref: data.imgRef, src: data.img };
+        else if (data.imgRef && askImgCache.ref === data.imgRef) data.img = askImgCache.src;
         renderAsk(data);
     }
     else if (data.type === 'ask_result') {
@@ -400,7 +505,7 @@ btnBuzz.addEventListener('mousedown', triggerBuzz);
 // ---------------------------------------------------------------------------
 // Quiz personnalisé : questions où chacun répond sur son téléphone
 // ---------------------------------------------------------------------------
-const ASK_KINDS = { qcm: 'QCM', truefalse: 'Vrai ou faux', estimate: 'Estimation', image: "Placer sur l'image" };
+const ASK_KINDS = { qcm: 'QCM', truefalse: 'Vrai ou faux', estimate: 'Estimation', image: "Placer sur l'image", order: "Remettre dans l'ordre", match: 'Associer', text: 'Réponse libre' };
 
 function askEl(tag, cls, text) {
     const el = document.createElement(tag);
@@ -423,7 +528,7 @@ function renderAsk(data) {
     showMainScreen('ask');
     if (document.getElementById('ask-screen').style.display !== 'flex') return;
     const status = data.answered ? 'answered' : (data.closed ? 'closed' : 'open');
-    const key = [data.qid, status, data.img ? 1 : 0].join('|');
+    const key = [data.qid, status, data.img ? 1 : 0, Array.isArray(data.choices) ? data.choices.length : 0, data.joker || ''].join('|');
     if (askState.key === key) return;   // Rien de nouveau : on garde la sélection en cours
     if (askState.qid !== data.qid) { askState.value = null; askState.zoom = 1; }
     askState.key = key;
@@ -460,6 +565,12 @@ function renderAsk(data) {
             list.appendChild(b);
         });
         body.appendChild(list);
+        if (data.joker === 'fifty') {
+            const j = askEl('button', 'btn btn-ghost joker-btn', '🃏 Joker 50/50');
+            j.type = 'button';
+            j.addEventListener('click', () => { if (confirm('Utiliser votre joker 50/50 ? (une seule fois par partie)')) useJoker('fifty'); });
+            body.appendChild(j);
+        }
     } else if (data.kind === 'truefalse') {
         const list = askEl('div', 'ask-choices ask-tf');
         [[true, 'Vrai', 'c2'], [false, 'Faux', 'c3']].forEach(([v, label, c]) => {
@@ -495,8 +606,9 @@ function renderAsk(data) {
         setTimeout(() => input.focus(), 50);
     } else if (data.kind === 'image' && data.variant === 'grid' && data.grid) {
         const { rows, cols } = data.grid;
-        const grid = askEl('div', 'ask-grid');
+        const grid = askEl('div', 'ask-grid' + (data.img ? ' on-image' : ''));
         grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+        if (data.img) grid.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
         const btn = askEl('button', 'btn btn-primary btn-block btn-lg', 'Valider');
         btn.type = 'button';
         btn.disabled = askState.value == null;
@@ -512,7 +624,40 @@ function renderAsk(data) {
             grid.appendChild(cell);
         }
         btn.addEventListener('click', () => { if (askState.value != null) sendAskAnswer(askState.value, btn); });
-        body.append(askEl('p', 'ask-note', "Choisissez la case sur l'écran, puis validez."), grid, btn);
+        if (data.img) {
+            // Image allégée sous la grille : les cases se choisissent directement dessus
+            const board = askEl('div', 'ask-grid-board');
+            const img = askEl('img');
+            img.alt = '';
+            img.src = data.img;
+            img.draggable = false;
+            board.append(img, grid);
+            body.append(askEl('p', 'ask-note', 'Touchez la bonne case, puis validez.'), board, btn);
+        } else {
+            body.append(askEl('p', 'ask-note', "Choisissez la case sur l'écran, puis validez."), grid, btn);
+        }
+    } else if (data.kind === 'order' && Array.isArray(data.items)) {
+        renderAskOrder(body, data.items);
+    } else if (data.kind === 'match' && Array.isArray(data.left) && Array.isArray(data.right)) {
+        renderAskMatch(body, data.left, data.right);
+    } else if (data.kind === 'text') {
+        const input = askEl('input', 'field ask-text');
+        input.type = 'text';
+        input.maxLength = 100;
+        input.autocomplete = 'off';
+        input.autocapitalize = 'off';
+        input.spellcheck = false;
+        input.placeholder = 'Votre réponse';
+        input.enterKeyHint = 'send';
+        const btn = askEl('button', 'btn btn-primary btn-block btn-lg', 'Valider');
+        btn.type = 'button';
+        btn.disabled = true;
+        input.addEventListener('input', () => { btn.disabled = !input.value.trim(); });
+        const submit = () => { if (input.value.trim()) sendAskAnswer(input.value.trim(), btn); };
+        input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
+        btn.addEventListener('click', submit);
+        body.append(input, btn);
+        setTimeout(() => input.focus(), 50);
     } else if (data.kind === 'image') {
         if (!data.img) {
             body.append(askEl('p', 'ask-note', "Chargement de l'image…"));
@@ -520,6 +665,73 @@ function renderAsk(data) {
         }
         renderAskPin(body, data.img);
     }
+}
+
+// Remettre dans l'ordre : on touche les éléments dans l'ordre voulu (toucher un élément classé le retire)
+function renderAskOrder(body, items) {
+    if (!Array.isArray(askState.value)) askState.value = [];
+    const placed = askEl('ol', 'ask-order-placed');
+    const pool = askEl('div', 'ask-order-pool');
+    const btn = askEl('button', 'btn btn-primary btn-block btn-lg', 'Valider');
+    btn.type = 'button';
+    const reset = askEl('button', 'btn btn-ghost', 'Recommencer');
+    reset.type = 'button';
+    const draw = () => {
+        const chosen = askState.value;
+        placed.innerHTML = '';
+        pool.innerHTML = '';
+        chosen.forEach(i => {
+            const it = items.find(x => x.i === i);
+            const li = askEl('li', 'ask-order-item placed');
+            const b = askEl('button', null, it ? it.text : '?');
+            b.type = 'button';
+            b.addEventListener('click', () => { askState.value = chosen.filter(x => x !== i); draw(); });
+            li.appendChild(b);
+            placed.appendChild(li);
+        });
+        items.filter(it => !chosen.includes(it.i)).forEach(it => {
+            const b = askEl('button', 'ask-order-item', it.text);
+            b.type = 'button';
+            b.addEventListener('click', () => { askState.value = chosen.concat(it.i); draw(); if (navigator.vibrate) navigator.vibrate(10); });
+            pool.appendChild(b);
+        });
+        placed.hidden = !chosen.length;
+        btn.disabled = chosen.length !== items.length;
+        reset.hidden = !chosen.length;
+    };
+    btn.addEventListener('click', () => { if (askState.value.length === items.length) sendAskAnswer(askState.value.slice(), btn); });
+    reset.addEventListener('click', () => { askState.value = []; draw(); });
+    body.append(askEl('p', 'ask-note', 'Touchez les éléments du premier au dernier.'), placed, pool, btn, reset);
+    draw();
+}
+
+// Associer : pour chaque élément de gauche, choisir son partenaire
+function renderAskMatch(body, left, right) {
+    if (!Array.isArray(askState.value) || askState.value.length !== left.length) askState.value = left.map(() => null);
+    const list = askEl('div', 'ask-match');
+    const btn = askEl('button', 'btn btn-primary btn-block btn-lg', 'Valider');
+    btn.type = 'button';
+    const update = () => { btn.disabled = askState.value.some(v => v == null); };
+    left.forEach((label, li) => {
+        const row = askEl('label', 'ask-match-row');
+        row.appendChild(askEl('span', 'ask-match-left', label));
+        const sel = askEl('select', 'field ask-match-select');
+        const none = askEl('option', null, 'Choisir…');
+        none.value = '';
+        sel.appendChild(none);
+        right.forEach(r => {
+            const o = askEl('option', null, r.text);
+            o.value = String(r.i);
+            if (askState.value[li] === r.i) o.selected = true;
+            sel.appendChild(o);
+        });
+        sel.addEventListener('change', () => { askState.value[li] = sel.value === '' ? null : Number(sel.value); update(); });
+        row.appendChild(sel);
+        list.appendChild(row);
+    });
+    btn.addEventListener('click', () => { if (askState.value.every(v => v != null)) sendAskAnswer(askState.value.slice(), btn); });
+    body.append(list, btn);
+    update();
 }
 
 // Placer une épingle : toucher l'image, zoom pour plus de précision, puis valider
@@ -595,10 +807,38 @@ function sendAskAnswer(value, btn) {
     }, 4000);
 }
 
+// Fin de partie : rappel de chaque question, de la réponse et du résultat de l'équipe
+function renderRecap(items) {
+    const box = document.getElementById('recap');
+    if (!box) return;
+    box.innerHTML = '';
+    box.hidden = !items.length;
+    if (!items.length) return;
+    const good = items.filter(i => i.r === 'ok').length;
+    const head = askEl('div', 'recap-head');
+    head.append(askEl('span', 'eyebrow', 'Votre partie'), askEl('strong', null, `${good} bonne${good > 1 ? 's' : ''} réponse${good > 1 ? 's' : ''} sur ${items.length}`));
+    box.appendChild(head);
+    const list = askEl('ol', 'recap-list');
+    items.forEach(it => {
+        const li = askEl('li', 'recap-item ' + (it.r === 'ok' ? 'ok' : it.r === 'ko' ? 'ko' : 'none'));
+        const det = document.createElement('details');
+        const sum = document.createElement('summary');
+        sum.append(askEl('span', 'recap-mark', it.r === 'ok' ? '✓' : it.r === 'ko' ? '✗' : '•'), askEl('span', 'recap-q', String(it.q || '')));
+        if (it.p > 0) sum.append(askEl('b', 'recap-pts', '+' + it.p));
+        det.appendChild(sum);
+        if (it.a) det.appendChild(askEl('p', 'recap-a', 'Réponse : ' + it.a));
+        if (it.d) det.appendChild(askEl('p', 'recap-d', String(it.d)));
+        li.appendChild(det);
+        list.appendChild(li);
+    });
+    box.appendChild(list);
+}
+
 function renderAskResult(data) {
     showMainScreen('ask');
     if (document.getElementById('ask-screen').style.display !== 'flex') return;
-    const key = data.qid + '|result';
+    // Les points font partie de la clé : une correction du maître du jeu redessine le résultat
+    const key = [data.qid, 'result', data.points, data.correct ? 1 : 0].join('|');
     if (askState.key === key) return;
     askState.key = key;
     askState.sending = false;

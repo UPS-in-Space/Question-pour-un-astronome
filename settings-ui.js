@@ -1,0 +1,265 @@
+// settings-ui.js : liste des paramètres et panneau d'affichage, communs à l'écran de jeu et à la télécommande.
+// ---------------------------------------------------------------------------
+// Pas de champ à taper : boutons − / + (maintenir pour aller vite), interrupteurs et choix à
+// boutons. Les valeurs restent toujours dans leurs limites, et les réglages qui fixent la
+// partie (nombre de questions) sont verrouillés une fois la partie lancée.
+// ---------------------------------------------------------------------------
+'use strict';
+
+const SETTINGS_SCHEMA = [
+    {
+        id: 'game', title: 'Nombre de questions', baseOnly: true, lockedInGame: true,
+        note: 'Quiz de base uniquement (un quiz personnalisé a ses propres questions). Fixé au lancement de la partie.',
+        items: [
+            { key: 'p1', label: 'Qualifications', type: 'stepper', min: 1, max: 100, def: 15, unit: 'questions' },
+            { key: 'p2', label: 'À la carte, par thème', type: 'stepper', min: 1, max: 100, def: 5, unit: 'questions' },
+            { key: 'p2max', label: 'À la carte, au total', type: 'stepper', min: 1, max: 300, def: 30, step: 5, unit: 'questions',
+              hint: "Avec beaucoup d'équipes, chaque thème a moins de questions pour garder une partie courte." },
+            { key: 'p3', label: 'Jeu décisif', type: 'stepper', min: 1, max: 100, def: 5, unit: 'questions' }
+        ]
+    },
+    {
+        id: 'time', title: 'Temps', note: "S'applique à partir de la question suivante.",
+        items: [
+            { key: 'timer', label: 'Pour buzzer', type: 'stepper', min: 0, max: 120, def: 20, step: 5, unit: 's', zero: 'Sans minuteur' },
+            { key: 'stealTimer', label: 'Pour voler (À la carte)', type: 'stepper', min: 0, max: 120, def: 10, step: 5, unit: 's', zero: 'Sans minuteur' },
+            { key: 'answerTime', label: 'Pour répondre après un buzz', type: 'stepper', min: 3, max: 30, def: 5, unit: 's' }
+        ]
+    },
+    {
+        id: 'buzz', title: 'Règles',
+        items: [
+            { key: 'falseStart', label: 'Faux départ', type: 'choice', def: 0, options: [[0, 'Désactivé'], [1, 'Doux'], [2, 'Strict']],
+              hint: "Les buzzers s'ouvrent après le temps de lecture de la question. Doux : 2 s de pénalité. Strict : bloqué pour la question." },
+            { key: 'jokers', label: 'Jokers', type: 'toggle', def: 0,
+              hint: "Chaque équipe a un 50/50 (QCM) et une deuxième chance (après une erreur au buzzer), à utiliser depuis son téléphone." }
+        ]
+    },
+    {
+        id: 'ambiance', title: 'Ambiance',
+        items: [
+            { key: 'sound', label: 'Effets sonores', type: 'toggle', def: 1, hint: "Sur l'écran de jeu. Touche M : couper / remettre le son." },
+            { key: 'volume', label: 'Volume', type: 'stepper', min: 10, max: 100, def: 70, step: 10, unit: '%', dependsOn: 'sound' },
+            { key: 'reactions', label: 'Réactions des joueurs', type: 'toggle', def: 1,
+              hint: "Les téléphones peuvent envoyer des emojis qui s'affichent un instant sur l'écran." }
+        ]
+    },
+    {
+        id: 'stand', title: 'Mode stand',
+        items: [
+            { key: 'stand', label: 'Partie automatique', type: 'toggle', def: 0, confirm: true,
+              hint: "Sans animateur (stand, exposition) : tout s'enchaîne seul et la partie recommence à la fin. Seules les questions auxquelles on répond sur le téléphone donnent des points." }
+        ]
+    }
+];
+
+const SETTINGS_ITEMS = SETTINGS_SCHEMA.flatMap(s => s.items.map(it => Object.assign({ section: s }, it)));
+const SETTING_KEYS = SETTINGS_ITEMS.map(it => it.key);
+
+function settingDefaults() {
+    const out = {};
+    SETTINGS_ITEMS.forEach(it => { out[it.key] = it.def; });
+    return out;
+}
+
+// Valeur ramenée dans ses limites (undefined si illisible)
+function cleanSetting(key, value) {
+    const it = SETTINGS_ITEMS.find(i => i.key === key);
+    if (!it) return undefined;
+    const n = typeof value === 'boolean' ? (value ? 1 : 0) : parseInt(value, 10);
+    if (!Number.isFinite(n)) return undefined;
+    if (it.type === 'toggle') return n ? 1 : 0;
+    if (it.type === 'choice') return it.options.some(o => o[0] === n) ? n : undefined;
+    return Math.min(it.max, Math.max(it.min, n));
+}
+
+function settingValueText(it, v) {
+    if (it.type === 'stepper') return v === 0 && it.zero ? it.zero : v + (it.unit ? ' ' + it.unit : '');
+    if (it.type === 'choice') { const o = it.options.find(x => x[0] === v); return o ? o[1] : ''; }
+    return v ? 'Activé' : 'Désactivé';
+}
+
+// ---------------------------------------------------------------------------
+// Panneau
+// opts : { values, onChange(key, value), isLocked(section) → bool, isHidden(section) → bool, footer: Node }
+// ---------------------------------------------------------------------------
+function renderSettingsPanel(container, opts) {
+    const values = Object.assign(settingDefaults(), opts.values || {});
+    container.innerHTML = '';
+    container.classList.add('settings-panel');
+
+    const el = (tag, cls, text) => {
+        const e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (text != null) e.textContent = text;
+        return e;
+    };
+
+    SETTINGS_SCHEMA.forEach(section => {
+        if (opts.isHidden && opts.isHidden(section)) return;
+        const locked = !!(opts.isLocked && opts.isLocked(section));
+        const box = el('section', 'set-section' + (locked ? ' locked' : ''));
+        box.dataset.section = section.id;
+        const head = el('div', 'set-head');
+        head.append(el('h3', null, section.title));
+        if (locked) head.append(el('span', 'set-lock', '🔒 Partie lancée'));
+        box.append(head);
+
+        section.items.forEach(it => {
+            const v = values[it.key];
+            const off = it.dependsOn && !values[it.dependsOn];
+            const row = el('div', 'set-row' + (off ? ' dim' : ''));
+            row.dataset.key = it.key;
+            const label = el('div', 'set-label');
+            label.append(el('span', 'set-name', it.label));
+            if (it.hint) label.append(el('span', 'set-hint', it.hint));
+            row.append(label);
+
+            const disabled = locked || off;
+            const change = (nv) => {
+                const c = cleanSetting(it.key, nv);
+                if (c === undefined || c === values[it.key]) return;
+                values[it.key] = c;
+                opts.onChange(it.key, c);
+            };
+
+            if (it.type === 'stepper') {
+                const ctl = el('div', 'stepper');
+                const minus = el('button', 'step-btn', '−');
+                const plus = el('button', 'step-btn', '+');
+                const val = el('output', 'step-val', settingValueText(it, v));
+                [minus, plus].forEach(b => { b.type = 'button'; b.disabled = disabled; });
+                minus.setAttribute('aria-label', it.label + ' : moins');
+                plus.setAttribute('aria-label', it.label + ' : plus');
+                minus.disabled = disabled || v <= it.min;
+                plus.disabled = disabled || v >= it.max;
+                const step = it.step || 1;
+                const bump = dir => {
+                    const cur = values[it.key];
+                    // Avec un pas de 5 : 1 → 5 → 10 (on retombe sur les multiples)
+                    let next = dir > 0 ? Math.floor(cur / step) * step + step : Math.ceil(cur / step) * step - step;
+                    next = Math.min(it.max, Math.max(it.min, next));
+                    if (next === cur) return false;
+                    values[it.key] = next;
+                    val.textContent = settingValueText(it, next);
+                    minus.disabled = next <= it.min;
+                    plus.disabled = next >= it.max;
+                    return true;
+                };
+                // Appui maintenu : répétition, puis une seule mise à jour au relâchement
+                [[minus, -1], [plus, 1]].forEach(([b, dir]) => {
+                    let timer = null, delay = 0, moved = false;
+                    const stop = () => {
+                        if (timer === null && !moved) return;
+                        clearTimeout(timer); timer = null;
+                        if (moved) { moved = false; opts.onChange(it.key, values[it.key]); }
+                    };
+                    const tick = () => { if (bump(dir)) moved = true; else { stop(); return; } delay = Math.max(60, delay * 0.8); timer = setTimeout(tick, delay); };
+                    b.addEventListener('pointerdown', e => {
+                        if (b.disabled) return;
+                        e.preventDefault();
+                        if (b.setPointerCapture) try { b.setPointerCapture(e.pointerId); } catch (x) { }
+                        delay = 450;
+                        if (bump(dir)) moved = true;
+                        timer = setTimeout(tick, delay);
+                    });
+                    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => b.addEventListener(t, stop));
+                    // Clavier (Entrée / Espace)
+                    b.addEventListener('click', e => { if (e.detail === 0 && bump(dir)) opts.onChange(it.key, values[it.key]); });
+                });
+                ctl.append(minus, val, plus);
+                row.append(ctl);
+            } else if (it.type === 'choice') {
+                const seg = el('div', 'segmented');
+                seg.setAttribute('role', 'radiogroup');
+                seg.setAttribute('aria-label', it.label);
+                it.options.forEach(([ov, ol]) => {
+                    const b = el('button', 'seg-btn' + (ov === v ? ' active' : ''), ol);
+                    b.type = 'button';
+                    b.disabled = disabled;
+                    b.setAttribute('role', 'radio');
+                    b.setAttribute('aria-checked', ov === v ? 'true' : 'false');
+                    b.addEventListener('click', () => {
+                        change(ov);
+                        seg.querySelectorAll('.seg-btn').forEach(x => {
+                            const on = x === b;
+                            x.classList.toggle('active', on);
+                            x.setAttribute('aria-checked', on ? 'true' : 'false');
+                        });
+                    });
+                    seg.append(b);
+                });
+                row.append(seg);
+            } else if (it.type === 'toggle') {
+                const sw = el('button', 'switch' + (v ? ' on' : ''));
+                sw.type = 'button';
+                sw.disabled = disabled;
+                sw.setAttribute('role', 'switch');
+                sw.setAttribute('aria-checked', v ? 'true' : 'false');
+                sw.setAttribute('aria-label', it.label);
+                sw.append(el('span', 'switch-knob'));
+                const txt = el('span', 'switch-text', v ? 'Oui' : 'Non');
+                sw.append(txt);
+                let armed = 0;
+                sw.addEventListener('click', () => {
+                    const nv = values[it.key] ? 0 : 1;
+                    // Réglage important : il faut confirmer par un 2e appui dans les 4 s
+                    if (it.confirm && nv && Date.now() - armed > 4000) {
+                        armed = Date.now();
+                        txt.textContent = 'Confirmer ?';
+                        sw.classList.add('arming');
+                        setTimeout(() => { if (Date.now() - armed >= 3900) { sw.classList.remove('arming'); txt.textContent = values[it.key] ? 'Oui' : 'Non'; } }, 4000);
+                        return;
+                    }
+                    armed = 0;
+                    sw.classList.remove('arming');
+                    change(nv);
+                    sw.classList.toggle('on', !!nv);
+                    sw.setAttribute('aria-checked', nv ? 'true' : 'false');
+                    txt.textContent = nv ? 'Oui' : 'Non';
+                    // Les réglages qui en dépendent (ex. volume) s'activent / se grisent
+                    container.querySelectorAll('.set-row').forEach(r => {
+                        const dep = SETTINGS_ITEMS.find(x => x.key === r.dataset.key);
+                        if (dep && dep.dependsOn === it.key) {
+                            r.classList.toggle('dim', !nv);
+                            r.querySelectorAll('button').forEach(btn => { btn.disabled = !nv; });
+                            if (nv && dep.type === 'stepper') {
+                                const [mi, , pl] = r.querySelectorAll('.step-btn, .step-val');
+                                if (mi) mi.disabled = values[dep.key] <= dep.min;
+                                if (pl) pl.disabled = values[dep.key] >= dep.max;
+                            }
+                        }
+                    });
+                });
+                row.append(sw);
+            }
+            box.append(row);
+        });
+        if (section.note) box.append(el('p', 'set-note', section.note));
+        container.append(box);
+    });
+    if (opts.footer) container.append(opts.footer);
+}
+
+// Bouton « Réinitialiser » : 2 appuis dans les 4 s
+function makeConfirmButton(label, confirmLabel, onConfirm, cls = 'btn btn-ghost') {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = cls;
+    b.textContent = label;
+    let armed = 0;
+    b.addEventListener('click', () => {
+        if (Date.now() - armed < 4000) {
+            armed = 0;
+            b.textContent = label;
+            b.classList.remove('arming');
+            onConfirm();
+            return;
+        }
+        armed = Date.now();
+        b.textContent = confirmLabel;
+        b.classList.add('arming');
+        setTimeout(() => { if (armed && Date.now() - armed >= 3900) { armed = 0; b.textContent = label; b.classList.remove('arming'); } }, 4000);
+    });
+    return b;
+}

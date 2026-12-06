@@ -1,0 +1,22 @@
+# Quiz partagés
+
+Les quiz déposés ici apparaissent sur l'écran d'accueil du jeu, dans « Quiz de l'association ».
+Un clic suffit pour les charger, sans passer par un fichier.
+
+## Ajouter un quiz
+
+1. Créez le quiz dans l'éditeur (`editor.html`), puis « Exporter le .zip ».
+2. Copiez le fichier `.quiz.zip` dans ce dossier `quizzes/`.
+   Utilisez un nom simple : lettres, chiffres, tirets, points ou espaces, par exemple `nuit-des-etoiles-2026.quiz.zip`.
+3. Mettez la liste à jour : `node outils/liste-quiz.js` (depuis la racine du site).
+4. Publiez le dossier `quizzes/` avec le reste du site (index.json compris).
+
+Pour retirer un quiz, supprimez son fichier puis relancez `node outils/liste-quiz.js`.
+
+## Bon à savoir
+
+- Le fichier `index.json` est lu par le navigateur : s'il manque ou s'il est vide, rien ne s'affiche.
+- Les quiz sont publics : toute personne qui connaît l'adresse du site peut les télécharger
+  (réponses comprises). N'y mettez pas un quiz qui doit rester secret avant la soirée.
+- Un quiz lourd (beaucoup d'images, vidéos) met plus de temps à se charger sur l'écran de jeu,
+  mais il n'est jamais envoyé aux téléphones.

@@ -126,3 +126,101 @@ a.btn { text-decoration: none; }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* --- Panneau des paramètres (écran de jeu et télécommande, settings-ui.js) --- */
+.settings-panel { display: flex; flex-direction: column; gap: 1rem; }
+.set-section {
+    background: var(--surface);
+    border-radius: var(--radius);
+    box-shadow: inset 0 0 0 1px var(--line);
+    padding: 0.9rem 1.1rem 0.4rem;
+}
+.set-section.locked { background: rgba(34, 31, 64, 0.55); }
+.set-head { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; margin-bottom: 0.3rem; }
+.set-head h3 { font-size: 1.15rem; letter-spacing: 0.02em; }
+.set-lock {
+    font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--muted); background: var(--surface-2); border-radius: var(--pill); padding: 0.3em 0.8em;
+}
+.set-note { margin: 0 0 0.6rem; color: var(--muted); font-size: 0.85rem; line-height: 1.35; }
+.set-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+    padding: 0.65rem 0; border-top: 1px solid var(--line);
+    transition: opacity 0.2s ease;
+}
+.set-head + .set-row, .set-note + .set-row { border-top: 0; }
+.set-row.dim { opacity: 0.45; }
+.set-label { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.set-name { font-weight: 700; color: var(--white); }
+.set-hint { font-size: 0.82rem; color: var(--muted); line-height: 1.3; }
+
+/* Nombre : − valeur + (gros boutons, faciles à toucher, impossibles à taper au clavier par erreur) */
+.stepper {
+    display: inline-flex; align-items: center; flex-shrink: 0;
+    background: var(--surface-2); border-radius: var(--pill); padding: 0.2rem;
+    box-shadow: inset 0 0 0 1px var(--line);
+}
+.step-btn {
+    width: 2.4rem; height: 2.4rem; border: 0; border-radius: 50%;
+    background: transparent; color: var(--cream);
+    font: 700 1.35rem/1 var(--font-body); cursor: pointer;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+    transition: background-color 0.15s ease, transform 0.1s ease;
+}
+.step-btn:hover:not(:disabled) { background: rgba(250, 240, 201, 0.1); }
+.step-btn:active:not(:disabled) { transform: scale(0.9); background: rgba(250, 240, 201, 0.18); }
+.step-btn:disabled { opacity: 0.25; cursor: not-allowed; }
+.step-val { min-width: 4.6rem; text-align: center; font-weight: 700; color: var(--cream); font-variant-numeric: tabular-nums; }
+
+/* Choix : boutons segmentés */
+.segmented {
+    display: inline-flex; flex-shrink: 0; background: var(--surface-2); border-radius: var(--pill);
+    padding: 0.2rem; box-shadow: inset 0 0 0 1px var(--line);
+}
+.seg-btn {
+    border: 0; background: transparent; color: var(--muted); cursor: pointer;
+    font: 700 0.9rem/1 var(--font-body); padding: 0.65em 1em; border-radius: var(--pill);
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+.seg-btn:hover:not(:disabled):not(.active) { color: var(--cream); }
+.seg-btn.active { background: var(--cream); color: var(--navy); }
+.seg-btn:disabled { cursor: not-allowed; opacity: 0.5; }
+
+/* Interrupteur Oui / Non */
+.switch {
+    position: relative; flex-shrink: 0; display: inline-flex; align-items: center;
+    width: 5.2rem; height: 2.4rem; border: 0; border-radius: var(--pill); cursor: pointer;
+    background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line);
+    color: var(--muted); font: 700 0.82rem/1 var(--font-body); padding: 0;
+    transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+.switch-knob {
+    position: absolute; top: 0.25rem; left: 0.25rem; width: 1.9rem; height: 1.9rem; border-radius: 50%;
+    background: var(--muted); transition: transform 0.2s ease, background-color 0.2s ease;
+}
+.switch-text { position: absolute; right: 0.75rem; }
+.switch.on { background: var(--ok); color: var(--navy); box-shadow: none; }
+.switch.on .switch-knob { transform: translateX(2.8rem); background: var(--white); }
+.switch.on .switch-text { right: auto; left: 0.75rem; }
+.switch:disabled { opacity: 0.4; cursor: not-allowed; }
+.switch:focus-visible, .step-btn:focus-visible, .seg-btn:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
+
+/* Action sensible : un premier appui « arme » le bouton, le second confirme */
+.arming, .switch.arming {
+    background: var(--sun) !important; color: var(--navy) !important;
+    box-shadow: 0 0 0 3px rgba(255, 222, 59, 0.3) !important;
+    animation: arming-pulse 0.9s ease-in-out infinite;
+}
+.switch.arming .switch-knob { opacity: 0; }
+.switch.arming .switch-text { left: 0; right: 0; text-align: center; font-size: 0.72rem; }
+@keyframes arming-pulse { 50% { box-shadow: 0 0 0 6px rgba(255, 222, 59, 0.12) !important; } }
+
+.set-footer { display: flex; flex-direction: column; gap: 0.6rem; padding-top: 0.2rem; }
+.set-info {
+    display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;
+    font-size: 0.9rem; color: var(--muted); padding: 0.6rem 0.2rem; border-top: 1px solid var(--line);
+}
+.set-info > span:last-child { color: var(--cream); text-align: right; }
+.set-info b { color: var(--cream); }
+.set-info .muted { color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .arming { animation: none; } }
