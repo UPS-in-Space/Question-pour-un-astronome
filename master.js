@@ -270,8 +270,8 @@ function updateMasterUI(data){
         });
     }
 
-    const answerRevealed = data.answerRevealed===true || data.canSkip===true;
-    canSkip = answerRevealed && ['p1','p2_q','p3_q','tiebreak','sim'].includes(data.phase);
+    const answerRevealed = data.answerRevealed===true;
+    canSkip = data.canSkip===true;   // Décidé par l'écran de jeu, quel que soit le type de question
 
     ['ctrl-standard', 'phase-transition', 'ctrl-p2', 'ctrl-p2-cat', 'ctrl-p3', 'buzz-overlay'].forEach(id => { document.getElementById(id).style.display = 'none'; });
     document.getElementById('btn-reveal').style.display = answerRevealed ? 'none' : 'flex';

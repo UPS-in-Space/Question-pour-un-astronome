@@ -491,6 +491,14 @@ function renderPracticeBanner() {
 }
 
 function quitPractice() {
+    // Aperçu ouvert depuis l'éditeur : on ferme l'onglet (recharger relancerait l'aperçu)
+    if (customGame && customGame.source === 'preview') {
+        if (!confirm("Quitter l'aperçu ? Rien n'est conservé.")) return;
+        window.close();
+        // Onglet qui ne peut pas se fermer seul (ouvert à la main) : retour à l'éditeur
+        setTimeout(() => { window.location.href = 'editor.html'; }, 200);
+        return;
+    }
     if (!confirm("Quitter l'entraînement ? Rien n'est conservé.")) return;
     window.location.reload(); // La vraie partie sauvegardée, s'il y en a une, est intacte
 }
@@ -2113,7 +2121,9 @@ function syncMaster() {
 
     const msg = {
         type: 'sync', phase: currentPhase, question: qText, answer: aText, answerDescription: descText, questionImg: qImg,
-        answerRevealed: isAnswerRevealed, canSkip: isAnswerRevealed, buzzedTeam: currentBuzzedTeam,
+        answerRevealed: isAnswerRevealed,
+        // C'est l'écran qui décide si « Question suivante » est possible (la télécommande n'a pas à connaître les phases)
+        canSkip: isAnswerRevealed && !pendingTransition && ['p1', 'p2_q', 'p3_q', 'tiebreak', 'sim'].includes(currentPhase), buzzedTeam: currentBuzzedTeam,
         activeTeamName: (currentPhase === 'p2_q' && activeTeamIndex !== -1 && teams[activeTeamIndex]) ? teams[activeTeamIndex].name : null,
         isQuestionActive: isQuestionActive, p2AwaitingAnswer: p2Awaiting,
         transitionAction: pendingTransition ? pendingTransition.action : null, transitionTitle: pendingTransition ? pendingTransition.title : null, transitionLabel: pendingTransition ? pendingTransition.label : null,
