@@ -1,0 +1,9 @@
+# HTTPS automatique (Let's Encrypt). Remplacez les adresses par les vôtres.
+quiz.mon-asso.fr {
+    encode gzip
+    reverse_proxy site:80
+}
+
+peer.mon-asso.fr {
+    reverse_proxy peer:9000
+}

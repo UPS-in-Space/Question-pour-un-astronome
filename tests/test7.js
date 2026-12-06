@@ -48,6 +48,7 @@ const LOGO = path.join(ROOT, 'logo.png');
     await card.locator('[data-act="choice-del"]').nth(3).click();
     await card.locator('[data-act="choice-correct"]').nth(0).click();   // retire A
     await lastCard().locator('[data-act="choice-correct"]').nth(1).click(); // B juste
+    await page.evaluate(() => document.querySelectorAll('.more-opts').forEach(d => d.open = true));
     await lastCard().locator('[data-path="points"]').fill('7');
     await sleep(400);
     let q = await page.evaluate(() => state.quiz.rounds[0].questions[0]);
@@ -73,6 +74,7 @@ const LOGO = path.join(ROOT, 'logo.png');
     await addQuestion();
     await lastCard().locator('.q-input').fill('La Lune a une atmosphère épaisse.');
     await lastCard().locator('.seg-tf .seg-btn >> text=Faux').click();
+    await page.evaluate(() => document.querySelectorAll('.more-opts').forEach(d => d.open = true));
     await lastCard().locator('.seg-diff .seg-btn >> text=Difficile').click();
     q = await page.evaluate(() => state.quiz.rounds[1].questions[0]);
     check(q.answer === false && q.difficulty === 3, 'true/false answer + difficulty');
@@ -122,6 +124,7 @@ const LOGO = path.join(ROOT, 'logo.png');
     check(Math.abs(q.pin.radius - 0.1) < 1e-9, 'radius slider = 10 %');
     check(q.pin.aspect > 0.4 && q.pin.aspect < 0.8, 'image aspect stored with the pin: ' + q.pin.aspect);
     await lastCard().locator('.seg-btn >> text=Dégradé de points').click();
+    await page.evaluate(() => document.querySelectorAll('.more-opts').forEach(d => d.open = true));
     await lastCard().locator('[data-path="points"]').fill('10');
     await lastCard().locator('[data-path="points"]').press('Tab');
     await lastCard().locator('[data-path="pin.outer"]').fill('30');
@@ -159,8 +162,10 @@ const LOGO = path.join(ROOT, 'logo.png');
     await sleep(400);
     check(await page.evaluate(() => state.issues.some(i => i.level === 'error' && /question est vide/.test(i.msg))), 'empty question flagged as error');
     await page.click('[data-act="q-del"] >> nth=-1');
-    await page.click('[data-act="q-del"].armed');
-    check(await page.evaluate(() => state.quiz.rounds[5].questions.length === 1), 'two-step delete');
+    check(await page.evaluate(() => state.quiz.rounds[5].questions.length === 1), 'delete in one click');
+    await page.click('#toast .toast-btn');
+    check(await page.evaluate(() => state.quiz.rounds[5].questions.length === 2), 'delete undone from the toast');
+    await page.click('[data-act="q-del"] >> nth=-1');
 
     // Aperçu
     await page.click('.ed-sidebar >> text=QCM express');
@@ -204,6 +209,7 @@ const LOGO = path.join(ROOT, 'logo.png');
     check(await page.evaluate(() => state.images.size === 2), 'reopened zip images loaded (phone image dropped)');
 
     // Import du quiz de base
+    await page.click('#btn-more');
     await page.click('text=Importer le quiz de base');
     await page.click('#confirm-ok');
     await waitFor(() => page.evaluate(() => state.quiz.rounds.length === 3));

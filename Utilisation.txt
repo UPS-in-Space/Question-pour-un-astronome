@@ -126,7 +126,8 @@ Charte graphique :
 Éditeur de quiz (editor.html, lien « Éditeur de quiz » sur l'accueil) :
 - Sert à créer des quiz personnalisés (voir « Jouer un quiz personnalisé » plus bas). Le quiz de base reste inchangé.
 - Un quiz = une suite de manches. Types de manche : Buzzer classique, À la carte (thèmes), Texte progressif,
-  QCM rapide, Vrai ou faux, Estimation, Placer sur l'image (grille ou épingle).
+  QCM rapide, Vrai ou faux, Estimation, Placer sur l'image (grille ou épingle), Remettre dans l'ordre, Associer,
+  Réponse libre, Image qui se dévoile, Intrus, Ligne du temps, Vrai/faux en rafale, Manche mixte.
 - Pour commencer : « Partir de zéro », « Ouvrir un .zip » (modifier un quiz déjà exporté, ou glisser le .zip sur la page),
   ou « Importer le quiz de base » (les 3 manches et toutes les questions de questions.js).
 - Chaque question : texte (**gras**, *italique*), réponse, anecdote, difficulté (1 à 3, sert au tirage équilibré),
@@ -180,7 +181,7 @@ Paramètres (bouton « Paramètres » à l'inscription, touche S pendant la part
 - Les réglages sensibles demandent deux appuis : le premier les fait clignoter en jaune (« Confirmer ? »),
   le second dans les 4 secondes valide (mode stand, réinitialisation, déconnexion de la télécommande).
 - Fermer : bouton « Fermer », touche Échap ou clic à côté de la fenêtre.
-- En bas : code télécommande (flouté), consommation du relais TURN (Metered), « Réinitialiser les réglages ».
+- En bas : code télécommande (flouté), consommation du relais TURN, « Réinitialiser les réglages ».
 
 Effets sonores :
 - Sons générés par le navigateur (aucun fichier) : arrivée d'une équipe, buzz, bonne / mauvaise réponse, dernières
@@ -253,8 +254,95 @@ Mises à jour du site :
 - Après une modification des fichiers, lancer : node outils/maj-version.js 2026.12.07-1 (nouvelle version, au choix).
   Les téléphones et télécommandes restés sur une ancienne version se rechargent seuls en rejoignant la partie.
 
-Consommation du relais TURN (Metered) :
+Consommation du relais TURN (turnix.io) :
 - Paramètres > « Relais TURN » : nombre d'appareils passés par le relais et volume échangé pendant la partie.
 - Conseil affiché à l'inscription : les téléphones sur le Wi-Fi de la salle se connectent en direct (rien de consommé).
 - Les images d'épingle / grille ne sont envoyées qu'une fois par téléphone ; les messages répétés ne sont pas renvoyés ;
   les téléphones sont interrogés moins souvent entre les questions. Détails : turn-worker/README.md.
+
+Animateur, outils en plus :
+- Minuteur en direct : +10 s / -10 s (touches + et -, ou boutons de la télécommande).
+- Renommer une équipe : double-clic sur son nom à l'inscription, ou télécommande > Scores > ✎.
+- Équipes sans téléphone : ajoutées à la main à l'inscription ; l'animateur buzze pour elles (touches 1 à 9, ou 🔔 dans
+  les scores de la télécommande).
+- Points négatifs après une mauvaise réponse au buzzer : réglage général, ou propre à une manche (éditeur).
+- Aperçu de la question suivante sur la télécommande, après la révélation.
+- Ordre des manches modifiable au dernier moment (écran des règles et télécommande).
+- Télécommande en lecture seule pour un co-animateur ou un arbitre : second code, affiché avec la touche P.
+- Sauvegarder la partie dans un fichier (Paramètres) et la reprendre sur un autre ordinateur (accueil > « Reprendre
+  depuis un fichier »).
+- « ? » sur l'écran de jeu : aide des raccourcis. Pendant une question, les commandes secondaires (paramètres,
+  annuler, passer) s'effacent après 4 s sans bouger la souris et reviennent au moindre mouvement.
+- Intro de chaque manche : titre, règle en une phrase et nombre de questions.
+- Bouton « Aide » sur l'accueil : mode d'emploi dans le site (aide.html).
+
+Télécommande :
+- Une seule grosse action à la fois : « Révéler la réponse », puis « Question suivante ».
+- Zone « Attention » pour les actions sensibles (annuler la décision, passer la question).
+- Bande des équipes en haut : score, 🔔 a buzzé, ✓ a répondu, 📵 hors ligne (toucher = fenêtre des scores).
+- Chaque commande affiche « Envoyé… » puis « ✓ Fait » (ou « L'écran ne répond pas »).
+- En bas : données échangées pendant la partie et nombre de téléphones passant par le relais TURN.
+
+Téléphones :
+- Réglages du téléphone (⚙) : son quand l'équipe gagne le buzz, gros caractères, couleurs adaptées au daltonisme.
+- Sur iPhone (pas de vibration) : un flash de l'écran remplace la vibration.
+- Historique des réponses de l'équipe pendant la partie.
+- Logo de l'association en petit sur l'écran de connexion (et sur celui de la télécommande).
+
+Éditeur, nouveautés :
+- Annuler / refaire (Ctrl+Z / Ctrl+Y, boutons ↶ ↷) ; suppression annulable depuis le message « Annuler ».
+- « Enregistré dans ce navigateur il y a X s » ; versions précédentes du brouillon (menu « Plus » > « Versions
+  précédentes », Ctrl+S en garde une tout de suite).
+- Rechercher et filtrer (Ctrl+Maj+F ou /) : texte, type, difficulté, tag, sans image, avec problème.
+- Coller des questions / importer un tableur (CSV) : une ligne « question ; réponse ; … » = une question.
+- Modèles de soirée et quiz prêts à jouer (Système solaire, Missions spatiales, Constellations).
+- Champs en deux niveaux : l'essentiel visible, le reste dans « Plus d'options » (anecdote, notes, difficulté, points,
+  durée, images, média, tags, crédit), ouvert d'office s'il contient quelque chose.
+- Tags libres et crédit des images (affiché avec la réponse). Problèmes signalés sous le champ en cause.
+- Recadrer une image ; glisser une image n'importe où sur une question pour l'ajouter.
+- Changer le type d'une question (manche mixte) en gardant ce qui est compatible ; déplacer une question vers une autre
+  manche (bouton, ou glisser son numéro sur la manche dans la barre latérale).
+- Durée estimée de chaque manche, tableau de bord du quiz, couverture, fil d'Ariane (précédente / suivante).
+- Aperçu permanent à droite sur grand écran ; thème clair ; barre latérale repliable sur tablette.
+- Raccourcis : Ctrl+K toutes les commandes, Ctrl+Entrée nouvelle question, Ctrl+D dupliquer, Alt+↑↓ déplacer,
+  Entrée champ suivant, ? aide.
+- Question selon la date : Ctrl+K > « phase de la Lune » (réponse calculée pour la date choisie).
+
+Nouveaux types (v1.1) :
+- Intrus : quatre éléments, un seul n'a rien à faire là (se joue comme un QCM sur les téléphones).
+- Ligne du temps : chaque équipe place l'année sur une frise (curseur ou clavier) ; points selon l'écart
+  (« Écart maximal » : 0 point au-delà). L'écran montre la frise avec la bonne date et les équipes.
+- Vrai/faux en rafale : une série d'affirmations à enchaîner avant la fin du temps ; 1 point par bonne réponse,
+  chaque réponse compte même si la série n'est pas finie.
+
+Options de jeu (Paramètres) :
+- Version enfants (Règles) : minuteurs 50 % plus longs, jamais de points négatifs, textes plus gros sur les téléphones.
+- Éviter les questions déjà jouées (Règles) : avec le même public, les questions déjà posées sur cet ordinateur sont
+  tirées en dernier. Accueil > Historique > « Nouveau public » vide la liste.
+- Musique d'ambiance (Ambiance) : musique douce générée par l'ordinateur pendant l'inscription, les règles, la pause et
+  entre les manches.
+- Écran de veille (Mode stand) : après 3 minutes sans activité à l'accueil ou à l'inscription, ciel étoilé et QR code.
+- Paris (télécommande > 🎲 Paris) : chaque équipe mise une partie de ses points sur la question suivante, depuis son
+  téléphone. Bonne réponse : + la mise ; mauvaise : - la mise ; pas de réponse : rien.
+- Duel (télécommande > ⚔ Duel) : choisir deux équipes ; elles seules peuvent buzzer ou répondre.
+- Écran d'inscription : titre de la soirée et nombre d'équipes connectées.
+- Fin de manche : le classement s'anime (flèches ▲ ▼ pour les équipes qui montent ou descendent).
+- Sous le podium : carte souvenir (image du classement) et diplômes à imprimer (un par équipe).
+- Accueil > Historique : parties jouées sur cet ordinateur, tournoi (classement cumulé sur plusieurs soirées, par nom
+  d'équipe), questions déjà jouées, et « Télécharger le journal technique » pour signaler un problème.
+- Partie à distance : partager l'écran de jeu en visioconférence, chacun joue avec son téléphone (voir aide.html).
+
+Thème du club (config/asso.js > theme) : palette complète, image de fond et police des titres, sans toucher au code.
+
+Banque de quiz (facultative, serveur PHP) :
+- config/asso.js > bank : bouton « Banque du club » sur l'accueil, « Ouvrir depuis la banque » et « Envoyer dans la
+  banque » dans le menu « Plus » de l'éditeur. Comptes lecteur / éditeur / administrateur. Les quiz « publics » de la
+  banque apparaissent sur l'accueil sans connexion.
+- Installation : serveur/INSTALLATION.md (banque.php, PeerJS, Docker, coturn, sauvegardes).
+- Sans banque, rien ne change : les quiz s'ouvrent depuis un fichier .quiz.zip ou le dossier quizzes/.
+
+Hors ligne et installation :
+- Une fois ouvert en HTTPS, le site est gardé en copie de secours dans le navigateur (config/asso.js > offlineCache).
+  Il peut aussi s'installer comme une application (menu du navigateur > « Installer »).
+- installation.html : vérifie l'installation sur le serveur (HTTPS, fichiers, en-têtes, PeerJS, TURN, banque).
+- presentation.html : page de présentation du jeu pour les autres clubs.

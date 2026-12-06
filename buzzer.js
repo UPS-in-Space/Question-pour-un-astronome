@@ -18,6 +18,7 @@ let askImgCache = { ref: null, src: null };
 const AVATAR_KEY = 'qpa_avatar';
 const REACTIONS = ['👏', '🔥', '😮', '😂', '🤯', '❤️'];
 let lastReactionAt = 0;
+let lastScoreSeen = null;
 // Mode « Chacun pour soi » (quiz personnalisé) : on parle de joueur, pas d'équipe
 const SOLO = new URLSearchParams(window.location.search).get('mode') === 'solo';
 
@@ -101,11 +102,50 @@ function renderReactionBar() {
             lastReactionAt = now;
             client.send({ type: 'react', e: i });
             b.classList.remove('sent'); void b.offsetWidth; b.classList.add('sent');
-            if (navigator.vibrate) navigator.vibrate(10);
+            feel(10);
         });
         bar.appendChild(b);
     });
     updateReactionBar();
+}
+
+// Pari : l'équipe choisit sa mise avant la question (bonne réponse + mise, mauvaise − mise)
+function renderBet(data) {
+    let panel = document.getElementById('bet-panel');
+    if (!data.open) {
+        if (panel) panel.remove();
+        if (data.stake) showBetNote(`Mise : ${data.stake} pt${data.stake > 1 ? 's' : ''}`);
+        return;
+    }
+    if (!panel) {
+        panel = document.createElement('div');
+        panel.id = 'bet-panel';
+        panel.className = 'bet-panel';
+        document.body.appendChild(panel);
+    }
+    const max = Math.max(0, data.max | 0);
+    const value = Math.min(max, data.stake | 0);
+    panel.innerHTML = `<div class="bet-box"><h2>🎲 Pari</h2>
+        <p>Misez une partie de vos points sur la prochaine question : gagnée si vous répondez juste, perdue si vous vous trompez.</p>
+        ${max ? `<input type="range" class="bet-range" min="0" max="${max}" step="1" value="${value}" aria-label="Mise">
+        <div class="bet-value"><b>${value}</b> / ${max} pts</div>` : '<p class="bet-value">Pas encore de points à miser.</p>'}
+        <button type="button" class="btn btn-primary btn-block bet-send">${data.stake != null && data.stake > 0 ? 'Changer la mise' : 'Valider'}</button></div>`;
+    const range = panel.querySelector('.bet-range');
+    if (range) range.addEventListener('input', () => { panel.querySelector('.bet-value b').textContent = range.value; });
+    panel.querySelector('.bet-send').addEventListener('click', () => {
+        if (!client) return;
+        if (client.send({ type: 'bet', amount: range ? Number(range.value) : 0 })) {
+            feel(30);
+            panel.querySelector('.bet-send').textContent = 'Mise envoyée ✓';
+        }
+    });
+}
+function showBetNote(text) {
+    let n = document.getElementById('bet-note');
+    if (!n) { n = document.createElement('div'); n.id = 'bet-note'; n.className = 'bet-note'; document.body.appendChild(n); }
+    n.textContent = '🎲 ' + text;
+    clearTimeout(showBetNote.t);
+    showBetNote.t = setTimeout(() => n.remove(), 6000);
 }
 
 function updateReactionBar() {
@@ -119,7 +159,7 @@ function useJoker(kind) {
     if (kind === 'fifty') msg.qid = askState.qid;
     if (client.send(msg)) {
         document.querySelectorAll('.joker-btn').forEach(b => { b.disabled = true; });
-        if (navigator.vibrate) navigator.vibrate([20, 40, 20]);
+        feel([20, 40, 20]);
     }
 }
 
@@ -170,6 +210,7 @@ function resetToLogin(errorMessage) {
     updateReactionBar();
     setSecondChance(false);
     storageRemove(SESSION_KEY);
+    clearPhoneHistory(); lastScoreSeen = null;
     document.body.className = '';
     handleTimer({ total: 0 });
     handleAnswerTimer({ total: 0 });
@@ -253,7 +294,11 @@ function handleData(data) {
     }
     else if (data.type === 'features') {
         features = { reactions: !!data.reactions, jokers: !!data.jokers };
+        document.body.classList.toggle('kids', !!data.kids);
         updateReactionBar();
+    }
+    else if (data.type === 'bet') {
+        renderBet(data);
     }
     else if (data.type === 'recap') {
         renderRecap(Array.isArray(data.items) ? data.items : []);
@@ -272,7 +317,7 @@ function handleData(data) {
         clearTimeout(sendingTimer);
         setBuzzer('buzzer-ready', 'BUZZ', 'Appuyez !');
         document.getElementById('status-text').innerText = 'À vous de jouer !';
-        if(navigator.vibrate) navigator.vibrate([30, 50, 30]); // Double petite vibration
+        feel([30, 50, 30]); // Double petite vibration
     }
     else if (data.type === 'lock') {
         showMainScreen('buzzer');
@@ -280,7 +325,8 @@ function handleData(data) {
         if(data.winner === myTeamName) {
             document.getElementById('status-text').innerHTML = '<span class="status-highlight">C\'est à vous !</span>';
             setBuzzer('buzzer-winner', 'Parlez', 'Vous avez la main');
-            if(navigator.vibrate) navigator.vibrate(200); // Longue vibration pour le gagnant
+            feel(200); // Longue vibration pour le gagnant
+            phoneBeep('win');
         } else {
             const text = typeof data.winner === 'string' && data.winner ? data.winner : 'Bloqué';
             // hand = true : « winner » est le nom de l'équipe qui a la main
@@ -288,7 +334,7 @@ function handleData(data) {
             if (text.startsWith('⏳')) setBuzzerLocked('Reçu', 'En attente');
             else if (text.startsWith('Faux départ')) {
                 setBuzzer('buzzer-locked buzzer-false-start', 'Faux départ', text.includes('patientez') ? 'Patientez' : 'Trop tôt !');
-                if (navigator.vibrate) navigator.vibrate([300, 80, 300]);
+                feel([300, 80, 300]);
             }
             else if (text.startsWith('Buzz en cours')) setBuzzerLocked('Buzz', 'Une équipe a buzzé');
             else setBuzzerLocked(typeof data.label === 'string' && data.label ? data.label : 'Bloqué');
@@ -316,6 +362,11 @@ function handleData(data) {
     else if (data.type === 'score') {
         const el = document.getElementById('bz-score');
         const score = Number(data.score) || 0;
+        // Points gagnés ou perdus au buzzer : dans l'historique (les questions sur téléphone y sont déjà)
+        if (typeof lastScoreSeen === 'number' && score !== lastScoreSeen && document.getElementById('ask-screen').style.display !== 'flex') {
+            addPhoneHistory({ key: 'b' + Date.now(), q: 'Question au buzzer', points: score - lastScoreSeen });
+        }
+        lastScoreSeen = score;
         const rank = Number(data.rank) || 1;
         const rankText = (rank === 1 ? '1er' : rank + 'e') + (data.tied ? ' ex æquo' : '');
         el.innerHTML = '';
@@ -346,7 +397,7 @@ function handleData(data) {
         document.body.className = '';
         if (data.rank >= 1 && data.rank <= 3) document.body.classList.add('rank-' + data.rank);
         rText.innerText = data.rank === 1 ? '1er !' : data.rank + 'e';
-        if(navigator.vibrate && !alreadyShown) navigator.vibrate([100, 100, 100, 100, 300]); // Célébration
+        if (!alreadyShown) feel([100, 100, 100, 100, 300]); // Célébration
     }
 }
 
@@ -429,7 +480,7 @@ function renderThemeChoice(data) {
     if (isNewTurn) themeTurnVibrated = false;
     if (!themeTurnVibrated && !(typeof data.chosen === 'string' && data.chosen)) {
         themeTurnVibrated = true;
-        if (navigator.vibrate) navigator.vibrate([60, 60, 60]);
+        feel([60, 60, 60]);
     }
     showMainScreen('theme');
     themeSending = false;
@@ -469,7 +520,7 @@ function renderThemeChoice(data) {
             selectedTheme = t.name;
             list.querySelectorAll('.theme-btn').forEach(x => x.classList.toggle('selected', x === b));
             updateThemeValidate();
-            if (navigator.vibrate) navigator.vibrate(15);
+            feel(15);
         });
         list.appendChild(b);
     });
@@ -489,7 +540,7 @@ function validateTheme() {
     if (client.send({ type: 'choose_theme', cat: selectedTheme })) {
         themeSending = true;
         updateThemeValidate();
-        if (navigator.vibrate) navigator.vibrate(40);
+        feel(40);
         setTimeout(() => { if (themeSending) { themeSending = false; updateThemeValidate(); } }, 5000);
     }
 }
@@ -512,7 +563,7 @@ function triggerBuzz(e) {
     if (client.send({ type: 'buzz' })) {
         // Rendu immédiat pour la sensation de vitesse avant même le retour réseau
         setBuzzerLocked('Envoi…');
-        if(navigator.vibrate) navigator.vibrate(50);
+        feel(50);
         // Sans réponse de l'écran, on ne reste pas bloqué sur « ENVOI... »
         clearTimeout(sendingTimer);
         sendingTimer = setTimeout(() => {
@@ -528,7 +579,7 @@ btnBuzz.addEventListener('mousedown', triggerBuzz);
 // ---------------------------------------------------------------------------
 // Quiz personnalisé : questions où chacun répond sur son téléphone
 // ---------------------------------------------------------------------------
-const ASK_KINDS = { qcm: 'QCM', truefalse: 'Vrai ou faux', estimate: 'Estimation', image: "Placer sur l'image", order: "Remettre dans l'ordre", match: 'Associer', text: 'Réponse libre' };
+const ASK_KINDS = { qcm: 'QCM', truefalse: 'Vrai ou faux', estimate: 'Estimation', image: "Placer sur l'image", order: "Remettre dans l'ordre", match: 'Associer', text: 'Réponse libre', rafale: 'Vrai/faux en rafale' };
 
 function askEl(tag, cls, text) {
     const el = document.createElement(tag);
@@ -560,7 +611,7 @@ function renderAsk(data) {
     askState.sending = false;
     clearTimeout(askState.sendTimer);
 
-    document.getElementById('ask-kind').textContent = ASK_KINDS[data.kind] || 'Question';
+    document.getElementById('ask-kind').textContent = (data.label || ASK_KINDS[data.kind] || 'Question') + (myTeamName ? ' · ' + myTeamName : '');
     document.getElementById('ask-question').textContent = typeof data.question === 'string' ? data.question : '';
     const body = document.getElementById('ask-body');
     body.innerHTML = '';
@@ -576,7 +627,7 @@ function renderAsk(data) {
         body.append(askEl('strong', null, 'Temps écoulé'), askEl('p', 'ask-note', 'Pas de réponse envoyée pour cette question.'));
         return;
     }
-    if (navigator.vibrate) navigator.vibrate([30, 50, 30]);
+    feel([30, 50, 30]);
 
     if (data.kind === 'qcm') {
         const list = askEl('div', 'ask-choices');
@@ -609,10 +660,26 @@ function renderAsk(data) {
         input.type = 'text';
         input.inputMode = 'decimal';
         input.autocomplete = 'off';
-        input.placeholder = 'Votre valeur';
+        input.placeholder = data.year ? 'Année' : 'Votre valeur';
+        if (data.year) input.inputMode = 'numeric';
         input.enterKeyHint = 'send';
         row.appendChild(input);
         if (data.unit) row.appendChild(askEl('span', 'ask-unit', data.unit));
+        // Ligne du temps : une frise à faire glisser (la saisie au clavier reste possible)
+        let slider = null;
+        if (data.year && data.range && data.range.max > data.range.min) {
+            slider = askEl('input', 'ask-range');
+            slider.type = 'range';
+            slider.min = data.range.min;
+            slider.max = data.range.max;
+            slider.step = 1;
+            slider.value = Math.round((data.range.min + data.range.max) / 2);
+            slider.setAttribute('aria-label', 'Frise');
+            slider.addEventListener('input', () => { input.value = slider.value; input.dispatchEvent(new Event('input')); });
+            const ends = askEl('div', 'ask-range-ends');
+            ends.append(askEl('span', null, String(data.range.min)), askEl('span', null, String(data.range.max)));
+            body.append(slider, ends);
+        }
         const btn = askEl('button', 'btn btn-primary btn-block btn-lg', 'Valider');
         btn.type = 'button';
         btn.disabled = true;
@@ -642,7 +709,7 @@ function renderAsk(data) {
                 askState.value = i;
                 grid.querySelectorAll('.ask-cell').forEach(x => x.classList.toggle('selected', x === cell));
                 btn.disabled = false;
-                if (navigator.vibrate) navigator.vibrate(15);
+                feel(15);
             });
             grid.appendChild(cell);
         }
@@ -659,6 +726,8 @@ function renderAsk(data) {
         } else {
             body.append(askEl('p', 'ask-note', "Choisissez la case sur l'écran, puis validez."), grid, btn);
         }
+    } else if (data.kind === 'rafale' && Array.isArray(data.statements)) {
+        renderAskRafale(body, data);
     } else if (data.kind === 'order' && Array.isArray(data.items)) {
         renderAskOrder(body, data.items);
     } else if (data.kind === 'match' && Array.isArray(data.left) && Array.isArray(data.right)) {
@@ -676,7 +745,7 @@ function renderAsk(data) {
         btn.type = 'button';
         btn.disabled = true;
         input.addEventListener('input', () => { btn.disabled = !input.value.trim(); });
-        const submit = () => { if (input.value.trim()) sendAskAnswer(input.value.trim(), btn); };
+        const submit = () => { if (input.value.trim()) confirmThen(btn, () => sendAskAnswer(input.value.trim(), btn)); };
         input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
         btn.addEventListener('click', submit);
         body.append(input, btn);
@@ -688,6 +757,44 @@ function renderAsk(data) {
         }
         renderAskPin(body, data.img);
     }
+}
+
+// Vrai/faux en rafale : une affirmation après l'autre ; chaque réponse part tout de suite (rien n'est perdu à la fin du temps)
+function renderAskRafale(body, data) {
+    const n = data.statements.length;
+    if (!Array.isArray(askState.value) || askState.value.length !== n) {
+        askState.value = Array.isArray(data.progress) && data.progress.length === n ? data.progress.slice() : new Array(n).fill(null);
+    }
+    const counter = askEl('div', 'rafale-count');
+    const text = askEl('div', 'rafale-text');
+    const list = askEl('div', 'ask-choices ask-tf');
+    const show = () => {
+        const i = askState.value.indexOf(null);
+        if (i < 0) {
+            body.innerHTML = '';
+            body.className += ' ask-done';
+            body.append(askEl('div', 'ask-check', '✓'), askEl('strong', null, 'Réponses envoyées'), askEl('p', 'ask-note', "Regardez l'écran pour la suite."));
+            return;
+        }
+        counter.textContent = `${i + 1} / ${n}`;
+        text.textContent = data.statements[i];
+        text.classList.remove('in'); void text.offsetWidth; text.classList.add('in');
+    };
+    [[true, 'Vrai', 'c2'], [false, 'Faux', 'c3']].forEach(([v, label, c]) => {
+        const b = askEl('button', 'ask-choice ' + c, label);
+        b.type = 'button';
+        b.addEventListener('click', () => {
+            const i = askState.value.indexOf(null);
+            if (i < 0 || !client) return;
+            askState.value[i] = v;
+            client.send({ type: 'answer', qid: askState.qid, value: askState.value.slice() });
+            feel(15);
+            show();
+        });
+        list.appendChild(b);
+    });
+    body.append(counter, text, list);
+    show();
 }
 
 // Remettre dans l'ordre : on touche les éléments dans l'ordre voulu (toucher un élément classé le retire)
@@ -715,14 +822,14 @@ function renderAskOrder(body, items) {
         items.filter(it => !chosen.includes(it.i)).forEach(it => {
             const b = askEl('button', 'ask-order-item', it.text);
             b.type = 'button';
-            b.addEventListener('click', () => { askState.value = chosen.concat(it.i); draw(); if (navigator.vibrate) navigator.vibrate(10); });
+            b.addEventListener('click', () => { askState.value = chosen.concat(it.i); draw(); feel(10); });
             pool.appendChild(b);
         });
         placed.hidden = !chosen.length;
         btn.disabled = chosen.length !== items.length;
         reset.hidden = !chosen.length;
     };
-    btn.addEventListener('click', () => { if (askState.value.length === items.length) sendAskAnswer(askState.value.slice(), btn); });
+    btn.addEventListener('click', () => { if (askState.value.length === items.length) confirmThen(btn, () => sendAskAnswer(askState.value.slice(), btn)); });
     reset.addEventListener('click', () => { askState.value = []; draw(); });
     body.append(askEl('p', 'ask-note', 'Touchez les éléments du premier au dernier.'), placed, pool, btn, reset);
     draw();
@@ -807,12 +914,34 @@ function renderAskPin(body, src) {
         if (x < 0 || x > 1 || y < 0 || y > 1) return;
         askState.value = { x: Math.round(x * 10000) / 10000, y: Math.round(y * 10000) / 10000 };
         place();
-        if (navigator.vibrate) navigator.vibrate(15);
+        feel(15);
     });
     btn.addEventListener('click', () => { if (askState.value) sendAskAnswer(askState.value, btn); });
     body.append(askEl('p', 'ask-note', "Touchez l'image pour placer votre réponse, puis validez."), zooms, scroller, btn);
     setZoom(askState.zoom || 1);
     place();
+}
+
+// Confirmation légère (sans fenêtre) : le premier appui demande « Confirmer ? », le second envoie
+function confirmThen(btn, action) {
+    if (!btn) { action(); return; }
+    if (btn.dataset.armedAt && Date.now() - Number(btn.dataset.armedAt) < 3500) {
+        delete btn.dataset.armedAt;
+        btn.classList.remove('arming');
+        btn.textContent = btn.dataset.label || 'Valider';
+        action();
+        return;
+    }
+    btn.dataset.label = btn.dataset.label || btn.textContent;
+    btn.dataset.armedAt = String(Date.now());
+    btn.textContent = "Confirmer l'envoi";
+    btn.classList.add('arming');
+    feel(15);
+    setTimeout(() => {
+        if (btn.isConnected && btn.dataset.armedAt && Date.now() - Number(btn.dataset.armedAt) >= 3400) {
+            delete btn.dataset.armedAt; btn.classList.remove('arming'); btn.textContent = btn.dataset.label;
+        }
+    }, 3500);
 }
 
 function sendAskAnswer(value, btn) {
@@ -821,7 +950,7 @@ function sendAskAnswer(value, btn) {
     askState.sending = true;
     document.querySelectorAll('#ask-body button, #ask-body input').forEach(el => { el.disabled = true; });
     if (btn) btn.classList.add('sending');
-    if (navigator.vibrate) navigator.vibrate(40);
+    feel(40);
     // Sans réponse de l'écran, on peut réessayer
     askState.sendTimer = setTimeout(() => {
         askState.sending = false;
@@ -874,7 +1003,8 @@ function renderAskResult(data) {
     body.append(askEl('strong', null, pts > 0 ? '+' + pts + ' pt' + (pts > 1 ? 's' : '') : (data.answered ? 'Raté !' : 'Pas de réponse')));
     if (data.mine) body.append(askEl('span', 'ask-mine', 'Votre réponse : ' + data.mine));
     if (data.answer) body.append(askEl('span', 'ask-answer', 'Réponse : ' + data.answer));
-    if (navigator.vibrate) navigator.vibrate(pts > 0 ? [60, 60, 120] : 150);
+    addPhoneHistory({ key: data.qid, q: document.getElementById('ask-question').textContent || 'Question', mine: data.mine || '', answer: data.answer || '', points: pts });
+    feel(pts > 0 ? [60, 60, 120] : 150);
 }
 
 // ---------------------------------------------------------------------------

@@ -1,7 +1,8 @@
 <?php
 // turn-credentials.php : équivalent PHP du Worker Cloudflare, pour le serveur de l'association.
 // ---------------------------------------------------------------------------
-// Distribue les serveurs TURN Metered sans mettre la clé dans le site public.
+// Distribue les serveurs TURN (turnix.io ou Metered) sans mettre la clé dans le site public.
+// Si 'turnix_token' est rempli, turnix.io est utilisé ; sinon Metered.
 //
 // 1. Copier ce fichier sur le serveur, par exemple dans /turn/turn-credentials.php
 // 2. Créer, HORS du dossier public du site (ex. /home/asso/config/turn-secrets.php),
@@ -9,8 +10,11 @@
 //
 //      <?php
 //      return [
-//          'metered_app'     => 'nom-de-l-application',      // le xxx de https://xxx.metered.live
-//          'metered_api_key' => 'LA_CLE_API_DE_L_IDENTIFIANT', // ne jamais la mettre dans le dépôt
+//          'turnix_token'    => 'LE_JETON_API_TURNIX',         // turnix.io (ne jamais le mettre dans le dépôt)
+//          'turn_ttl'        => 21600,                         // facultatif : durée de vie des identifiants (s), défaut 6 h
+//          // ou, pour Metered :
+//          // 'metered_app'     => 'nom-de-l-application',      // le xxx de https://xxx.metered.live
+//          // 'metered_api_key' => 'LA_CLE_API_DE_L_IDENTIFIANT',
 //          'allowed_origins' => ['https://quiz.mon-asso.fr'],  // adresse(s) du site du jeu
 //      ];
 //
@@ -22,7 +26,7 @@
 // ---------------------------------------------------------------------------
 
 $secretsFile = getenv('QPA_TURN_SECRETS') ?: __DIR__ . '/../../config/turn-secrets.php';
-$cacheSeconds = 300;   // Réponse de Metered gardée 5 min (moins d'appels, même identifiants)
+$cacheSeconds = 300;   // Réponse du fournisseur gardée 5 min (moins d'appels, mêmes identifiants)
 
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
@@ -32,6 +36,8 @@ if (!is_readable($secretsFile)) {
     exit('Configuration TURN introuvable');
 }
 $cfg = require $secretsFile;
+$token = isset($cfg['turnix_token']) ? (string)$cfg['turnix_token'] : '';
+$ttl = isset($cfg['turn_ttl']) ? min(max((int)$cfg['turn_ttl'], 600), 86400) : 21600;
 $app = isset($cfg['metered_app']) ? (string)$cfg['metered_app'] : '';
 $key = isset($cfg['metered_api_key']) ? (string)$cfg['metered_api_key'] : '';
 $allowed = isset($cfg['allowed_origins']) && is_array($cfg['allowed_origins']) ? $cfg['allowed_origins'] : [];
@@ -55,29 +61,44 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
     http_response_code(405);
     exit('Method not allowed');
 }
-if ($app === '' || $key === '' || !preg_match('/^[a-z0-9-]+$/i', $app)) {
+if ($token === '' && ($app === '' || $key === '' || !preg_match('/^[a-z0-9-]+$/i', $app))) {
     http_response_code(500);
     exit('Script non configuré');
 }
 
 // Petit cache disque (dans le dossier temporaire du serveur, nom non devinable)
-$cacheFile = sys_get_temp_dir() . '/qpa-turn-' . hash('sha256', $app . '|' . $key) . '.json';
+$cacheFile = sys_get_temp_dir() . '/qpa-turn-' . hash('sha256', $token . '|' . $app . '|' . $key) . '.json';
 if (is_readable($cacheFile) && time() - filemtime($cacheFile) < $cacheSeconds) {
     header('Content-Type: application/json');
     readfile($cacheFile);
     exit;
 }
 
-$url = 'https://' . $app . '.metered.live/api/v1/turn/credentials?apiKey=' . rawurlencode($key);
-$ctx = stream_context_create(['http' => ['timeout' => 8, 'ignore_errors' => true]]);
+if ($token !== '') {
+    // turnix.io : POST avec le jeton ; la réponse { iceServers: [...], expiresAt } est réduite à la liste
+    $provider = 'turnix.io';
+    $url = 'https://turnix.io/api/v1/credentials/ice';
+    $ctx = stream_context_create(['http' => [
+        'method' => 'POST',
+        'header' => "Authorization: Bearer " . $token . "\r\nContent-Type: application/json\r\n",
+        'content' => json_encode(['ttl' => $ttl]),
+        'timeout' => 8, 'ignore_errors' => true]]);
+} else {
+    $provider = 'Metered';
+    $url = 'https://' . $app . '.metered.live/api/v1/turn/credentials?apiKey=' . rawurlencode($key);
+    $ctx = stream_context_create(['http' => ['timeout' => 8, 'ignore_errors' => true]]);
+}
 $body = @file_get_contents($url, false, $ctx);
 $status = 0;
 if (isset($http_response_header[0]) && preg_match('/\s(\d{3})\s/', $http_response_header[0], $m)) $status = (int)$m[1];
 
-if ($body === false || $status !== 200 || json_decode($body) === null) {
+$data = $body === false ? null : json_decode($body, true);
+if (is_array($data) && isset($data['iceServers'])) $data = $data['iceServers'];
+if ($status !== 200 || !is_array($data) || !$data || array_keys($data) !== range(0, count($data) - 1)) {
     http_response_code(502);
-    exit('Erreur Metered (' . $status . ')');
+    exit('Erreur ' . $provider . ' (' . $status . ')');
 }
+$body = json_encode($data, JSON_UNESCAPED_SLASHES);
 @file_put_contents($cacheFile, $body, LOCK_EX);
 @chmod($cacheFile, 0600);
 header('Content-Type: application/json');

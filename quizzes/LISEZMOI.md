@@ -13,6 +13,17 @@ Un clic suffit pour les charger, sans passer par un fichier.
 
 Pour retirer un quiz, supprimez son fichier puis relancez `node outils/liste-quiz.js`.
 
+## Quiz prêts à jouer
+
+`systeme-solaire`, `missions-spatiales` et `constellations` sont fabriqués par `node outils/quiz-prets.js`
+(questions écrites dans ce script). Après une correction dans le script : relancer `node outils/quiz-prets.js`,
+puis `node outils/liste-quiz.js`. Ils sont aussi proposés dans l'éditeur (« Partir d'un modèle ») pour être adaptés.
+
+## Quiz privés
+
+Pour des quiz qui ne doivent pas être publics, utilisez la banque de quiz (facultative, `serveur/INSTALLATION.md`) :
+comptes, quiz rangés hors du site public, et un quiz peut y être rendu « public » pour apparaître ici sur l'accueil.
+
 ## Bon à savoir
 
 - Le fichier `index.json` est lu par le navigateur : s'il manque ou s'il est vide, rien ne s'affiche.

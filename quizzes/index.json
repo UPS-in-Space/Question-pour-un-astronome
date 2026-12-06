@@ -1,1 +1,29 @@
-[]
+[
+  {
+    "file": "constellations.quiz.zip",
+    "title": "Étoiles et constellations",
+    "author": "Questions pour un Astronome",
+    "description": "Repérer les étoiles et les constellations du ciel nocturne : idéal pour une soirée d'observation.",
+    "playMode": "teams",
+    "rounds": 5,
+    "questions": 19
+  },
+  {
+    "file": "missions-spatiales.quiz.zip",
+    "title": "Missions spatiales",
+    "author": "Questions pour un Astronome",
+    "description": "De Spoutnik à James Webb : les grandes dates de la conquête spatiale.",
+    "playMode": "teams",
+    "rounds": 5,
+    "questions": 21
+  },
+  {
+    "file": "systeme-solaire.quiz.zip",
+    "title": "Le Système solaire",
+    "author": "Questions pour un Astronome",
+    "description": "Planètes, lunes et records du Système solaire : un quiz pour tous les publics.",
+    "playMode": "teams",
+    "rounds": 5,
+    "questions": 24
+  }
+]

@@ -21,7 +21,9 @@ let customGame = null;
 let sim = null;
 
 const QF_ = () => window.QuizFormat;
-const SIM_TYPES = ['qcm', 'truefalse', 'estimate', 'image', 'order', 'match', 'text'];
+const SIM_TYPES = ['qcm', 'truefalse', 'estimate', 'image', 'order', 'match', 'text', 'intrus', 'timeline', 'rafale'];
+// Types joués avec le moteur d'un autre : l'intrus est un QCM, la ligne du temps une estimation (sim.kind garde le vrai type)
+const SIM_ENGINE = { intrus: 'qcm', timeline: 'estimate' };
 const CHOICE_LETTERS_ = ['A', 'B', 'C', 'D'];
 
 // Manche en cours. Dans une manche mixte, c'est le « segment » en cours : une suite de questions
@@ -233,6 +235,9 @@ function roundHowTo(r) {
         case 'order': return `${w.Each} remet les éléments dans l'ordre sur son téléphone.`;
         case 'match': return `${w.Each} associe les éléments deux à deux sur son téléphone.`;
         case 'text': return `${w.Each} tape sa réponse sur son téléphone. Les petites fautes sont pardonnées.`;
+        case 'intrus': return `${w.Each} trouve l'intrus parmi les propositions, sur son téléphone${r.settings.speedBonus ? ', et plus on répond vite, plus on gagne' : ''}.`;
+        case 'timeline': return `${w.Each} place l'événement sur la frise : plus on est près de la bonne date, plus on gagne.`;
+        case 'rafale': return `${w.Each} enchaîne les affirmations (vrai ou faux) avant la fin du temps : des points pour chaque bonne réponse.`;
         case 'reveal': return `L'image devient nette petit à petit : le premier qui buzze répond.`;
         case 'mixed': {
             const QF = QF_();
@@ -248,9 +253,11 @@ function customRulesHtml() {
     const quiz = customGame.quiz;
     const settings = readSettings();
     const hasBuzzer = quiz.rounds.some(r => r.type === 'mixed' ? r.questions.some(q => QF_().TYPES[QF_().questionType(q, r)].buzzer) : QF_().TYPES[r.type].buzzer);
+    const reorder = typeof canReorderRounds === 'function' && canReorderRounds();
     const cards = quiz.rounds.map((r, i) => `
         <article class="rule-card">
             <span class="rule-num">${i + 1}</span>
+            ${reorder ? `<span class="rule-move"><button class="btn-move" onclick="moveCustomRound(${i}, -1)" ${i === 0 ? 'disabled' : ''} aria-label="Monter la manche">↑</button><button class="btn-move" onclick="moveCustomRound(${i}, 1)" ${i === quiz.rounds.length - 1 ? 'disabled' : ''} aria-label="Descendre la manche">↓</button></span>` : ''}
             <h3>${escapeHtml(r.title || QF_().TYPES[r.type].label)}</h3>
             <ul>
                 <li><strong>${roundPlayedLabel(r)}</strong> · ${QF_().TYPES[r.type].label}</li>
@@ -288,6 +295,7 @@ function toLegacy(q, round) {
         img: q.img || null,
         imgAnswer: q.imgAnswer || null,
         media: q.media || null,
+        credit: q.credit ? escapeHtml(q.credit) : '',
         // Image qui se dévoile : mode et durée propres à la manche
         reveal: round.type === 'reveal' ? (round.settings.revealMode || 'blur') : null,
         timer: round.type === 'reveal' ? (round.settings.duration || 30) : null
@@ -442,11 +450,12 @@ function renderSimQuestion(saved) {
     const q = list[currentQuestionIndex];
     const duration = q.duration || r.settings.duration || 20;
     const restore = saved && saved.qid === q.id ? saved : null;
+    const etype = SIM_ENGINE[r.type] || r.type;
     sim = {
-        qid: q.id, q, round: r, type: r.type,
+        qid: q.id, q, round: r, type: etype, kind: r.type,
         startedAt: performance.now(), durationMs: duration * 1000,
         answers: restore ? restore.answers || {} : {}, closed: false, results: null,
-        choiceOrder: r.type === 'qcm' ? (restore && Array.isArray(restore.choiceOrder) ? restore.choiceOrder : QF_().choiceOrder(q, r)) : null,
+        choiceOrder: etype === 'qcm' ? (restore && Array.isArray(restore.choiceOrder) ? restore.choiceOrder : QF_().choiceOrder(q, r)) : null,
         fifty: restore ? restore.fifty || null : null,
         phoneImg: null
     };
@@ -459,6 +468,8 @@ function renderSimQuestion(saved) {
     }
     // Réponse libre : verdicts corrigés à la main par le maître du jeu
     if (r.type === 'text') sim.verdicts = restore && restore.verdicts ? restore.verdicts : {};
+    // Vrai/faux en rafale : affirmations remplies, dans l'ordre
+    if (r.type === 'rafale') sim.statements = q.statements.filter(x => x.text.trim());
     renderView(simScreenHtml());
     const current = sim;
     if (restore && restore.results) {
@@ -538,13 +549,13 @@ function toggleTextVerdict(teamName) {
     syncMaster();
 }
 
-const SIM_LABELS = { qcm: 'QCM', truefalse: 'Vrai ou faux', estimate: 'Estimation', image: "Placer sur l'image", order: "Remettre dans l'ordre", match: 'Associer', text: 'Réponse libre' };
+const SIM_LABELS = { qcm: 'QCM', truefalse: 'Vrai ou faux', estimate: 'Estimation', image: "Placer sur l'image", order: "Remettre dans l'ordre", match: 'Associer', text: 'Réponse libre', intrus: 'Intrus', timeline: 'Ligne du temps', rafale: 'Vrai/faux en rafale' };
 
 function simScreenHtml() {
     const { q, round, type } = sim;
     const QF = QF_();
     return `
-        ${questionMetaHtml(customRoundTitle(''), currentQuestionIndex, customGame.simList.length, QF.questionPoints(q), `<span class="q-team">${SIM_LABELS[type]}</span>`)}
+        ${questionMetaHtml(customRoundTitle(''), currentQuestionIndex, customGame.simList.length, QF.questionPoints(q), `<span class="q-team">${SIM_LABELS[sim.kind] || SIM_LABELS[type]}</span>`)}
         ${timerHtml()}
         <div class="question-box sim-box">
             ${type !== 'image' ? imageHtml(q.img) : ''}
@@ -573,7 +584,8 @@ function simValueLabel(value) {
             return pos >= 0 ? CHOICE_LETTERS_[pos] + ' · ' + q.choices[value].text : '?';
         }
         case 'truefalse': return value ? 'Vrai' : 'Faux';
-        case 'estimate': return QF_().formatNumber(value) + (q.unit ? ' ' + q.unit : '');
+        case 'estimate': return (sim.kind === 'timeline' ? String(Math.round(value)) : QF_().formatNumber(value)) + (q.unit ? ' ' + q.unit : '');
+        case 'rafale': return `${rafaleGood(value)} / ${sim.statements.length} bonnes réponses`;
         case 'image': return q.variant === 'grid' ? 'Case ' + cellName(value, q.grid.cols) : 'Épingle placée';
         case 'order': return value.map(i => sim.items[i]).join(' → ');
         case 'match': return sim.pairs.map((p, i) => p.left + ' = ' + (sim.pairs[value[i]] ? sim.pairs[value[i]].right : '?')).join(' · ');
@@ -590,7 +602,8 @@ function simAnswerText() {
     }
     if (sim.type === 'order') return sim.items.join(' → ');
     if (sim.type === 'match') return sim.pairs.map(p => p.left + ' = ' + p.right).join(' · ');
-    return QF_().answerText(q, sim.type);
+    if (sim.type === 'rafale') return '';   // La liste des affirmations est affichée au-dessus
+    return QF_().answerText(q, sim.kind || sim.type);
 }
 
 function simStageHtml(reveal) {
@@ -612,6 +625,9 @@ function simStageHtml(reveal) {
                 </div>`;
         }).join('')}</div>`;
     }
+
+    if (sim.kind === 'timeline') return timelineStageHtml(reveal);
+    if (sim.type === 'rafale') return rafaleStageHtml(reveal);
 
     if (sim.type === 'estimate') {
         if (!reveal) return `<p class="sim-hint">${customWords().Each} donne sa réponse${q.unit ? ' en <b>' + escapeHtml(q.unit) + '</b>' : ''} sur son téléphone.</p>`;
@@ -675,10 +691,10 @@ function simStageHtml(reveal) {
 
 function simStatusHtml() {
     if (!sim) return '';
-    const answered = Object.keys(sim.answers).length;
+    const answered = Object.keys(sim.answers).filter(simAnswerDone).length;
     const chips = teams.map(t => {
         const res = sim.results ? sim.results[t.name] : null;
-        const has = !!sim.answers[t.name];
+        const has = simAnswerDone(t.name);
         const pts = res && res.points > 0 ? `<b>+${res.points}</b>` : (sim.results ? (has ? '<b class="ko">0</b>' : '<b class="ko">—</b>') : '');
         return `<span class="sim-chip ${has ? 'answered' : ''} ${res && res.points > 0 ? 'win' : ''}">${t.emoji} ${escapeHtml(t.name)}${pts}</span>`;
     }).join('');
@@ -694,7 +710,8 @@ function updateSimStatus() {
 // Réponse reçue d'un téléphone (ou d'une équipe fictive en entraînement)
 function onSimAnswer(teamName, data) {
     const team = getTeam(teamName);
-    if (!sim || sim.closed || sim.results || !team || !data || data.qid !== sim.qid || sim.answers[teamName]) {
+    const again = sim && sim.type === 'rafale' && sim.answers[teamName] && !simAnswerDone(teamName);
+    if (!sim || sim.closed || sim.results || !team || !data || data.qid !== sim.qid || (sim.answers[teamName] && !again)) {
         if (team) sendStateTo(teamName);
         return;
     }
@@ -703,14 +720,14 @@ function onSimAnswer(teamName, data) {
     // Le délai réseau n'est pas compté dans le temps de réponse
     const lag = typeof oneWayMs === 'function' && teamNet[teamName] ? oneWayMs(teamName) : 0;
     sim.answers[teamName] = { value, elapsed: Math.max(0, performance.now() - lag - sim.startedAt) };
-    Sfx.play('answer');
+    if (sim.type !== 'rafale' || simAnswerDone(teamName)) Sfx.play('answer');
     sendStateTo(teamName);
     saveGameState();
     updateSimStatus();
     syncMaster();
     // Tout le monde a répondu (équipes avec un téléphone, ou équipes fictives) : on clôt
     const players = practiceMode ? teams : teams.filter(t => isTeamOnline(t.name));
-    if (players.length && players.every(t => sim.answers[t.name])) closeSimAnswers();
+    if (players.length && players.every(t => simAnswerDone(t.name))) closeSimAnswers();
 }
 
 function checkSimValue(v) {
@@ -740,6 +757,11 @@ function checkSimValue(v) {
         case 'text': {
             const s = typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, 100) : '';
             return s ? s : undefined;
+        }
+        case 'rafale': {
+            const n = sim.statements.length;
+            if (!Array.isArray(v) || v.length !== n || !v.every(x => x === true || x === false || x === null)) return undefined;
+            return v.slice();
         }
     }
     return undefined;
@@ -777,7 +799,11 @@ function computeSimResults() {
         entries.forEach(([t, a]) => { const ok = a.value === q.answer; res[t] = { correct: ok, points: ok ? timed(a.elapsed) : 0 }; });
     } else if (sim.type === 'estimate') {
         const dists = entries.map(([t, a]) => [t, Math.abs(a.value - q.value)]);
-        if (q.scoring.mode === 'zone') {
+        if (sim.kind === 'timeline' && q.scoring.mode === 'gradient') {
+            // Ligne du temps : tous les points pour la bonne année, puis de moins en moins jusqu'à l'écart maximal
+            const tol = Math.max(1, q.scoring.tolerance);
+            dists.forEach(([t, d]) => { const pts = Math.round(P * Math.max(0, 1 - d / tol)); res[t] = { correct: d < 0.5, points: pts }; });
+        } else if (q.scoring.mode === 'zone') {
             const tol = q.scoring.toleranceType === 'pct' ? Math.abs(q.value) * q.scoring.tolerance / 100 : q.scoring.tolerance;
             dists.forEach(([t, d]) => { const ok = d <= tol + 1e-9; res[t] = { correct: ok, points: ok ? P : 0 }; });
         } else if (dists.length) closestWins(dists);
@@ -800,6 +826,9 @@ function computeSimResults() {
         });
     } else if (sim.type === 'text') {
         entries.forEach(([t, a]) => { const ok = textVerdict(t); res[t] = { correct: ok, points: ok ? timed(a.elapsed) : 0 }; });
+    } else if (sim.type === 'rafale') {
+        const n = sim.statements.length;
+        entries.forEach(([t, a]) => { const good = rafaleGood(a.value); res[t] = { correct: good === n, points: good * P, good }; });
     }
     return res;
 }
@@ -831,7 +860,8 @@ function showSimReveal() {
         box.innerHTML = `
             ${simAnswerText() ? `<div class="answer-main">${escapeHtml(simAnswerText())}</div>` : ''}
             ${imageHtml(q.imgAnswer, 'a-img')}
-            ${q.d ? `<div class="answer-desc">${QF_().formatText(q.d)}</div>` : ''}`;
+            ${q.d ? `<div class="answer-desc">${QF_().formatText(q.d)}</div>` : ''}
+            ${q.credit ? `<div class="img-credit">Image : ${escapeHtml(q.credit)}</div>` : ''}`;
     }
     updateSimStatus();
 }
@@ -854,8 +884,18 @@ function simMessageFor(teamName) {
         type: 'ask', qid: sim.qid, kind: sim.type,
         question: QF_().plainText(q.q).slice(0, 280),
         closed: sim.closed,
-        answered: mine ? simValueLabel(mine.value) : null
+        answered: mine && simAnswerDone(teamName) ? simValueLabel(mine.value) : null
     };
+    if (sim.kind !== sim.type) msg.label = SIM_LABELS[sim.kind];
+    if (sim.kind === 'timeline') {
+        msg.year = true;
+        const lo = q.min != null ? q.min : null, hi = q.max != null ? q.max : null;
+        if (lo != null && hi != null) msg.range = { min: lo, max: hi };
+    }
+    if (sim.type === 'rafale') {
+        msg.statements = sim.statements.map(x => x.text);
+        if (mine) msg.progress = mine.value;
+    }
     if (sim.type === 'qcm') {
         // Joker 50/50 : il ne reste que deux réponses (dont la bonne) pour cette équipe
         const kept = sim.fifty && sim.fifty[teamName];
@@ -940,6 +980,7 @@ function randomSimAnswer(s) {
         case 'truefalse': return Math.random() < 0.5;
         case 'estimate': {
             const v = Number.isFinite(q.value) ? q.value : 100;
+            if (s.kind === 'timeline') return Math.round(v + (Math.random() - 0.5) * 2 * Math.max(10, q.scoring.tolerance || 50));
             return Math.round(v * (0.5 + Math.random()) * 100) / 100;
         }
         case 'image':
@@ -948,6 +989,7 @@ function randomSimAnswer(s) {
         case 'order': return Math.random() < 0.4 ? s.items.map((_, i) => i) : shuffledIndexes(s.items.length);
         case 'match': return Math.random() < 0.4 ? s.pairs.map((_, i) => i) : shuffledIndexes(s.pairs.length);
         case 'text': return Math.random() < 0.5 ? q.a : 'Je ne sais pas';
+        case 'rafale': return s.statements.map(x => Math.random() < 0.7 ? x.answer : !x.answer);
     }
     return null;
 }
@@ -1022,7 +1064,7 @@ function sharedQuizzesHtml() {
             <div class="shared-list">${sharedQuizzes.map((q, i) => `
                 <button class="shared-quiz" onclick="openSharedQuiz(${i})">
                     <strong>${escapeHtml(q.title || q.file)}</strong>
-                    <span>${[q.author, q.questions ? q.questions + ' questions' : '', q.playMode === 'solo' ? 'Chacun pour soi' : ''].filter(Boolean).map(escapeHtml).join(' · ')}</span>
+                    <span>${[q.author, q.questions ? q.questions + (q.questions > 1 ? ' questions' : ' question') : '', q.playMode === 'solo' ? 'Chacun pour soi' : ''].filter(Boolean).map(escapeHtml).join(' · ')}</span>
                 </button>`).join('')}
             </div>
         </div>`;
@@ -1042,3 +1084,49 @@ async function openSharedQuiz(i) {
 }
 
 loadSharedQuizList();
+
+// ---------------------------------------------------------------------------
+// Ligne du temps et vrai/faux en rafale
+// ---------------------------------------------------------------------------
+// Réponse complète ? (la rafale arrive au fil des affirmations)
+function simAnswerDone(teamName) {
+    const a = sim && sim.answers[teamName];
+    if (!a) return false;
+    if (sim.type === 'rafale') return Array.isArray(a.value) && a.value.every(x => x !== null);
+    return true;
+}
+
+function rafaleGood(value) {
+    if (!Array.isArray(value) || !sim || !sim.statements) return 0;
+    return sim.statements.reduce((n, st, i) => n + (value[i] === st.answer ? 1 : 0), 0);
+}
+
+function timelineStageHtml(reveal) {
+    const q = sim.q;
+    const vals = Object.values(sim.answers).map(a => a.value);
+    const known = [q.value, ...(reveal ? vals : [])].filter(Number.isFinite);
+    let lo = q.min != null ? q.min : Math.min(...known) - Math.max(10, q.scoring.tolerance || 50);
+    let hi = q.max != null ? q.max : Math.max(...known) + Math.max(10, q.scoring.tolerance || 50);
+    if (!(hi > lo)) { lo -= 50; hi += 50; }
+    const pos = v => Math.min(100, Math.max(0, (v - lo) / (hi - lo) * 100));
+    const results = sim.results || {};
+    const marks = reveal ? Object.keys(sim.answers).map(t => {
+        const v = sim.answers[t].value;
+        const r = results[t];
+        return `<span class="tl-team ${r && r.points > 0 ? 'win' : ''}" style="left:${pos(v)}%" title="${escapeHtml(t)} : ${Math.round(v)}">${getTeam(t) ? getTeam(t).emoji : '•'}<small>${Math.round(v)}${r && r.points > 0 ? ' · +' + r.points : ''}</small></span>`;
+    }).join('') : '';
+    const right = reveal && Number.isFinite(q.value) ? `<span class="tl-right" style="left:${pos(q.value)}%"><b>${Math.round(q.value)}</b></span>` : '';
+    const hint = reveal ? '' : `<p class="sim-hint">${customWords().Each} place l'événement sur la frise depuis son téléphone.</p>`;
+    return `${hint}<div class="timeline"><span class="tl-end">${Math.round(lo)}</span><div class="tl-axis">${right}${marks}</div><span class="tl-end">${Math.round(hi)}</span></div>`;
+}
+
+function rafaleStageHtml(reveal) {
+    const n = sim.statements.length;
+    if (!reveal) return `<p class="sim-hint">${n} affirmation${n > 1 ? 's' : ''} à enchaîner : ${customWords().each || 'chacun'} répond vrai ou faux sur son téléphone, le plus vite possible.</p>`;
+    const teamsWith = Object.keys(sim.answers);
+    const rows = sim.statements.map((st, i) => {
+        const ok = teamsWith.filter(t => sim.answers[t].value[i] === st.answer).length;
+        return `<li><span>${escapeHtml(st.text)}</span><b class="${st.answer ? 'tf-true' : 'tf-false'}">${st.answer ? 'Vrai' : 'Faux'}</b>${teamsWith.length ? `<em>${ok}/${teamsWith.length}</em>` : ''}</li>`;
+    }).join('');
+    return `<ol class="rafale-list">${rows}</ol>`;
+}

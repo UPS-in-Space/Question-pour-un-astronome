@@ -184,6 +184,7 @@ async function saveDraft() {
     clearTimeout(saveTimer);
     // On ne garde que les images encore utilisées
     const used = QF.collectImagePaths(state.quiz);
+    if (typeof keptImagePaths === 'function') keptImagePaths().forEach(p => used.add(p));
     [...state.images.keys()].forEach(path => {
         if (!used.has(path)) {
             URL.revokeObjectURL(state.images.get(path).url);
@@ -471,6 +472,15 @@ function roundViewHtml(round) {
                 </div>
                 <small class="hint">Temps de réponse : celui de chaque type, modifiable par question.</small></div>`;
     }
+    if (t.buzzer || round.type === 'mixed') {
+        const neg = st.negative == null || st.negative === '' ? 'auto' : String(st.negative);
+        settings += `
+            <div class="f f-wide"><span class="f-label">Mauvaise réponse au buzzer</span>
+                <div class="seg">
+                    ${[['auto', 'Comme le jeu'], ['0', 'Sans pénalité'], ['1', '−1 point'], ['2', '− les points']].map(([k, l]) => segBtn('round', round.id, 'settings.negative', k, l, neg, 'str', 'main')).join('')}
+                </div>
+                <small class="hint">« Comme le jeu » : réglage « Mauvaise réponse » des Paramètres de l'écran de jeu.</small></div>`;
+    }
     if (round.type === 'reveal') {
         settings += `
             <div class="f"><span class="f-label">Effet</span>
@@ -510,7 +520,7 @@ function roundViewHtml(round) {
                     <span class="tools">
                         <button class="icon-btn" data-act="theme-move" data-id="${theme.id}" data-delta="-1" title="Monter" ${ti === 0 ? 'disabled' : ''}>${ICON.up}</button>
                         <button class="icon-btn" data-act="theme-move" data-id="${theme.id}" data-delta="1" title="Descendre" ${ti === round.themes.length - 1 ? 'disabled' : ''}>${ICON.down}</button>
-                        <button class="btn btn-ghost btn-xs danger" data-act="theme-del" data-id="${theme.id}" data-confirm="Supprimer le thème ?">Supprimer</button>
+                        <button class="btn btn-ghost btn-xs danger" data-act="theme-del" data-id="${theme.id}">Supprimer</button>
                     </span>
                 </header>
                 <div class="q-list">${theme.questions.map((q, i) => questionCardHtml(q, i, round)).join('')}</div>
@@ -534,7 +544,7 @@ function roundViewHtml(round) {
                 <span class="tools">
                     <button class="btn btn-secondary btn-xs" data-act="round-test" data-id="${round.id}" title="Jouer cette manche en entraînement, avec des équipes fictives">Tester cette manche</button>
                     <button class="btn btn-ghost btn-xs" data-act="round-dup" data-id="${round.id}">Dupliquer</button>
-                    <button class="btn btn-ghost btn-xs danger" data-act="round-del" data-id="${round.id}" data-confirm="Supprimer la manche ?">Supprimer la manche</button>
+                    <button class="btn btn-ghost btn-xs danger" data-act="round-del" data-id="${round.id}">Supprimer la manche</button>
                 </span>
             </div>
             <input class="input title-input" ${bind('round', round.id, 'title', 'text', 'data-refresh="side"')} value="${valueAttr(round.title)}" placeholder="Titre de la manche" maxlength="80">
@@ -583,10 +593,13 @@ function cardHeadInner(q, i, round) {
     if (q.img && round.type !== 'image') badges.push('<span class="badge">Image</span>');
     if (q.media) badges.push(`<span class="badge">${/\.(mp4|webm|m4v)$/i.test(q.media) ? 'Vidéo' : 'Son'}</span>`);
     if (round.type === 'image') badges.push(`<span class="badge">${q.variant === 'pin' ? 'Épingle' : `Grille ${q.grid.rows}×${q.grid.cols}`}</span>`);
+    (q.tags || []).slice(0, 3).forEach(t => badges.push(`<span class="badge badge-tag">#${esc(t)}</span>`));
     if (iss.errors) badges.push(`<span class="badge badge-error">${plural(iss.errors, 'erreur')}</span>`);
     else if (iss.warnings) badges.push(`<span class="badge badge-warning">${plural(iss.warnings, 'remarque')}</span>`);
+    const thumb = q.img && hasImage(q.img) ? `<img class="q-thumb" src="${imageUrl(q.img)}" alt="">` : '';
     return `
-        <span class="q-num">${i + 1}</span>
+        <span class="q-num" draggable="true" title="Glisser vers une manche de la barre latérale">${i + 1}</span>
+        ${thumb}
         <span class="diff-pill d${q.difficulty}" title="${QF.DIFFICULTY_LABELS[q.difficulty]}${q.points != null ? ', points libres' : ''}">${pts} pt${pts > 1 ? 's' : ''}${q.points != null ? '*' : ''}</span>
         <span class="q-summary">
             <span class="q-text">${mixedChip}${esc(QF.plainText(q.q)) || '<i>Nouvelle question</i>'}</span>
@@ -599,7 +612,8 @@ function cardHeadInner(q, i, round) {
             <button class="icon-btn" data-act="q-move" data-id="${q.id}" data-delta="-1" title="Monter">${ICON.up}</button>
             <button class="icon-btn" data-act="q-move" data-id="${q.id}" data-delta="1" title="Descendre">${ICON.down}</button>
             <button class="icon-btn" data-act="q-dup" data-id="${q.id}" title="Dupliquer">${ICON.copy}</button>
-            <button class="icon-btn danger" data-act="q-del" data-id="${q.id}" data-confirm="Supprimer ?" title="Supprimer">${ICON.trash}</button>
+            <button class="icon-btn" data-act="q-moveto" data-id="${q.id}" title="Déplacer vers une autre manche">${ICON.right}</button>
+            <button class="icon-btn danger" data-act="q-del" data-id="${q.id}" title="Supprimer (annulable)">${ICON.trash}</button>
         </span>`;
 }
 
@@ -643,7 +657,7 @@ function questionFormHtml(q, round) {
     const qLabel = type === 'truefalse' ? 'Affirmation' : 'Question';
     parts.push(`
         <label class="f f-wide"><span class="f-label">${qLabel}</span>
-            <textarea class="input q-input" rows="3" ${B('q')} maxlength="1000" placeholder="${type === 'truefalse' ? 'ex. La Lune possède une atmosphère.' : 'ex. Quelle est la plus grande planète du Système solaire ?'}">${esc(q.q)}</textarea>
+            <textarea class="input q-input" rows="3" spellcheck="true" lang="fr" ${B('q')} maxlength="1000" placeholder="${type === 'truefalse' ? 'ex. La Lune possède une atmosphère.' : 'ex. Quelle est la plus grande planète du Système solaire ?'}">${esc(q.q)}</textarea>
             <small class="hint">${t.plainText ? 'Texte simple (il s\'affiche lettre par lettre).' : 'Mise en forme : <code>**gras**</code>, <code>*italique*</code>, retour à la ligne.'}</small></label>`);
 
     if (t.hasAnswerText) {
@@ -665,12 +679,18 @@ function questionFormHtml(q, round) {
     if (type === 'image') parts.push(imageBlockHtml(q));
     if (type === 'order') parts.push(orderBlockHtml(q));
     if (type === 'match') parts.push(matchBlockHtml(q));
+    // Types ajoutés par editor-tools.js (intrus, ligne du temps, vrai/faux en rafale)
+    if (typeof extraTypeBlockHtml === 'function') { const extra = extraTypeBlockHtml(q, type); if (extra) parts.push(extra); }
     if (type === 'text') {
         parts.push(`
             <label class="f f-wide"><span class="f-label">Autres réponses acceptées <span class="muted">(une par ligne, facultatif)</span></span>
                 <textarea class="input" rows="2" ${B('accept', 'lines')} maxlength="1500" placeholder="ex. Neil Armstrong&#10;Armstrong">${esc((q.accept || []).join('\n'))}</textarea>
                 <small class="hint">Majuscules, accents, articles et petites fautes de frappe sont ignorés (pas pour les nombres). Le maître du jeu peut corriger après la révélation.</small></label>`);
     }
+
+    // Le reste dans « Plus d'options », ouvert d'office s'il contient déjà quelque chose
+    const essentials = parts.splice(0);
+    const typeSwitch = typeof typeSwitchHtml === 'function' ? typeSwitchHtml(q, round) : '';
 
     parts.push(`
         <label class="f f-wide"><span class="f-label">Anecdote / explication <span class="muted">(affichée avec la réponse, facultatif)</span></span>
@@ -709,10 +729,26 @@ function questionFormHtml(q, round) {
             <div class="f f-wide"><span class="f-label">Son ou vidéo <span class="muted">(joué sur l'écran principal, facultatif)</span></span>
                 ${mediaFieldHtml(q)}</div>`);
     }
+    parts.push(`
+        <label class="f"><span class="f-label">Tags <span class="muted">(séparés par des virgules)</span></span>
+            <input class="input" ${B('tags', 'tags', 'data-refresh="head"')} value="${valueAttr((q.tags || []).join(', '))}" maxlength="300" placeholder="ex. planètes, enfants, été"></label>
+        <label class="f"><span class="f-label">Source / crédit des images <span class="muted">(facultatif)</span></span>
+            <input class="input" ${B('credit')} value="${valueAttr(q.credit || '')}" maxlength="200" placeholder="ex. NASA/JPL-Caltech"></label>`);
+
+    // Image à placer ou à dévoiler : elle fait partie de l'essentiel
+    if (type === 'reveal') essentials.push(parts.splice(parts.findIndex(x => x.includes('Image à dévoiler')), 1)[0]);
+    const filled = !!(q.d || q.notes || q.points != null || q.duration != null || (q.img && type !== 'reveal') || q.imgAnswer || q.media || (q.tags && q.tags.length) || q.credit);
+    const issues = questionIssues(q, round);
+    const hiddenIssue = issues.some(i => ['img', 'imgAnswer', 'media', 'points'].includes(i.field) && !(type === 'reveal' && i.field === 'img'));
 
     return `
-        <div class="q-issues">${issuesListHtml(questionIssues(q, round))}</div>
-        <div class="form-grid">${parts.join('')}</div>
+        <div class="q-issues">${issuesListHtml(issues)}</div>
+        ${typeSwitch}
+        <div class="form-grid">${essentials.join('')}</div>
+        <details class="more-opts" ${filled || hiddenIssue ? 'open' : ''}>
+            <summary>Plus d'options <span class="muted">(explication, notes, difficulté, points, images, son, tags)</span></summary>
+            <div class="form-grid">${parts.join('')}</div>
+        </details>
         <p class="hint who-hint">${t.buzzer ? `Le premier ${w.one === 'équipe' ? 'qui buzze' : 'joueur qui buzze'} répond à l'oral, le maître du jeu valide.` : `${w.each[0].toUpperCase() + w.each.slice(1)} répond sur son téléphone.`}</p>`;
 }
 
@@ -1097,6 +1133,8 @@ function showPreview(qid, reveal = false) {
         middle = `<ol class="pv-seq">${items.map(s => `<li>${esc(s)}</li>`).join('')}</ol>`;
     } else if (type === 'match') {
         middle = `<ul class="pv-seq pairs">${q.pairs.filter(p => p.left.trim() && p.right.trim()).map(p => `<li>${esc(p.left)} <b>↔</b> ${reveal ? esc(p.right) : '?'}</li>`).join('')}</ul>`;
+    } else if (typeof extraPreviewMiddle === "function") {
+        middle = extraPreviewMiddle(q, type, reveal);
     }
     const qImg = type !== 'image' && q.img && hasImage(q.img)
         ? `<img class="pv-img ${type === 'reveal' && !reveal ? 'pv-blur' : ''}" src="${imageUrl(q.img)}" alt="">` : '';
@@ -1463,6 +1501,7 @@ function readInput(el) {
         }
         case 'pct': return Number(v) / 100;
         case 'lines': return v.split('\n').map(s => s.trim()).filter(Boolean);
+        case 'tags': return v.split(',').map(s => s.trim().slice(0, 30)).filter(Boolean).slice(0, 12);
         default: return v;
     }
 }
@@ -1627,7 +1666,7 @@ window.addEventListener('dragover', e => {
     e.preventDefault();
     if (!document.body.classList.contains('dragging')) return;
     document.querySelectorAll('.drag-over').forEach(x => x.classList.remove('drag-over'));
-    const field = e.target.closest && e.target.closest('.img-field, .board');
+    const field = e.target.closest && e.target.closest('.img-field, .board, .q-card');
     if (field) field.classList.add('drag-over');
     $('#drop-hint').hidden = !!field;
 });
@@ -1647,6 +1686,12 @@ window.addEventListener('drop', e => {
     if (!field && e.target.closest && e.target.closest('.board')) {
         const card = e.target.closest('.q-card');
         if (card) field = { dataset: { scope: 'question', id: card.dataset.qid, path: 'img' } };
+    }
+    // Ailleurs sur une question : image de la question si elle n'en a pas, sinon image de la réponse
+    if (!field && e.target.closest && e.target.closest('.q-card')) {
+        const card = e.target.closest('.q-card');
+        const found = findQuestion(card.dataset.qid);
+        if (found) field = { dataset: { scope: 'question', id: card.dataset.qid, path: !found.q.img || found.q.imgAnswer ? 'img' : 'imgAnswer' } };
     }
     if (field && /^image\//.test(file.type || 'image/')) {
         setImageFromFile({ scope: field.dataset.scope, id: field.dataset.id, path: field.dataset.path }, file);
@@ -1742,26 +1787,31 @@ function exportZip() {
     else doExport();
 }
 
+// Fabrique le .zip du quiz (export, envoi dans la banque)
+async function buildExportZip() {
+    const quiz = QF.clone(state.quiz);
+    const images = new Map([...state.images].map(([p, im]) => [p, im.blob]));
+    // Images allégées pour l'épingle, générées à partir de l'image du plateau
+    const tasks = [];
+    QF.forEachQuestion(quiz, (q, round) => {
+        if (QF.questionType(q, round) !== 'image') return;
+        q.phoneImg = null;
+        if (q.variant === 'pin' && q.img && images.has(q.img)) {
+            tasks.push(phoneImageFor(q.img, q.pin.quality).then(res => {
+                q.phoneImg = `phone/${q.id}.${res.ext}`;
+                images.set(q.phoneImg, res.blob);
+            }));
+        }
+    });
+    await Promise.all(tasks);
+    const data = await QF.writeQuizZip(quiz, images);
+    return { bytes: data, fileName: slugify(quiz.meta.title) + '.quiz.zip', title: quiz.meta.title };
+}
+
 async function doExport() {
     showToast('Création du .zip…');
     try {
-        const quiz = QF.clone(state.quiz);
-        const images = new Map([...state.images].map(([p, im]) => [p, im.blob]));
-        // Images allégées pour l'épingle, générées à partir de l'image du plateau
-        const tasks = [];
-        QF.forEachQuestion(quiz, (q, round) => {
-            if (QF.questionType(q, round) !== 'image') return;
-            q.phoneImg = null;
-            if (q.variant === 'pin' && q.img && images.has(q.img)) {
-                tasks.push(phoneImageFor(q.img, q.pin.quality).then(res => {
-                    q.phoneImg = `phone/${q.id}.${res.ext}`;
-                    images.set(q.phoneImg, res.blob);
-                }));
-            }
-        });
-        await Promise.all(tasks);
-        const data = await QF.writeQuizZip(quiz, images);
-        const name = slugify(quiz.meta.title) + '.quiz.zip';
+        const { bytes: data, fileName: name } = await buildExportZip();
         const url = URL.createObjectURL(new Blob([data], { type: 'application/zip' }));
         const a = document.createElement('a');
         a.href = url;
@@ -1806,6 +1856,7 @@ const ICON = {
 (async function init() {
     const restored = await loadDraft();
     renderAll();
+    if (typeof editorToolsReady === 'function') editorToolsReady();
     if (restored) setSaveStatus('saved');
     else $('#save-status').textContent = '';
 })();
@@ -1921,7 +1972,7 @@ function printQuiz(withAnswers) {
         const qHtml = (q, i) => {
             const qt = QF.questionType(q, round);
             let extra = '';
-            if (qt === 'qcm') extra = `<ol class="pr-choices" type="A">${q.choices.filter(c => c.text.trim()).map(c => `<li class="${withAnswers && c.correct ? 'ok' : ''}">${esc(c.text)}</li>`).join('')}</ol>`;
+            if (qt === 'qcm' || qt === 'intrus') extra = `<ol class="pr-choices" type="A">${q.choices.filter(c => c.text.trim()).map(c => `<li class="${withAnswers && c.correct ? 'ok' : ''}">${esc(c.text)}</li>`).join('')}</ol>`;
             if (qt === 'order') extra = `<p class="pr-items">${esc(q.items.filter(s => s.trim()).slice().sort().join(' · '))}</p>`;
             if (qt === 'match') extra = `<p class="pr-items">${esc(q.pairs.map(p => p.left).filter(Boolean).join(' · '))} ⟷ ${esc(q.pairs.map(p => p.right).filter(Boolean).slice().sort().join(' · '))}</p>`;
             const pts = QF.questionPoints(q);

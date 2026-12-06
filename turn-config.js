@@ -6,12 +6,11 @@
 // le dépôt est public, n'importe qui pourrait les réutiliser sur ton quota.
 //
 // Deux possibilités (voir turn-worker/README.md) :
-//  1. RECOMMANDÉ : l'URL de ton Worker Cloudflare, qui garde la clé Metered secrète
+//  1. RECOMMANDÉ : l'URL de ton Worker Cloudflare, qui garde secret le jeton turnix.io (ou la clé Metered)
 //     ex. "https://astro-turn.ton-compte.workers.dev"
-//  2. Dépannage : l'URL directe de l'API Metered avec la clé "apiKey" d'un identifiant
+//  2. Dépannage, Metered seulement : l'URL directe de l'API Metered avec la clé "apiKey" d'un identifiant
 //     ex. "https://TON-APP.metered.live/api/v1/turn/credentials?apiKey=XXXX"
-//     (la clé reste visible dans le code, mais elle ne vaut que pour CET identifiant
-//      et se révoque en supprimant l'identifiant dans le tableau de bord Metered)
+//     (la clé reste visible dans le code ; impossible avec turnix.io, dont le jeton doit rester secret)
 //
 // Laissé vide : le jeu fonctionne sans relais TURN (STUN seul). Ça passe sur un
 // Wi-Fi « normal », mais pas sur les réseaux publics restrictifs ni sur certaines 4G.

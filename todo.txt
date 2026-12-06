@@ -4,26 +4,26 @@ TODO - Questions pour un Astronome
 Mode d'emploi
 - Versions : [v1.0] fait partie de la version finale (voir section 0) · [v1.1] amélioration qui suit la v1.0 · [Idées] sans engagement
 - Parties concernées : [index] écran principal · [buzzer] téléphones · [master] télécommande · [editor] éditeur · [tous] tout le site
-- Un point = une ligne. Quand un point est fait : le supprimer et mettre à jour Utilisation.txt (et FORMAT-QUIZ.md si le format du quiz change).
+- Un point = une ligne. Quand un point est fait : le supprimer et mettre à jour Utilisation.txt et aide.html (et FORMAT-QUIZ.md si le format du quiz change).
+- Le code de la v1.1 est écrit et testé (tests/test16.js à test19.js) : ce qui reste ci-dessous se fait surtout sur le terrain
+  (serveur, appareils, soirée) ou demande une décision.
 
 
 0. Version 1.0 - ligne d'arrivée
 --------------------------------
-But : une version stable, installée sur le serveur de l'association, que d'autres associations peuvent reprendre. Tout ce qui est marqué [v1.0] dans ce fichier doit être fait ; le reste attend.
+But : une version stable, installée sur le serveur de l'association, que d'autres associations peuvent reprendre.
 
 Critères de sortie (tous nécessaires)
 - Aucun bug connu (section 1 vide).
 - Tests en conditions réelles faits sur la liste d'appareils de référence (section 2).
 - Jeu installé sur le serveur de l'association, en HTTPS, avec le relais TURN (section 3, étapes 1 et 2).
-- Tests automatiques tous au vert (dossier tests/, commande `npm test`).
-- README, Utilisation.txt et FORMAT-QUIZ.md à jour.
+- Tests automatiques tous au vert (dossier tests/, commande `npm test`, et GitHub Actions).
+- README, Utilisation.txt, aide.html et FORMAT-QUIZ.md à jour.
 - Au moins une vraie soirée jouée sans incident bloquant, avec sa fiche de retour (section 11).
 
 Ordre des chantiers (un point en bloque un autre)
-1. Choisir le fournisseur TURN (Metered ou turnix.io) AVANT d'installer turn-credentials.php : le script est écrit pour l'API Metered.
-2. HTTPS sur le serveur AVANT les essais réels sur téléphone (écran qui reste allumé, sons, appareil photo du QR code).
-3. Interface commune de la banque AVANT banque.php (v1.1).
-4. Lancer `npm test` (dossier tests/) avant chaque mise en ligne et avant les gros chantiers.
+1. HTTPS sur le serveur AVANT les essais réels sur téléphone (écran qui reste allumé, sons, appareil photo du QR code, copie hors ligne).
+2. Lancer `npm test` (dossier tests/) avant chaque mise en ligne et avant les gros chantiers.
 
 
 1. Corrections de bugs
@@ -37,234 +37,85 @@ Ordre des chantiers (un point en bloque un autre)
 - [v1.0] [index] Son / vidéo lancé depuis la télécommande : si le navigateur bloque, le bouton « ▶ Lire » apparaît ; à confirmer sur l'ordinateur de la soirée.
 - [v1.0] [buzzer] Téléphone qui passe en veille ou change de réseau (Wi-Fi vers 4G) en pleine question : reconnexion et reprise.
 - [v1.1] [index] Partie longue (2 h, 15 équipes) : mémoire et fluidité de l'écran principal.
-- [v1.1] [buzzer] Nouveaux types (ordre, association) en paysage et sur tablette (le portrait 320 px est couvert par tests/phones.js).
+- [v1.1] [buzzer] Types ordre, association, frise et rafale en paysage et sur tablette (le portrait 320 px est couvert par tests/phones.js).
 - [v1.1] [tous] Liste d'appareils de référence à tester avant chaque mise en ligne : vieil Android, iPhone récent, iPad, PC 720p, PC 1080p, TV 4K.
+- [v1.1] [index] Musique d'ambiance : volume et rendu sur les enceintes de la salle.
+- [v1.1] [index] Diplômes : impression réelle (A4 paysage) et carte souvenir partagée sur les réseaux.
+- [v1.1] [tous] Copie hors ligne (sw.js) : couper le Wi-Fi de l'ordinateur après un premier chargement en HTTPS, recharger, vérifier.
+- [v1.1] [tous] Installation comme application (Android, iPhone, ordinateur) : icône et ouverture en plein écran.
 
 
-3. Serveur de l'association (migration depuis GitHub Pages)
------------------------------------------------------------
-Cap : le jeu reste un site statique (le navigateur fait tout). Le serveur apporte seulement : l'hébergement, le HTTPS, les identifiants TURN cachés, notre propre serveur de connexion, le dossier de quiz publics et banque.php (banque de questions sécurisée, voir section 4).
+3. Serveur de l'association (guide : serveur/INSTALLATION.md, vérification : installation.html)
+-----------------------------------------------------------------------------------------------
+Cap : le jeu reste un site statique (le navigateur fait tout). Le serveur apporte seulement : l'hébergement, le HTTPS, les identifiants TURN cachés,
+notre propre serveur de connexion, le dossier de quiz publics et la banque de quiz. Tout est facultatif : sans serveur, les .quiz.zip suffisent.
 
 Étape 1 - Mise en ligne
-- [v1.0] HTTPS obligatoire (certificat Let's Encrypt) : sans lui, l'écran qui reste allumé, le mode hors ligne et une partie des sons ne fonctionnent pas.
+- [v1.0] HTTPS obligatoire (certificat Let's Encrypt).
 - [v1.0] Choisir l'adresse définitive (ex. quiz.nom-asso.fr) avant d'imprimer des QR codes ou des affiches.
-- [v1.0] Copier le site tel quel, vérifier que les fichiers .js/.css/.json/.zip sont servis avec le bon type, et lancer `node outils/maj-version.js <version>` à chaque mise en ligne.
-- [v1.0] Appliquer les en-têtes de sécurité sur le serveur : exemple prêt dans serveur/htaccess-exemple (HSTS, CSP, nosniff, Referrer-Policy…). Y mettre l'adresse TURN dans connect-src, puis tout retester.
-- [v1.1] Laisser sur GitHub Pages une page qui redirige vers la nouvelle adresse (anciens liens et QR codes).
+- [v1.0] Copier le site, lancer `node outils/maj-version.js <version>` à chaque mise en ligne, puis ouvrir installation.html.
+- [v1.0] Copier serveur/htaccess-exemple en .htaccess, y mettre l'adresse TURN (et PeerJS) dans connect-src, puis tout retester.
+- [v1.1] Déposer serveur/redirection-github-pages/index.html (et 404.html) sur l'ancien site GitHub Pages, avec la nouvelle adresse.
 
 Étape 2 - Connexions (TURN et serveur PeerJS)
-- [v1.0] Installer turn-worker/turn-credentials.php avec son fichier de secrets HORS du dossier public (voir turn-worker/README.md, section 3c). Jamais testé : PHP absent du poste de dev. Dépend du choix du fournisseur TURN (section 5).
-- [v1.0] Mettre l'adresse du script dans config/asso.js (turnCredentialsUrl), puis « Tester la connexion » et vérifier dans une vraie partie que les téléphones en 4G se connectent.
-- [v1.1] Héberger notre propre serveur de connexion PeerJS (PeerServer, Node.js) : aujourd'hui le jeu dépend du serveur public gratuit de PeerJS ; s'il tombe, plus aucune partie n'est possible. Demande un hébergement qui accepte Node.js (sinon garder le serveur public).
-- [Idées] Si le serveur est un VPS : envisager notre propre serveur TURN (coturn) pour ne plus dépendre d'un quota mensuel.
+- [v1.0] Installer turn-worker/turn-credentials.php avec son fichier de secrets HORS du dossier public (turn-worker/README.md, section 3c). Jamais testé : PHP absent du poste de dev.
+- [v1.0] Mettre l'adresse du script dans config/asso.js (turnCredentialsUrl), puis installation.html et une vraie partie avec des téléphones en 4G.
+- [v1.1] Si l'hébergement accepte Node.js : installer serveur/peerserver (écrit, jamais lancé) et le déclarer dans config/asso.js (peerServer).
+- [Idées] Si le serveur est un VPS : serveur/docker (site, banque, PeerJS, HTTPS, coturn en option) ; écrit d'après la documentation, jamais lancé.
 
-Étape 3 - Banque de questions de l'association (banque.php autonome, voir section 4 niveau 2)
-- [v1.0] Attention : tout ce qui est dans quizzes/ (site public) est téléchargeable par n'importe qui, réponses comprises. N'y mettre que des quiz qu'on accepte de rendre publics ; tout le reste va dans la banque sécurisée.
+Étape 3 - Banque de quiz (serveur/banque.php)
+- [v1.0] Attention : tout ce qui est dans quizzes/ est téléchargeable par n'importe qui, réponses comprises. Le reste va dans la banque.
 - [v1.0] Déposer les quiz publics dans quizzes/ et lancer `node outils/liste-quiz.js` après chaque ajout.
-- [v1.1] Installer banque.php en mode autonome : quiz stockés dans un dossier HORS du dossier public, comptes propres au quiz.
-- [v1.1] Comptes et rôles : un admin (crée les comptes, supprime), des éditeurs (ajoutent et modifient des quiz, quelques animateurs), des lecteurs (composent un quiz à partir de la banque). L'admin crée les comptes depuis une page d'administration ; pas d'inscription libre.
-- [v1.1] Boutons « Se connecter » dans l'éditeur et sur l'écran de début de partie ; « Envoyer dans la banque » dans l'éditeur (éditeurs seulement).
-- [v1.1] Grande banque de questions générale : composer un quiz plus vite dans l'éditeur (bibliothèque branchée sur la banque), et à terme remplacer le quiz de base en choisissant au début de la partie les manches que l'on veut (connexion requise pour l'animateur).
-- [Idées] Corbeille : un quiz supprimé reste récupérable 30 jours ; les versions précédentes d'un quiz remplacé sont gardées.
-- [Idées] Plus tard : passer au connecteur Nextcloud (section 4 niveau 3) si l'association le souhaite. Les quiz de la banque autonome se copient tels quels (même format .quiz.zip).
+- [v1.1] Installer serveur/banque.php (banque.php?action=install), le TESTER sur le vrai serveur (jamais exécuté : pas de PHP sur le poste de dev ;
+  la partie navigateur est testée avec tests/mock-banque.js), puis créer les comptes des animateurs (banque.php?action=admin).
+- [v1.1] Activer la banque dans config/asso.js (bank: { url: 'banque.php', name: '…' }).
+- [Idées] À terme : remplacer le quiz de base en choisissant au début de la partie les manches de la banque que l'on veut.
+- [Idées] Connecteur Nextcloud (section 4) si l'association le souhaite : les quiz de la banque autonome se copient tels quels.
 
-Étape 4 - Entretien
-- [v1.1] Sauvegarde régulière : dossier quizzes/, dossier de la banque (quiz et comptes) et fichiers de secrets (TURN).
-- [v1.1] Suivre la consommation TURN chaque mois (voir turn-worker/README.md, section « Consommation »).
-- [Idées] Mentions légales et données personnelles sur le site de l'association (le jeu ne stocke que des noms d'équipe, rien sur le serveur).
+Étape 4 - Entretien (serveur/INSTALLATION.md, sections Sauvegardes et Entretien)
+- [v1.1] Mettre en place la sauvegarde régulière (quizzes/, dossier de la banque, config/asso.js, secrets TURN).
+- [v1.1] Suivre la consommation TURN chaque mois (turn-worker/README.md, section « Consommation »).
+- [Idées] Mentions légales et données personnelles sur le site de l'association.
 
 
-4. Déploiement par d'autres associations (solution universelle)
------------------------------------------------------------------
-Cap : n'importe quelle association peut installer sa propre version sans toucher au code. Le jeu ne parle jamais directement à un stockage : il passe par une interface commune de « banque » (se connecter, lister, lire, envoyer, supprimer un quiz). Chaque façon de stocker est un connecteur, choisi dans le fichier de configuration. Le format .quiz.zip (FORMAT-QUIZ.md) est le même partout : un quiz passe d'une asso et d'un connecteur à l'autre sans conversion.
-
-Configuration
-- [v1.0] Déposer le vrai logo de l'association : assets/ups-in-space.png n'existe pas encore dans le dépôt (le jeu le masque proprement en attendant). Chemin réglable dans config/asso.js.
-- [v1.1] Ajouter à config/asso.js le connecteur de banque et son adresse quand banque.php existera (le fichier contient déjà nom, logo, couleur d'accent, « adapté par », code source, TURN et serveur PeerJS).
-- [v1.1] Logo de l'association aussi sur les téléphones (écran de connexion) et sur la télécommande, en petit.
-- [v1.1] Page « Installation » : vérifie HTTPS, PHP, droits d'écriture, TURN et serveur PeerJS, puis crée le premier compte admin (connecteur autonome).
-
-Connecteurs de banque (du plus simple au plus complet)
-- Niveau 0 - Fichiers locaux : existe déjà (ouvrir / exporter un .quiz.zip). Aucun serveur.
-- Niveau 1 - Dossier public quizzes/ + index.json : existe déjà. Tout hébergement statique, même GitHub Pages. Quiz publics uniquement.
-- [v1.1] Niveau 2 - banque.php autonome : UN seul fichier PHP à déposer (hébergement mutualisé suffisant). C'est le connecteur retenu pour notre association. Comptes et rôles lecteur / éditeur / admin, mots de passe chiffrés (password_hash), quiz stockés HORS du dossier public, session HttpOnly + Secure + SameSite=Strict, jeton anti-falsification, limite des tentatives de connexion, journal des ajouts / suppressions.
-- [Idées] Niveau 3 - banque.php en mode Nextcloud (plus tard) : même fichier, même interface pour le jeu ; stockage dans un dossier Nextcloud via WebDAV, connexion OAuth2 Nextcloud, droits = groupes Nextcloud. Jeton gardé côté serveur, jamais dans le navigateur (évite aussi les problèmes CORS).
-- [Idées] Niveau 4 - autres connecteurs si une asso en a besoin : WebDAV générique (NAS Synology, ownCloud…), Google Drive…
-- [v1.1] Pour tous les connecteurs avec envoi : contrôle de chaque zip avant écriture (taille maximale, nom refait par le serveur, quiz.json valide, images et médias autorisés seulement, aucun exécutable) ; refus clair si l'utilisateur n'a pas le droit d'écrire.
-- [v1.1] Secrets (client OAuth2, comptes) hors du dossier public et jamais dans le dépôt, comme les secrets TURN.
-- [v1.1] Remplacer outils/liste-quiz.js par la génération automatique de la liste des quiz publics dans banque.php.
-- [v1.1] Définir et documenter l'interface commune (actions, réponses, codes d'erreur) AVANT d'écrire les connecteurs.
-
-Partage entre associations
-- [Idées] Catalogues publics : chaque asso publie la liste de ses quiz publics (index.json) ; dans le jeu, on ajoute l'adresse du catalogue d'une autre asso pour voir et ouvrir ses quiz. Réseau de partage sans serveur central (nécessite que le catalogue autorise les requêtes d'autres sites, CORS).
-- [Idées] Licence Creative Commons (ex. CC BY-SA 4.0) pour les quiz partagés, à décider (code : AGPL-3.0, fait ; voir LICENSE et NOTICE.md).
-- [Idées] Image Docker pour les assos avec un VPS : jeu + banque.php + serveur PeerJS (+ coturn) en une commande.
-- [v1.1] Garder le README à jour : installation, configuration, connecteurs.
+4. Déploiement par d'autres associations
+----------------------------------------
+L'interface commune de banque est définie (serveur/BANQUE-INTERFACE.md) ; connecteurs existants : fichiers locaux, dossier public quizzes/, banque.php autonome.
+- [v1.0] Déposer le vrai logo de l'association : assets/ups-in-space.png n'existe pas encore dans le dépôt (le jeu le masque proprement en attendant).
+- [Idées] Connecteur Nextcloud : même interface, stockage WebDAV, connexion OAuth2 Nextcloud, droits = groupes, jeton gardé côté serveur.
+- [Idées] Autres connecteurs si une asso en a besoin : WebDAV générique (NAS Synology, ownCloud…), Google Drive…
+- [Idées] Catalogues publics entre associations : ajouter dans le jeu l'adresse du catalogue (index.json ou banque.php?action=catalog) d'une autre asso
+  (nécessite que le catalogue autorise les requêtes d'autres sites, CORS).
+- [Idées] Licence Creative Commons (ex. CC BY-SA 4.0) pour les quiz partagés : à décider (code : AGPL-3.0).
 
 
 5. Technique
 ------------
-- [v1.0] Choisir le fournisseur TURN : rester sur Metered ou passer à turnix.io (plus de crédits par mois). À décider AVANT d'installer turn-credentials.php : ce script et le Worker Cloudflare sont écrits pour l'API Metered et devront être adaptés en cas de changement.
-- [v1.1] Compteur des données consommées pendant la partie, affiché sur la télécommande.
-- [v1.1] Sauvegarde de la partie en cours dans un fichier, pour la reprendre sur un autre ordinateur si celui de l'écran principal plante.
-- [Idées] Journal d'erreurs téléchargeable après une soirée, pour comprendre un bug signalé.
-- [Idées] Mode hors ligne pour les soirées en extérieur : site disponible sans Internet une fois chargé, point d'accès local ; la connexion WebRTC sans serveur de signalisation reste à étudier.
-- [Idées] Tests automatiques lancés à chaque mise en ligne (GitHub Actions).
+- [v1.0] Passage à turnix.io : mettre turn-worker/worker.js dans le Worker Cloudflare, ajouter le secret TURNIX_TOKEN
+  (turn-worker/README.md, section 3a), vérifier avec installation.html et un téléphone en 4G, puis supprimer l'identifiant Metered.
+- [Idées] Soirées en extérieur sans Internet : la copie hors ligne charge les pages, mais la mise en relation des téléphones (PeerJS) demande Internet ;
+  un serveur PeerJS sur un ordinateur du point d'accès local serait à étudier.
+- [v1.1] Vérifier que GitHub Actions passe au vert (premier envoi du workflow .github/workflows/tests.yml).
 
 
-6. Éditeur - fonctionnalités
-----------------------------
-Organisation du quiz
-- [v1.1] Dupliquer une manche entière.
-- [v1.1] Historique des versions du brouillon (le brouillon est déjà enregistré automatiquement dans le navigateur) : revenir à une version précédente d'un clic.
-- [v1.1] Annuler / refaire (Ctrl+Z / Ctrl+Y).
-- [v1.1] Rechercher et filtrer les questions : texte, type, thème, difficulté, tag, « sans image », « avec problème ».
-
-Contenu des questions
-- [v1.1] Le champ « Anecdote / explication » existe déjà (affiché avec la réponse) : le réutiliser pour le mode révision. À ne pas confondre avec les notes de l'animateur (télécommande seulement).
-- [Idées] Filtrer par difficulté (le niveau 1 à 3 existe déjà) et l'afficher dans la liste des questions.
-- [v1.1] Tags libres (thème, public, saison), pour filtrer et retrouver vite dans la bibliothèque.
-- [v1.1] Images : recadrage dans l'éditeur (la compression automatique à l'import existe déjà).
-- [Idées] Source et crédit des images (droits d'auteur si le quiz est partagé).
-- [Idées] Vérification de l'orthographe.
-
-Créer plus vite
-- [v1.1] Import depuis un tableur (CSV : question, réponse, choix).
-- [v1.1] Saisie rapide : coller plusieurs lignes « question ; réponse » crée autant de questions d'un coup.
-- [v1.1] Quiz prêts à l'emploi (Système solaire, missions spatiales, constellations), intégrés au jeu et importables rapidement dans l'éditeur.
-- [Idées] Modèles de quiz : une structure de soirée prête (4 manches types) à remplir.
-
-Nouveaux types de questions
-- [v1.1] « Intrus » : trouver l'élément qui n'a rien à faire parmi quatre.
-- [v1.1] « Ligne du temps » : placer un événement sur une frise, points selon l'écart avec la bonne date.
-- [Idées] « Pointer sur une carte du ciel » : trouver une constellation ou une étoile, points selon la distance.
-- [Idées] « Son mystère » : deviner ce qu'est un enregistrement (pulsar, décollage, Spoutnik). Le champ média existe déjà : surtout une manche dédiée et des sons à trouver.
-- [Idées] « Vrai/faux en rafale » : 10 affirmations à enchaîner en 30 secondes.
+6. Éditeur
+----------
+- [Idées] « Pointer sur une carte du ciel » : trouver une constellation ou une étoile, points selon la distance (fond de carte à fournir, droits à vérifier).
+- [Idées] Sons pour la manche « Son mystère » (modèle prêt) : enregistrements libres de droits à trouver (pulsar, décollage, Spoutnik).
 
 
-7. Jeu - fonctionnalités
-------------------------
-Déroulement
-- [v1.1] Écran « en attente » avant le début : titre de la soirée, QR code et équipes qui arrivent en direct.
-- [v1.1] Animation de la remontée du classement entre deux manches.
-- [v1.1] Thème visuel du club au-delà de la couleur d'accent de config/asso.js : palette complète, fond, police du titre.
-- [Idées] Musique d'ambiance pendant l'attente et la pause, avec son propre volume.
-
-Façons de jouer
-- [v1.1] Paris : avant une question, chaque équipe mise une partie de ses points.
-- [v1.1] Équipes sans téléphone : ajoutées par l'animateur, qui buzze et répond à leur place depuis la télécommande.
-- [Idées] Mode duel : deux équipes s'affrontent sur une manche, les autres regardent ou votent (les paris pourraient s'y jouer entre les deux équipes).
+7. Jeu
+------
 - [Idées] Vote du public : les spectateurs sans équipe votent, et on compare au résultat des équipes.
-- [Idées] Version enfants : textes plus simples, minuteurs plus longs, pas de points négatifs.
-- [Idées] Partie à distance : écran principal partagé en visio, téléphones chez chacun (latence à tester).
 - [Idées] Question du public : un spectateur propose une question pendant la pause, validée par l'animateur.
-- [Idées] Question générée selon la date (la Lune ce soir, la planète visible) pour les soirées d'observation.
-
-Après la partie
-- [v1.1] Diplôme ou carte souvenir : image avec le classement et le logo du club, à télécharger ou imprimer.
-- [v1.1] Mode révision : le quiz reste consultable sur les téléphones avec les réponses et les explications.
-- [Idées] Historique des parties : soirées jouées, gagnants et quiz utilisés.
-- [Idées] Éviter de reposer une question déjà jouée avec le même public.
-- [Idées] Tournoi sur plusieurs soirées avec un classement cumulé.
-
-Mode stand
-- [Idées] Écran de veille quand personne ne joue : images d'astronomie et « Scannez pour jouer » (activable ou non).
-- [Idées] Choix de la langue (anglais) pour les visiteurs étrangers.
-
-
-8. Télécommande (master) et règles
-----------------------------------
-- [v1.1] Changer l'ordre des manches au dernier moment, depuis l'écran de début de partie et depuis la télécommande.
-- [v1.1] Aperçu de la question suivante, pour préparer la transition.
-- [v1.1] Minuteur à rallonger ou raccourcir en direct (+10 s / −10 s).
-- [v1.1] Renommer une équipe (nom inapproprié, doublon). L'exclusion existe déjà (télécommande › Scores › ✕).
-- [v1.1] Règle de points négatifs en cas de mauvaise réponse, activable par manche.
-- [Idées] Deuxième télécommande en lecture seule pour un co-animateur ou un arbitre.
-
-
-9. Téléphones (buzzer)
-----------------------
-- [v1.1] Son quand l'équipe gagne le buzz, désactivable.
-- [Idées] Retour visuel à la place de la vibration sur iPhone (Safari ne permet pas de vibrer).
-- [v1.1] Réglage d'accessibilité : gros caractères, option daltonien pour les couleurs vrai/faux.
-- [Idées] Historique des réponses de l'équipe pendant la partie.
-
-
-10. Utilisabilité, esthétique et responsive (en gardant la charte actuelle)
--------------------------------------------------------------------------
-Partout
-- [v1.1] [tous] Responsive sur toutes les tailles et tous les appareils : petit et grand téléphone, tablette, portable, grand écran, vidéoprojecteur, TV.
-- [v1.1] [tous] Portrait et paysage gérés partout, avec une mise en page adaptée plutôt qu'un simple rétrécissement.
-- [v1.1] [tous] Tailles de texte et espacements fluides (selon la taille de l'écran) plutôt que des paliers fixes.
-- [v1.1] [tous] Zones sûres : encoches, coins arrondis et barres système sur iPhone et Android.
-- [v1.1] [tous] Tactile, souris et clavier sur chaque page (aucune action accessible seulement au survol).
-- [v1.1] [tous] Une couleur et une icône par type de question, reprises partout.
-- [v1.1] [tous] Mêmes mots et mêmes icônes pour les mêmes actions (« Valider », « Révéler », « Suivant »).
-- [Idées] [tous] Contraste et taille de texte vérifiés (salle sombre, écran projeté, plein soleil en stand).
-- [Idées] [tous] Animations discrètes et cohérentes, désactivées si le système demande moins d'animations.
-
-Écran principal
-- [v1.1] [index] Lisible du fond de la salle : question plus grande, moins d'éléments secondaires pendant la question.
-- [v1.1] [index] Étape en cours toujours visible (Manche 2 · Question 5/10).
-- [v1.1] [index] Mise en page adaptée au format : 16/9, 16/10, 4/3 (vieux vidéoprojecteurs), ultra-large, vertical.
-- [v1.1] [index] Lisible en 720p comme en 4K : images, grilles et classement qui s'adaptent au nombre d'équipes et à la place.
-- [v1.1] [index] Transitions de manche plus lisibles : nom, règle en une phrase, nombre de questions.
-- [Idées] [index] Bandeau discret des équipes connectées pendant les questions (les équipes déconnectées sont déjà grisées avec 📵 dans le classement).
-- [Idées] [index] Barre de contrôle de l'animateur qui se cache pendant la question et réapparaît au mouvement de la souris.
-- [Idées] [index] Pilotage confortable depuis une tablette ou un portable branché au projecteur (boutons tactiles assez grands).
-- [Idées] [index] Aide des raccourcis clavier sur « ? ».
-
-Téléphones
-- [v1.1] [buzzer] Bouton buzzer le plus grand possible, retour immédiat à l'appui (couleur, son ; vibration : section 9).
-- [v1.1] [buzzer] Un seul message clair et en gros par état (« Attendez la question », « Buzzez ! », « C'est à vous », « Trop tard »).
-- [v1.1] [buzzer] Nom, couleur et score de l'équipe toujours visibles en haut.
-- [v1.1] [buzzer] Zones tactiles d'au moins 48 px et espacées, pour éviter les mauvais appuis.
-- [v1.1] [buzzer] Indicateur de connexion (vert / orange / rouge) avec reconnexion visible.
-- [v1.1] [buzzer] Pas de zoom involontaire ni de rebond de page sur iPhone.
-- [Idées] [buzzer] Confirmation légère (sans fenêtre bloquante) avant d'envoyer une réponse libre ou un ordre.
-- [Idées] [buzzer] Paysage et tablette : buzzer et réponses répartis sur la largeur au lieu d'être étirés.
-
-Télécommande
-- [v1.1] [master] Une seule grosse action principale (« Révéler », « Suivant »), les autres boutons en dessous.
-- [v1.1] [master] Actions sensibles regroupées dans une zone « Attention » (terminer, annuler, réinitialiser).
-- [v1.1] [master] Question et réponse en grand, lisibles d'un coup d'œil.
-- [v1.1] [master] Retour visuel à chaque commande (« Envoyé », puis « Fait »).
-- [v1.1] [master] Boutons principaux en bas de l'écran, utilisable d'une main.
-- [v1.1] [master] Liste des équipes avec score et état (a buzzé, a répondu, hors ligne).
-- [Idées] [master] Version tablette en deux colonnes (contrôles / équipes et question).
-- [Idées] [master] Version ordinateur utilisable dans une fenêtre à côté de l'écran principal.
-- [Idées] [master] Paramètres en feuille du bas sur téléphone, en fenêtre centrée sur tablette et ordinateur.
-
-Éditeur
-- [v1.1] [editor] Liste compacte + panneau de détail : une question par ligne (numéro, icône du type, début de la question, réponse, miniature, pastilles image / média / difficulté / problème), un clic ouvre tous les champs à droite.
-- [v1.1] [editor] Champs en deux niveaux : l'essentiel visible (question, réponse, choix ou éléments), le reste (explication, difficulté, tags, crédit, minuteur, points) dans « Plus d'options », ouvert d'office s'il contient déjà quelque chose.
-- [v1.1] [editor] Problèmes signalés au bon endroit : champ en cause souligné avec une phrase claire (« Il manque la bonne réponse », « Réponse trop longue pour l'écran »).
-- [v1.1] [editor] Barre latérale : nombre de questions, durée estimée et point rouge en cas de problème pour chaque manche ; glisser une question d'une manche à l'autre.
-- [v1.1] [editor] État de sauvegarde visible (« Enregistré il y a 10 s »).
-- [v1.1] [editor] Suppression annulable : « Question supprimée - Annuler » pendant quelques secondes, au lieu d'une fenêtre de confirmation.
-- [v1.1] [editor] Mise en page en trois colonnes sur grand écran (manches, questions, détail et aperçu), réduite à une ou deux colonnes sur les petits.
-- [v1.1] [editor] Utilisable sur tablette : barre latérale repliable, détail en plein écran, glisser-déposer au doigt.
-- [Idées] [editor] Aperçu (écran principal et téléphone) toujours affiché à côté sur grand écran, mis à jour pendant la saisie.
-- [Idées] [editor] Tableau de bord du quiz : questions par type et par difficulté, durée estimée, poids des images, problèmes à corriger.
-- [Idées] [editor] Choix du type en grandes cartes illustrées, avec un mini-schéma de ce que voient l'écran et le téléphone.
-- [Idées] [editor] Changer le type d'une question en gardant ce qui est compatible (question, bonne réponse, image).
-- [Idées] [editor] Glisser une image n'importe où sur une question pour l'ajouter.
-- [Idées] [editor] Raccourcis clavier : Entrée pour le champ suivant, Ctrl+Entrée nouvelle question, Ctrl+D dupliquer, Alt+↑↓ déplacer, « ? » pour l'aide.
-- [Idées] [editor] Palette de commandes (Ctrl+K) : « ajouter qcm », « aller manche 3 », « exporter »…
-- [Idées] [editor] Fil d'Ariane (Quiz › Manche 2 › Question 5) avec flèches précédente / suivante.
-- [Idées] [editor] Écran vide accueillant : « Partir d'un modèle », « Importer un quiz » ou « Quiz vide », avec une courte visite guidée.
-- [Idées] [editor] Moins de bordures, plus d'espace : cartes à fond légèrement contrasté, hiérarchie typographique nette.
-- [Idées] [editor] Variante claire de la charte pour l'éditeur (préparer un quiz en journée).
-- [Idées] [editor] Couverture du quiz en en-tête (titre, auteur, petite bannière).
-- [Idées] [editor] Mode téléphone de dépannage : corriger une faute ou une réponse juste avant la soirée.
+- [Idées] Choix de la langue (anglais) pour les visiteurs étrangers : demande de traduire toute l'interface et des quiz.
+- [Idées] Partie à distance : documentée (aide.html) ; latence à mesurer en vrai avec une visioconférence.
 
 
 11. Association et diffusion
 ----------------------------
-- [v1.0] Remplir FICHE-RETOUR.md après la soirée de validation (et après chaque soirée) : sert à valider la v1.0 et à choisir le contenu de la v1.1.
+- [v1.0] Remplir FICHE-RETOUR.md après la soirée de validation (et après chaque soirée) : sert à valider la v1.0 et à choisir le contenu de la suite.
 - [v1.0] Sortie de la version : numéro 1.0.0 (node outils/maj-version.js 1.0.0) et « release » GitHub avec le .zip du site.
-- [v1.0] Relecture de questions.js par un membre de l'asso (corrections faites en v1.0) : vérifier la date de lancement de MMX (question « Missions Modernes ») et les ordres de grandeur.
-- [v1.1] Guide pour contribuer (CONTRIBUTING.md) et modèles GitHub pour signaler un bug ou proposer une question.
-- [v1.1] [tous] Bouton « Aide » dans le site, qui ouvre le mode d'emploi (au lieu du seul fichier Utilisation.txt).
-- [v1.1] Tenir Utilisation.txt et FORMAT-QUIZ.md à jour à chaque nouvelle fonctionnalité.
-- [Idées] Page de présentation du jeu pour les autres clubs d'astronomie.
+- [v1.0] Relecture de questions.js par un membre de l'asso : vérifier la date de lancement de MMX (question « Missions Modernes ») et les ordres de grandeur.
+- [v1.1] Relire les quiz prêts à jouer (outils/quiz-prets.js) : faits, dates, orthographe.
+- [Idées] Diffuser presentation.html auprès des autres clubs d'astronomie (lien depuis le site de l'association).

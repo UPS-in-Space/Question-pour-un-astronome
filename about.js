@@ -14,8 +14,11 @@
         adaptedBy: '',
         sourceUrl: 'https://github.com/loxuskingstar/Question-pour-un-astronome',
         accentColor: '',
+        theme: null,
         turnCredentialsUrl: '',
-        peerServer: null
+        peerServer: null,
+        offlineCache: true,
+        bank: null
     };
     const user = (window.QPA_CONFIG && typeof window.QPA_CONFIG === 'object') ? window.QPA_CONFIG : {};
     const cfg = Object.assign({}, DEFAULTS, user);
@@ -32,6 +35,40 @@
 
     // Couleur d'accent de l'association (remplace le jaune de la charte)
     if (/^#[0-9a-f]{3,8}$/i.test(cfg.accentColor || '')) document.documentElement.style.setProperty('--sun', cfg.accentColor);
+
+    // Thème du club (config/asso.js › theme) : palette, image de fond, police des titres
+    (function applyTheme(t) {
+        if (!t || typeof t !== 'object') return;
+        const root = document.documentElement.style;
+        const color = v => /^#[0-9a-f]{3,8}$/i.test(String(v || ''));
+        const map = { background: '--navy', surface: '--surface', surface2: '--surface-2', text: '--white', title: '--cream', muted: '--muted', accent: '--sun', slate: '--slate', ink: '--ink' };
+        Object.entries(map).forEach(([k, v]) => { if (t.colors && color(t.colors[k])) root.setProperty(v, t.colors[k]); });
+        if (t.backgroundImage && /^[\w./-]+\.(png|jpe?g|webp|svg)$/i.test(t.backgroundImage)) {
+            const css = document.createElement('style');
+            css.textContent = `body { background-image: linear-gradient(rgba(0,0,0,.35), rgba(0,0,0,.35)), url("${t.backgroundImage}"); background-size: cover; background-attachment: fixed; background-position: center; }`;
+            document.head.appendChild(css);
+        }
+        if (t.titleFont && t.titleFont.name && /^[\w ./-]+$/.test(t.titleFont.name)) {
+            if (t.titleFont.url && /^[\w./-]+\.(woff2?|ttf|otf)$/i.test(t.titleFont.url)) {
+                const css = document.createElement('style');
+                css.textContent = `@font-face { font-family: "${t.titleFont.name}"; src: url("${t.titleFont.url}"); font-display: swap; }`;
+                document.head.appendChild(css);
+            }
+            root.setProperty('--font-title', `"${t.titleFont.name}", sans-serif`);
+        }
+    })(cfg.theme);
+
+    // Copie de secours du site (sw.js) : réseau d'abord, la copie ne sert que si Internet ne répond pas.
+    // Seulement en https (ou sur cet ordinateur) ; jamais pendant les tests automatiques.
+    (function offlineCopy() {
+        if (!('serviceWorker' in navigator) || !window.isSecureContext || navigator.webdriver) return;
+        if (cfg.offlineCache === false) {
+            navigator.serviceWorker.getRegistrations().then(list => list.forEach(r => r.unregister())).catch(() => { });
+            if (window.caches) caches.delete('qpa-site').catch(() => { });
+            return;
+        }
+        window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { }); });
+    })();
 
     function assoLogoHtml(cls) {
         if (!cfg.association.logo) return '';

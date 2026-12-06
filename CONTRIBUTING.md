@@ -1,0 +1,62 @@
+# Contribuer
+
+Merci de vouloir améliorer Questions pour un Astronome ! Toute aide est bienvenue : signaler un bug, proposer des questions, corriger une erreur, traduire, coder.
+
+## Signaler un bug
+
+Ouvrez un ticket (« Issues » › « New issue » › **Signaler un bug**) en indiquant :
+
+- ce que vous faisiez, ce qui s'est passé, ce que vous attendiez ;
+- les appareils et navigateurs (écran de jeu, téléphones, télécommande) ;
+- si possible, le **journal technique** : sur l'écran de jeu, « Historique » › « Télécharger le journal technique ».
+
+## Proposer des questions
+
+Deux façons :
+
+- un ticket **Proposer des questions** (question, réponse, explication, source) ;
+- ou un quiz complet : créez-le dans l'éditeur (`editor.html`), exportez le `.quiz.zip` et joignez-le au ticket.
+
+Vérifiez les faits (une source sérieuse par question) et les droits des images (vos photos, ou images libres avec leur crédit dans le champ « Crédit »).
+
+## Modifier le code
+
+Le jeu est en JavaScript « vanilla » : pas de framework, pas d'étape de compilation. Il suffit d'un navigateur et d'un petit serveur local.
+
+```sh
+# Lancer le site en local (depuis le dossier du projet)
+python -m http.server 8000      # ou : npx serve
+# puis http://localhost:8000
+```
+
+### Règles
+
+- **Le jeu doit toujours marcher sans serveur** : en ouvrant un `.quiz.zip` depuis l'ordinateur, sur un hébergement statique. Toute fonction serveur (banque, PeerJS maison…) reste facultative.
+- **Aucun secret dans le dépôt** (identifiants TURN, mots de passe, clés) : voir `turn-worker/README.md`.
+- Textes de l'interface en français, simples, sans jargon. Un mot = une action, partout pareil (« Valider », « Révéler », « Suivant »).
+- Les images des quiz ne vont que sur l'écran de jeu ; les téléphones ne reçoivent que des images allégées.
+- Nouvelle fonctionnalité : mettre à jour `Utilisation.txt`, `aide.html` et, si le format change, `FORMAT-QUIZ.md`.
+- Les fichiers `.js` et `.css` sont appelés avec un numéro `?v=` : après modification, `node outils/maj-version.js`.
+
+### Tests
+
+Tests de bout en bout avec Playwright et le navigateur installé (Edge par défaut) :
+
+```sh
+cd tests
+npm install
+npm test                      # tout
+node run-all.js test18.js     # un seul fichier
+QPA_BROWSER=chrome npm test   # avec Chrome
+```
+
+Les tests se lancent aussi automatiquement sur GitHub à chaque envoi (`.github/workflows/tests.yml`). Une nouvelle fonctionnalité vient avec son test (`tests/testN.js`, un port par fichier).
+
+### Proposer la modification
+
+1. Créez une branche, faites vos changements, lancez `npm test`.
+2. Ouvrez une « pull request » qui explique le pourquoi, avec une capture d'écran si l'affichage change.
+
+## Licence
+
+En contribuant, vous acceptez que votre contribution soit publiée sous la licence du projet (AGPL-3.0, voir `LICENSE` et `NOTICE.md`).

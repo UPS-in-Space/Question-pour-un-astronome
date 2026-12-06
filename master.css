@@ -252,3 +252,53 @@ kbd { font: 700 0.85em var(--font-body); padding: 0.1em 0.45em; border-radius: 6
 .review-btn b { font-size: 1.2rem; }
 .review-btn.ok b { color: var(--ok); }
 .review-btn.ko b { color: var(--ko); }
+
+/* --- v1.1 : outils de l'animateur --- */
+.timer-adjust { display: inline-flex; gap: 0.4rem; }
+.buzz-for { margin-top: 0.6rem; }
+.buzz-for-list { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.4rem; }
+.card-next { opacity: 0.85; border-left: 3px solid var(--slate-light); }
+.card-next[hidden], #round-order[hidden] { display: none; }
+.round-order-list { margin: 0.4rem 0 0; padding-left: 1.4rem; display: grid; gap: 0.35rem; }
+.round-order-list li { display: flex; align-items: center; gap: 0.4rem; }
+.round-order-list li span { flex: 1; }
+.btn-tiny.rename, .btn-tiny.buzzfor { background: var(--surface); }
+/* Lecture seule (co-animateur, arbitre) : on suit la partie sans la piloter */
+body.read-only .control-area, body.read-only .score-btns, body.read-only .fd-btn,
+body.read-only #round-order, body.read-only .m-actions .chip-btn[aria-label="Paramètres"] { display: none !important; }
+body.read-only .m-phase::after { content: 'Lecture seule'; margin-left: 0.5rem; padding: 0.1em 0.6em; border-radius: 999px; background: var(--slate); font-size: 0.75rem; }
+.login-asso-logo { display: block; height: 40px; width: auto; margin: -0.4rem auto 0.8rem; opacity: 0.9; }
+
+/* ---------- Paris, duel, données */
+.net-stats { text-align: center; font-size: 0.8rem; color: var(--muted, #A3A2C4); margin-top: 6px; }
+.duel-pick { margin-top: 14px; border-top: 1px solid rgba(255,255,255,.12); padding-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+.duel-pick h3 { width: 100%; margin: 0 0 4px; font-size: 1rem; }
+.duel-pick .btn.active { background: var(--sun, #FFDE3B); color: var(--navy, #191631); }
+
+/* ---------- Action principale, zone « Attention », retour des commandes, bande des équipes */
+.btn-xl { font-size: 1.25rem; padding: 1.15em 1em; min-height: 64px; }
+#btn-skip[hidden], .skip-note[hidden] { display: none; }
+.ctrl-danger { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.4rem; margin-top: 0.7rem; padding: 0.45rem 0.6rem; border: 1.5px dashed rgba(255, 120, 110, 0.45); border-radius: var(--radius); }
+.ctrl-danger .btn { padding: 0.55em 0.9em; font-size: 0.88rem; color: var(--ko); }
+.danger-label { width: 100%; text-align: center; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ko); opacity: 0.85; }
+.cmd-feedback { position: fixed; left: 50%; top: calc(10px + env(safe-area-inset-top)); transform: translate(-50%, -16px); opacity: 0; pointer-events: none; z-index: 2000;
+    padding: 0.45em 1.1em 0.35em; border-radius: var(--pill); background: var(--surface-2); color: var(--cream); font-weight: 700; font-size: 0.9rem; transition: opacity .2s, transform .2s; }
+.cmd-feedback.show { opacity: 1; transform: translate(-50%, 0); }
+.cmd-feedback[data-state="done"] { background: var(--ok); color: #10301E; }
+.cmd-feedback[data-state="fail"] { background: var(--ko); color: #3A1310; }
+.team-strip { display: flex; gap: 0.4rem; overflow-x: auto; padding-bottom: 2px; flex-shrink: 0; scrollbar-width: none; }
+.team-strip[hidden] { display: none; }
+.team-strip::-webkit-scrollbar { display: none; }
+.team-chip { flex-shrink: 0; display: inline-flex; align-items: center; gap: 0.45em; min-height: 40px; padding: 0.35em 0.8em 0.25em; border: 0; border-radius: var(--pill);
+    background: var(--surface); color: var(--white); font: 600 0.88rem var(--font-body); cursor: pointer; }
+.team-chip b { color: var(--sun); font-family: var(--font-title); font-weight: 400; font-size: 1.05rem; }
+.team-chip i { font-style: normal; }
+.team-chip.buzzed { box-shadow: inset 0 0 0 2px var(--sun); }
+.team-chip.answered { box-shadow: inset 0 0 0 2px var(--ok); }
+.team-chip.answered i { color: var(--ok); font-weight: 700; }
+.team-chip.offline { opacity: 0.5; }
+.team-chip.out { opacity: 0.35; }
+@media (min-width: 760px), (orientation: landscape) and (min-width: 600px) {
+    .team-strip { flex-wrap: wrap; overflow: visible; }
+}
+@media (prefers-reduced-motion: reduce) { .cmd-feedback { transition: none; } }

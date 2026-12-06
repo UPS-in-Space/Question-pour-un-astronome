@@ -15,7 +15,12 @@
 # 1. Toujours en HTTPS (indispensable : les téléphones refusent WebRTC et le QR code sans HTTPS)
 RewriteEngine On
 RewriteCond %{HTTPS} !=on
+# Derrière un proxy HTTPS (Caddy, Nginx, hébergeur) : la page est déjà en HTTPS
+RewriteCond %{HTTP:X-Forwarded-Proto} !=https
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+# Dossiers internes du dépôt : jamais servis (scripts serveur, tests, outils)
+RewriteRule ^(serveur|turn-worker|tests|outils|\.github)(/|$) - [F,L]
 
 <IfModule mod_headers.c>
     # Le navigateur retient qu'il faut passer en HTTPS (1 an). Ne l'activez qu'une fois HTTPS bien en place.
@@ -57,3 +62,24 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
 # 3. Pas de liste des fichiers d'un dossier
 Options -Indexes
+
+# 4. Types des fichiers (certains hébergeurs ne les connaissent pas)
+AddType application/manifest+json .webmanifest
+AddType application/json .json
+AddType text/javascript .js
+AddType font/woff2 .woff2
+AddType application/zip .zip
+
+# 5. Copie de secours (sw.js) : toujours revérifiée, sinon une ancienne version pourrait rester en place
+<Files "sw.js">
+    <IfModule mod_headers.c>
+        Header set Cache-Control "no-cache"
+    </IfModule>
+</Files>
+
+# 6. Banque de quiz (serveur/banque.php, facultative) : ses données sont HORS du site.
+#    Si, faute de mieux, le dossier de données est dans le site, il est fermé par son propre .htaccess
+#    (créé automatiquement par banque.php). Ne jamais servir les fichiers .json de ce dossier.
+<FilesMatch "^(comptes|quiz|corbeille|tentatives)\.json$">
+    Require all denied
+</FilesMatch>

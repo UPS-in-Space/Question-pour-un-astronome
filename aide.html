@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aide - Questions pour un Astronome</title>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link href="vendor/fonts/fonts.css?v=2026.12.07-0007" rel="stylesheet">
+    <link rel="stylesheet" href="theme.css?v=2026.12.07-0007">
+    <style>
+        body { margin: 0; background: var(--navy, #191631); color: var(--white, #fff); font-family: var(--font-body, "Josefin Sans", sans-serif); line-height: 1.55; }
+        .wrap { max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
+        header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+        header img { height: 70px; }
+        h1 { font-family: var(--font-title, inherit); color: var(--cream, #FAF0C9); margin: 0; font-weight: 400; }
+        h2 { color: var(--sun, #FFDE3B); margin: 34px 0 8px; font-size: 1.35rem; }
+        h3 { margin: 18px 0 4px; font-size: 1.05rem; }
+        a { color: var(--sun, #FFDE3B); }
+        nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 0; }
+        nav a { background: rgba(255,255,255,.08); border-radius: 999px; padding: 6px 14px; text-decoration: none; color: inherit; font-size: .95rem; }
+        nav a:hover, nav a:focus-visible { background: rgba(255,255,255,.18); }
+        .card { background: rgba(255,255,255,.06); border-radius: 14px; padding: 4px 18px 12px; margin-top: 12px; }
+        ul, ol { padding-left: 1.3em; } li { margin: 4px 0; }
+        kbd { background: rgba(255,255,255,.14); border-radius: 6px; padding: 1px 7px; font-family: inherit; font-weight: 700; }
+        table { border-collapse: collapse; width: 100%; } td { padding: 6px 4px; border-bottom: 1px solid rgba(255,255,255,.1); vertical-align: top; }
+        .muted { color: var(--muted, #A3A2C4); }
+        @media print { body { background: #fff; color: #000; } h1, h2 { color: #191631; } nav { display: none; } .card { background: none; border: 1px solid #ccc; } }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <header>
+        <img src="logo.png" alt="">
+        <h1>Aide</h1>
+    </header>
+    <nav aria-label="Sommaire">
+        <a href="#demarrer">Démarrer une soirée</a>
+        <a href="#hors-ligne">Sans serveur</a>
+        <a href="#telephones">Téléphones</a>
+        <a href="#telecommande">Télécommande</a>
+        <a href="#types">Types de questions</a>
+        <a href="#options">Options de jeu</a>
+        <a href="#editeur">Éditeur</a>
+        <a href="#raccourcis">Raccourcis</a>
+        <a href="#depannage">Dépannage</a>
+    </nav>
+
+    <h2 id="demarrer">Démarrer une soirée</h2>
+    <div class="card">
+        <ol>
+            <li>Ouvrez <a href="index.html">l'écran de jeu</a> sur l'ordinateur relié au vidéoprojecteur (plein écran : <kbd>F11</kbd>).</li>
+            <li>Choisissez un quiz : le quiz de base, un quiz prêt à jouer de la liste, ou glissez un fichier <b>.quiz.zip</b> sur l'écran.</li>
+            <li>Cliquez sur <b>Démarrer</b> : un QR code et un code de salon à 5 chiffres s'affichent.</li>
+            <li>Chaque équipe scanne le QR code (ou ouvre <code>buzzer.html</code>), entre le code puis le nom de son équipe.</li>
+            <li>Facultatif : l'animateur ouvre <a href="master.html">la télécommande</a> sur son téléphone (touche <kbd>P</kbd> sur l'écran pour voir son code).</li>
+        </ol>
+        <p class="muted">Un mémo d'une page à imprimer : <a href="MEMO-ANIMATEUR.md">MEMO-ANIMATEUR.md</a>. Pour s'entraîner sans public : « Mode entraînement » sur l'accueil.</p>
+    </div>
+
+    <h2 id="hors-ligne">Jouer sans serveur</h2>
+    <div class="card">
+        <p>Le jeu est un simple site : il fonctionne depuis n'importe quel hébergement de pages (GitHub Pages, site de l'association…), sans base de données ni compte.</p>
+        <ul>
+            <li>Un quiz est un fichier <b>.quiz.zip</b> (questions et images) : glissez-le sur l'écran de jeu ou ouvrez-le avec « Ouvrir un quiz ».</li>
+            <li>Les quiz déposés dans le dossier <code>quizzes/</code> du site apparaissent dans la liste (voir <code>quizzes/LISEZMOI.md</code>).</li>
+            <li>L'historique, le tournoi et les questions déjà jouées restent sur l'ordinateur de l'écran de jeu.</li>
+            <li>Les téléphones se connectent directement à l'écran (WebRTC). Seule la mise en relation passe par Internet ; un relais TURN aide sur les réseaux difficiles (4G, Wi-Fi public).</li>
+        </ul>
+    </div>
+
+    <h2 id="telephones">Téléphones des joueurs</h2>
+    <div class="card">
+        <ul>
+            <li>Le gros bouton sert à buzzer ; pour les QCM, estimations, frises, etc., les réponses se donnent directement sur le téléphone.</li>
+            <li>En cas de coupure (veille, changement de réseau), le téléphone se reconnecte seul et retrouve son équipe.</li>
+            <li>Réglages du téléphone (⚙) : vibrations, sons, gros texte, contraste.</li>
+            <li>À la fin, chaque équipe retrouve le récapitulatif de ses réponses.</li>
+        </ul>
+    </div>
+
+    <h2 id="telecommande">Télécommande de l'animateur</h2>
+    <div class="card">
+        <ul>
+            <li>Il faut le code du salon <b>et</b> le code télécommande (4 chiffres, touche <kbd>P</kbd> sur l'écran de jeu).</li>
+            <li>Vous y voyez la question, la réponse, vos notes et l'équipe qui a la main ; vous validez Vrai / Faux et passez à la suite.</li>
+            <li>Outils : pause, bonus ×2, son, <b>paris</b>, <b>duel</b>, scores (renommer, retirer une équipe, buzzer pour une équipe sans téléphone).</li>
+            <li>En bas : la quantité de données échangées et le nombre de téléphones passant par le relais.</li>
+        </ul>
+    </div>
+
+    <h2 id="types">Types de questions</h2>
+    <div class="card">
+        <table>
+            <tr><td><b>Buzzer</b></td><td>La première équipe qui buzze répond à l'oral.</td></tr>
+            <tr><td><b>QCM</b> / <b>Vrai ou faux</b></td><td>Tout le monde répond sur le téléphone ; points en plus pour les plus rapides (option).</td></tr>
+            <tr><td><b>Intrus</b></td><td>Trouver l'élément qui n'a rien à faire dans la liste.</td></tr>
+            <tr><td><b>Estimation</b></td><td>Une valeur à deviner : la plus proche gagne (ou points selon l'écart).</td></tr>
+            <tr><td><b>Ligne du temps</b></td><td>Placer une date sur une frise : plus on est près, plus on gagne.</td></tr>
+            <tr><td><b>Vrai/faux en rafale</b></td><td>Une série d'affirmations à enchaîner avant la fin du temps : 1 point par bonne réponse.</td></tr>
+            <tr><td><b>Placer sur l'image</b></td><td>Toucher le bon endroit sur l'image.</td></tr>
+            <tr><td><b>Remettre dans l'ordre</b> / <b>Associer</b></td><td>Classer des éléments ou former des paires.</td></tr>
+            <tr><td><b>Réponse libre</b></td><td>Taper la réponse ; l'animateur valide les réponses approchantes.</td></tr>
+            <tr><td><b>Dévoilement</b></td><td>Une image floue qui devient nette : buzzer dès que vous l'avez reconnue.</td></tr>
+            <tr><td><b>Manche mixte</b></td><td>Chaque question a son propre type.</td></tr>
+        </table>
+    </div>
+
+    <h2 id="options">Options de jeu</h2>
+    <div class="card">
+        <p>Toutes se règlent dans « Paramètres » (écran de jeu ou télécommande).</p>
+        <h3>Paris</h3>
+        <p>Depuis la télécommande (🎲 Paris) : chaque équipe mise une partie de ses points sur la question suivante. Bonne réponse : + la mise ; mauvaise réponse : − la mise ; pas de réponse : rien.</p>
+        <h3>Duel</h3>
+        <p>Depuis la télécommande (⚔ Duel) : seules les deux équipes choisies peuvent buzzer ou répondre, les autres regardent.</p>
+        <h3>Version enfants</h3>
+        <p>Minuteurs 50 % plus longs, jamais de points négatifs, textes plus gros sur les téléphones.</p>
+        <h3>Éviter les questions déjà jouées</h3>
+        <p>Avec un public qui revient : les questions déjà posées sur cet ordinateur sont tirées en dernier. « Historique › Nouveau public » remet la liste à zéro.</p>
+        <h3>Historique et tournoi</h3>
+        <p>Chaque partie terminée est enregistrée sur l'ordinateur (bouton « Historique » de l'accueil). Donnez un nom de tournoi : le classement cumule les points de chaque équipe d'une soirée à l'autre.</p>
+        <h3>Carte souvenir et diplômes</h3>
+        <p>Sous le podium : une image du classement à partager, et des diplômes à imprimer (un par équipe).</p>
+        <h3>Partie à distance</h3>
+        <p>Partagez l'écran de jeu en visioconférence (Zoom, Jitsi, Teams…) : chaque équipe suit sur l'appel et joue avec son téléphone, chez elle, avec le code du salon. Les réponses sur le téléphone (QCM, estimation, frise…) conviennent mieux que le buzzer, car la vidéo arrive avec une à deux secondes de retard selon les connexions. Un relais TURN est conseillé.</p>
+        <h3>Musique d'ambiance et écran de veille</h3>
+        <p>Une musique douce générée par l'ordinateur pendant l'inscription, les règles, la pause et entre les manches. En mode stand, l'écran de veille affiche le ciel et le QR code après 3 minutes sans activité.</p>
+    </div>
+
+    <h2 id="editeur">Éditeur de quiz</h2>
+    <div class="card">
+        <ul>
+            <li><a href="editor.html">L'éditeur</a> fonctionne dans le navigateur ; votre travail est enregistré automatiquement dans ce navigateur (avec des versions à restaurer).</li>
+            <li>Partez d'un modèle, ou collez vos questions depuis un tableur (« Coller des questions »).</li>
+            <li>« Exporter » crée le fichier <b>.quiz.zip</b> à ouvrir sur l'écran de jeu.</li>
+            <li>Question selon la date : <kbd>Ctrl</kbd>+<kbd>K</kbd> › « phase de la Lune » crée une question « Quelle était la phase de la Lune le … ? » avec la réponse calculée (soirée d'observation, date historique, anniversaire du club).</li>
+            <li>Banque de quiz du club (si elle est installée) : menu « Plus » › « Ouvrir depuis la banque » / « Envoyer dans la banque ».</li>
+            <li>Raccourcis : <kbd>Ctrl</kbd>+<kbd>K</kbd> commandes, <kbd>Ctrl</kbd>+<kbd>Z</kbd> annuler, <kbd>Ctrl</kbd>+<kbd>S</kbd> enregistrer une version, <kbd>?</kbd> toutes les touches.</li>
+            <li>Le format détaillé des fichiers : <a href="FORMAT-QUIZ.md">FORMAT-QUIZ.md</a>.</li>
+        </ul>
+    </div>
+
+    <h2 id="raccourcis">Raccourcis de l'écran de jeu</h2>
+    <div class="card">
+        <table>
+            <tr><td><kbd>P</kbd></td><td>Code de la télécommande</td></tr>
+            <tr><td><kbd>T</kbd></td><td>Pause / reprise du minuteur</td></tr>
+            <tr><td><kbd>+</kbd> <kbd>-</kbd></td><td>Minuteur : 10 secondes de plus / de moins</td></tr>
+            <tr><td><kbd>O</kbd></td><td>Ouvrir les buzzers sans attendre la fin de la lecture</td></tr>
+            <tr><td><kbd>1</kbd> à <kbd>9</kbd></td><td>Buzzer pour une équipe sans téléphone</td></tr>
+            <tr><td><kbd>B</kbd></td><td>Bonus ×2 sur la question</td></tr>
+            <tr><td><kbd>L</kbd></td><td>Lancer / arrêter le son ou la vidéo</td></tr>
+            <tr><td><kbd>E</kbd></td><td>Pause / entracte</td></tr>
+            <tr><td><kbd>M</kbd></td><td>Couper / remettre le son</td></tr>
+            <tr><td><kbd>S</kbd></td><td>Paramètres</td></tr>
+            <tr><td><kbd>Espace</kbd> (maintenir)</td><td>Dévoiler le texte (jeu décisif)</td></tr>
+            <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>Annuler la dernière décision</td></tr>
+            <tr><td><kbd>?</kbd></td><td>Aide des raccourcis</td></tr>
+        </table>
+    </div>
+
+    <h2 id="depannage">Dépannage</h2>
+    <div class="card">
+        <ul>
+            <li><b>Un téléphone ne se connecte pas</b> : vérifier le code, essayer en 4G ou sur le Wi-Fi, utiliser « Tester la connexion » sous le QR code. Sur un Wi-Fi public, un relais TURN est recommandé (voir le README).</li>
+            <li><b>L'écran de jeu a été rechargé</b> : « Reprendre la partie » sur l'accueil (scores et équipes conservés, les téléphones reviennent seuls).</li>
+            <li><b>Une équipe n'a plus de téléphone</b> : touches <kbd>1</kbd> à <kbd>9</kbd> sur l'écran ou 🔔 dans les scores de la télécommande.</li>
+            <li><b>Un souci à signaler</b> : dans « Historique », téléchargez le journal technique et joignez-le à votre message.</li>
+        </ul>
+    </div>
+</div>
+</body>
+</html>

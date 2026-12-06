@@ -1,0 +1,46 @@
+name: Signaler un bug
+description: Quelque chose ne marche pas comme prévu
+labels: ["bug"]
+body:
+  - type: textarea
+    id: quoi
+    attributes:
+      label: Que s'est-il passé ?
+      description: Ce que vous faisiez, ce qui s'est passé, ce que vous attendiez.
+    validations:
+      required: true
+  - type: textarea
+    id: etapes
+    attributes:
+      label: Pour le reproduire
+      placeholder: |
+        1. Ouvrir l'écran de jeu, choisir le quiz…
+        2. Sur le téléphone…
+        3. …
+  - type: dropdown
+    id: partie
+    attributes:
+      label: Partie concernée
+      multiple: true
+      options:
+        - Écran de jeu (index.html)
+        - Téléphones (buzzer.html)
+        - Télécommande (master.html)
+        - Éditeur (editor.html)
+        - Banque de quiz / serveur
+        - Autre
+  - type: input
+    id: appareils
+    attributes:
+      label: Appareils et navigateurs
+      placeholder: ex. PC Windows + Edge (écran), iPhone 13 + Safari (téléphone)
+  - type: input
+    id: version
+    attributes:
+      label: Version du site
+      description: Affichée dans « À propos ».
+  - type: textarea
+    id: journal
+    attributes:
+      label: Journal technique (facultatif)
+      description: Écran de jeu › Historique › « Télécharger le journal technique », puis glissez le fichier ici.

@@ -56,13 +56,14 @@ function startMaster(code, pin){
             if (!data) return;
             if (data.type === 'master_joined') {
                 if (data.v) checkAppVersion(data.v);
+                document.body.classList.toggle('read-only', !!data.readOnly);
                 showMasterScreen(true);
             } else if (data.type === 'master_denied') {
                 client.stop(); client = null;
                 storageRemove(MASTER_SESSION_KEY);
                 showMasterScreen(false);
                 setStatusMsg(data.locked ? `Trop d'essais : réessayez dans ${data.locked} s.` : "Code télécommande incorrect.");
-            } else if (data.type === 'sync') updateMasterUI(data);
+            } else if (data.type === 'sync') { updateMasterUI(data); cmdFeedback('done'); }
             else if (data.type === 'master_img' && typeof data.key === 'string' && typeof data.data === 'string' && data.data.startsWith('data:image/')) {
                 thumbCache.set(data.key, data.data);
                 if (lastSync) updateMasterUI(lastSync);
@@ -92,14 +93,48 @@ function logoutMaster(){
 
 function setStatusMsg(text){ document.getElementById('status-msg').innerText = text; }
 
+// Toutes les commandes passent par ici : « Envoyé… » tout de suite, « ✓ Fait » quand l'écran a répondu
+let cmdWaiting = 0;
+function masterSend(msg) {
+    const ok = !!(client && client.send(msg));
+    cmdFeedback(ok ? 'sent' : 'fail');
+    return ok;
+}
+function cmdFeedback(state) {
+    let el = document.getElementById('cmd-feedback');
+    if (!el) { el = document.createElement('div'); el.id = 'cmd-feedback'; el.className = 'cmd-feedback'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+    clearTimeout(cmdFeedback.t);
+    if (state === 'sent') { cmdWaiting = Date.now(); el.textContent = 'Envoyé…'; el.dataset.state = 'sent'; }
+    else if (state === 'done') { if (!cmdWaiting) return; cmdWaiting = 0; el.textContent = '✓ Fait'; el.dataset.state = 'done'; }
+    else { cmdWaiting = 0; el.textContent = 'Pas de connexion avec l\'écran'; el.dataset.state = 'fail'; }
+    el.classList.add('show');
+    // Sans réponse de l'écran au bout de 4 s : on le dit
+    if (state === 'sent') cmdFeedback.t = setTimeout(() => { if (cmdWaiting) { cmdWaiting = 0; el.textContent = "L'écran ne répond pas"; el.dataset.state = 'fail'; cmdFeedback.t = setTimeout(() => el.classList.remove('show'), 2500); } }, 4000);
+    else cmdFeedback.t = setTimeout(() => el.classList.remove('show'), state === 'done' ? 1100 : 2500);
+}
+
 function sendCmd(action, isCorrect=null){
-    if(client && client.send({type:'master_cmd', action, isCorrect})) {
+    if(masterSend({type: 'master_cmd', action, isCorrect})) {
         if(navigator.vibrate) navigator.vibrate(40);
     }
 }
 
+function sendTimerAdjust(dir) {
+    if (masterSend({ type: 'master_cmd', action: 'timerAdjust', delta: dir }) && navigator.vibrate) navigator.vibrate(20);
+}
+
+function requestRename(name) {
+    const next = prompt(`Nouveau nom pour « ${name} » :`, name);
+    if (next == null || !next.trim() || next.trim() === name) return;
+    masterSend({ type: 'master_cmd', action: 'renameTeam', teamName: name, newName: next.trim() });
+}
+
+function sendBuzzFor(name) {
+    if (masterSend({ type: 'master_cmd', action: 'buzzFor', teamName: name }) && navigator.vibrate) navigator.vibrate(40);
+}
+
 function sendScoreCmd(teamName, delta) {
-    if(client && client.send({type:'master_cmd', action:'updateScore', teamName: teamName, delta: delta})) {
+    if(masterSend({type: 'master_cmd', action:'updateScore', teamName: teamName, delta: delta})) {
         if(navigator.vibrate) navigator.vibrate(30);
     }
 }
@@ -126,7 +161,11 @@ function requestSkip(){
 
 function updateSkipButton(){
     const btn=document.getElementById('btn-skip'), note=document.getElementById('skip-note');
-    btn.disabled=!canSkip; note.innerText = canSkip ? "Réponse révélée : passez à la suite." : "Révélez d'abord la réponse.";
+    const revealed = !!(lastSync && lastSync.answerRevealed);
+    btn.disabled=!canSkip;
+    btn.hidden = !revealed;
+    note.hidden = !revealed || canSkip;
+    note.innerText = "Réponse révélée : la suite se lance depuis l'écran.";
 }
 
 function requestTransition(useAlt=false){
@@ -198,7 +237,7 @@ function renderReading(){
 function requestRemoveTeam(name){
     if (pendingRemoval && pendingRemoval.name === name && Date.now() < pendingRemoval.until) {
         pendingRemoval = null;
-        if (client && client.send({ type: 'master_cmd', action: 'removeTeam', teamName: name }) && navigator.vibrate) navigator.vibrate([40, 60, 40]);
+        if (masterSend({ type: 'master_cmd', action: 'removeTeam', teamName: name }) && navigator.vibrate) navigator.vibrate([40, 60, 40]);
     } else {
         pendingRemoval = { name, until: Date.now() + 4000 };
         setTimeout(() => { if (pendingRemoval && Date.now() >= pendingRemoval.until) { pendingRemoval = null; if (lastSync) renderScoreList(lastSync.teamsList); } }, 4100);
@@ -233,7 +272,7 @@ function renderScoreList(teamsList){
         fd.setAttribute('aria-label', 'Changer le mode de faux départ de ' + t.name);
         fd.addEventListener('click', () => {
             const next = t.falseStartMode == null ? 0 : (t.falseStartMode === 2 ? null : t.falseStartMode + 1);
-            if (client && client.send({ type: 'master_cmd', action: 'setTeamFalseStart', teamName: t.name, mode: next }) && navigator.vibrate) navigator.vibrate(30);
+            if (masterSend({ type: 'master_cmd', action: 'setTeamFalseStart', teamName: t.name, mode: next }) && navigator.vibrate) navigator.vibrate(30);
         });
         main.append(name, fd);
 
@@ -251,6 +290,20 @@ function renderScoreList(teamsList){
             b.addEventListener('click', () => sendScoreCmd(t.name, delta));
             btns.appendChild(b);
         });
+        const ren = document.createElement('button');
+        ren.className = 'btn-tiny rename';
+        ren.textContent = '✎';
+        ren.setAttribute('aria-label', "Renommer l'équipe " + t.name);
+        ren.addEventListener('click', () => requestRename(t.name));
+        btns.appendChild(ren);
+        if (t.online === false) {
+            const bz = document.createElement('button');
+            bz.className = 'btn-tiny buzzfor';
+            bz.textContent = '🔔';
+            bz.setAttribute('aria-label', 'Buzzer pour ' + t.name);
+            bz.addEventListener('click', () => sendBuzzFor(t.name));
+            btns.appendChild(bz);
+        }
         const confirming = pendingRemoval && pendingRemoval.name === t.name && Date.now() < pendingRemoval.until;
         const del = document.createElement('button');
         del.className = 'btn-tiny remove' + (confirming ? ' confirm' : '');
@@ -323,7 +376,13 @@ function updateMasterUI(data){
     document.getElementById('btn-open-now').style.display = showOpenNow ? 'inline-flex' : 'none';
     const showDiscard = !!data.canDiscard && !data.buzzedTeam;
     document.getElementById('btn-discard').style.display = showDiscard ? 'inline-flex' : 'none';
-    document.getElementById('ctrl-extra').style.display = (showTimerBtn || data.canUndo || showOpenNow || showDiscard) && !transitionAction ? 'flex' : 'none';
+    document.getElementById('timer-adjust').style.display = showTimerBtn ? 'inline-flex' : 'none';
+    document.getElementById('ctrl-extra').style.display = (showTimerBtn || showOpenNow) && !transitionAction ? 'flex' : 'none';
+    document.getElementById('ctrl-danger').style.display = (data.canUndo || showDiscard) && !transitionAction ? 'flex' : 'none';
+    renderTeamStrip(data);
+    renderBuzzFor(data.buzzFor);
+    renderNextPreview(data.nextPreview);
+    renderRoundOrder(data.rounds);
 
     if (data.buzzedTeam) {
         document.getElementById('buzz-overlay').style.display='flex';
@@ -348,7 +407,7 @@ function updateMasterUI(data){
             btn.className = 'btn btn-cat btn-secondary';
             btn.innerText = cat.name;
             if (cat.disabled) btn.disabled = true;
-            else btn.onclick = () => { if(client && client.send({ type: 'master_cmd', action: 'chooseTheme', category: cat.name }) && navigator.vibrate) navigator.vibrate(30); };
+            else btn.onclick = () => { if(masterSend({ type: 'master_cmd', action: 'chooseTheme', category: cat.name }) && navigator.vibrate) navigator.vibrate(30); };
             grid.appendChild(btn);
         });
     }
@@ -386,10 +445,64 @@ function renderMasterSettings() {
             lastSync.settings = Object.assign({}, lastSync.settings, { [key]: value });
             settingsRendered = JSON.stringify([lastSync.settings, lastSync.settingsLocked, lastSync.custom]);
             if (SETTINGS_ITEMS.some(i => i.dependsOn === key)) { settingsRendered = null; settingsTouchedAt = 0; setTimeout(renderMasterSettings, 0); }
-            if (client) client.send({ type: 'master_cmd', action: 'updateSettings', [key]: value });
+            masterSend({ type: 'master_cmd', action: 'updateSettings', [key]: value });
             if (navigator.vibrate) navigator.vibrate(15);
         },
         footer
+    });
+}
+
+// Équipes sans téléphone : un bouton par équipe pendant une question à buzzer
+function renderBuzzFor(list) {
+    const box = document.getElementById('buzz-for');
+    const el = document.getElementById('buzz-for-list');
+    const names = Array.isArray(list) ? list : [];
+    box.style.display = names.length ? 'block' : 'none';
+    const sig = names.join('\n');
+    if (el.dataset.sig === sig) return;
+    el.dataset.sig = sig;
+    el.innerHTML = '';
+    names.forEach(n => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn btn-secondary';
+        b.textContent = '🔔 ' + n;
+        b.addEventListener('click', () => sendBuzzFor(n));
+        el.appendChild(b);
+    });
+}
+
+// Aperçu de la question suivante (une fois la réponse révélée)
+function renderNextPreview(p) {
+    const box = document.getElementById('next-preview');
+    box.hidden = !p;
+    if (!p) return;
+    document.getElementById('next-preview-text').innerHTML = (p.q || '') + (p.a ? '<br><b>→ ' + p.a + '</b>' : '');
+}
+
+// Quiz personnalisé : ordre des manches, avant le lancement
+function renderRoundOrder(titles) {
+    const box = document.getElementById('round-order');
+    const el = document.getElementById('round-order-list');
+    box.hidden = !Array.isArray(titles);
+    if (box.hidden) return;
+    el.innerHTML = '';
+    titles.forEach((t, i) => {
+        const li = document.createElement('li');
+        const label = document.createElement('span');
+        label.textContent = t;
+        li.appendChild(label);
+        [[-1, '↑', 'Monter'], [1, '↓', 'Descendre']].forEach(([dir, txt, aria]) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'btn-tiny';
+            b.textContent = txt;
+            b.setAttribute('aria-label', aria + ' la manche ' + t);
+            b.disabled = (i === 0 && dir < 0) || (i === titles.length - 1 && dir > 0);
+            b.addEventListener('click', () => { masterSend({ type: 'master_cmd', action: 'moveRound', index: i, dir }); });
+            li.appendChild(b);
+        });
+        el.appendChild(li);
     });
 }
 
@@ -409,7 +522,7 @@ function renderTextReview(list) {
         const who = document.createElement('span');
         who.textContent = r.team + ' : ' + r.answer;
         b.append(mark, who);
-        b.addEventListener('click', () => { if (client) client.send({ type: 'master_cmd', action: 'textVerdict', teamName: r.team }); });
+        b.addEventListener('click', () => { masterSend({ type: 'master_cmd', action: 'textVerdict', teamName: r.team }); });
         el.appendChild(b);
     });
 }
@@ -429,6 +542,81 @@ function updateTools(data) {
     snd.textContent = data.sound ? '🔊 Son' : '🔇 Son coupé';
     snd.classList.toggle('active', !data.sound);
     document.getElementById('paused-banner').style.display = data.paused ? 'block' : 'none';
+    updateExtrasTools(data);
+}
+
+// Équipes d'un coup d'œil : score, a buzzé, a répondu, hors ligne (toucher = fenêtre des scores)
+function renderTeamStrip(data) {
+    const box = document.getElementById('team-strip');
+    const list = data.teamsList || [];
+    box.hidden = !list.length;
+    if (!list.length) return;
+    const answered = new Set((data.extras && data.extras.answered) || []);
+    const duel = (data.extras && data.extras.duel) || null;
+    box.innerHTML = '';
+    [...list].sort((a, b) => b.score - a.score).forEach(t => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        const st = !t.online ? 'offline' : data.buzzedTeam === t.name ? 'buzzed' : answered.has(t.name) ? 'answered' : '';
+        chip.className = 'team-chip' + (st ? ' ' + st : '') + (duel && !duel.includes(t.name) ? ' out' : '');
+        const mark = { offline: '📵', buzzed: '🔔', answered: '✓' }[st] || '';
+        chip.innerHTML = `<span class="tc-name"></span><b></b>${mark ? `<i aria-hidden="true">${mark}</i>` : ''}`;
+        chip.querySelector('.tc-name').textContent = `${t.emoji || ''} ${t.name}`;
+        chip.querySelector('b').textContent = t.score;
+        chip.title = { offline: 'Hors ligne', buzzed: 'A buzzé', answered: 'A répondu' }[st] || '';
+        chip.onclick = () => openOverlay('score-overlay');
+        box.appendChild(chip);
+    });
+}
+
+// Paris, duel, données consommées (game-extras.js sur l'écran principal)
+function updateExtrasTools(data) {
+    const x = data.extras || {};
+    const playing = !['', 'home', 'teams'].includes(data.phase || '') && !data.stand && (data.teamsList || []).length > 1;
+    const bet = document.getElementById('tool-bet');
+    bet.style.display = playing || x.bets ? 'inline-flex' : 'none';
+    bet.classList.toggle('active', !!x.bets);
+    bet.textContent = !x.bets ? '🎲 Paris' : x.bets.open ? `🎲 Clore les paris (${x.bets.count})` : '🎲 Annuler le pari';
+    const duel = document.getElementById('tool-duel');
+    duel.style.display = playing || x.duel ? 'inline-flex' : 'none';
+    duel.classList.toggle('active', !!x.duel);
+    duel.textContent = x.duel ? `⚔ Fin du duel (${x.duel.join(' / ')})` : '⚔ Duel';
+    const net = document.getElementById('net-stats');
+    if (x.net && x.net.connections) {
+        const mb = b => (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + ' Mo';
+        net.hidden = false;
+        net.textContent = `Données : ${mb(x.net.total)}` + (x.net.relay ? ` · relais ${mb(x.net.relay)} (${x.net.relayed} tél.)` : ' · aucun relais');
+    } else net.hidden = true;
+}
+function toggleBets() {
+    const x = (lastSync && lastSync.extras) || {};
+    sendCmd(!x.bets ? 'betOpen' : x.bets.open ? 'betClose' : 'betCancel');
+}
+function toggleDuel() {
+    const x = (lastSync && lastSync.extras) || {};
+    if (x.duel) { sendCmd('duelStop'); return; }
+    const box = document.getElementById('duel-pick');
+    const list = (lastSync && lastSync.teamsList) || [];
+    const picked = new Set();
+    box.hidden = false;
+    box.innerHTML = '<h3>Duel : choisissez deux équipes</h3>';
+    list.forEach(t => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn btn-ghost';
+        b.textContent = `${t.emoji || ''} ${t.name}`;
+        b.onclick = () => {
+            if (picked.has(t.name)) picked.delete(t.name); else picked.add(t.name);
+            b.classList.toggle('active', picked.has(t.name));
+            if (picked.size === 2) {
+                masterSend({ type: 'master_cmd', action: 'duel', teams: [...picked] });
+                box.hidden = true;
+                closeOverlay('score-overlay');
+            }
+        };
+        box.appendChild(b);
+    });
+    document.getElementById('score-overlay').style.display = 'flex';
 }
 
 const btnP3 = document.getElementById('btn-p3-anim');

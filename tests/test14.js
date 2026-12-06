@@ -14,7 +14,7 @@ const mk=async(n,opt)=>{const ctx=await br.newContext(opt||{});const page=await 
 const e=await mk('editor');await e.page.goto(B+'/editor.html');
 const bytes=await e.page.evaluate(async b=>{const quiz=await eval(b);return Array.from(await QuizFormat.writeQuizZip(quiz,new Map()));},BUILD);
 check(await e.page.evaluate(()=>window.QPA_COMPAT&&window.QPA_COMPAT.ok),'editor: browser check passes');
-await e.page.click('text=À propos');check(await e.page.isVisible('#about-overlay >> text=UPS in Space'),'editor: About overlay');
+await e.page.click('#btn-more');await e.page.click('#ed-more >> text=À propos');check(await e.page.isVisible('#about-overlay >> text=UPS in Space'),'editor: About overlay');
 
 // Écran de jeu : logo de l'association, À propos
 const h=await mk('host');await h.page.goto(B+'/index.html');

@@ -130,7 +130,7 @@ function saveGameState() {
         currentPhase, currentQuestionIndex, activeCategory, activeTeamIndex,
         categoriesDone, phase2Order, phase2Turn, p2PerTheme, p2Played, tiebreak, removedPlayerIds, themeChoice,
         phase2OrderMode,
-        custom: customGame ? { key: customQuizKey(customGame.quiz), roundIndex: customGame.roundIndex, simList: customGame.simList, log: customGame.log, segments: customGame.segments || null, segIndex: customGame.segIndex || 0 } : null,
+        custom: customGame ? { key: customQuizKey(customGame.quiz), order: customRoundOrder(), roundIndex: customGame.roundIndex, simList: customGame.simList, log: customGame.log, segments: customGame.segments || null, segIndex: customGame.segIndex || 0 } : null,
         settings: readSettings(),
         extras: { stats: gameStats, bonusKey, outcome: qOutcome, outcomeKey: qOutcomeKey },
         sim: typeof simSaveState === 'function' ? simSaveState() : null
@@ -154,6 +154,7 @@ function resumeSavedGame() {
             alert("Cette partie utilisait un autre quiz personnalisé. Rechargez le même fichier .zip (« Jouer un quiz personnalisé »), puis reprenez la partie.");
             return;
         }
+        if (typeof applyCustomRoundOrder === 'function') applyCustomRoundOrder(s.custom.order);
         customGame.roundIndex = s.custom.roundIndex;
         customGame.simList = s.custom.simList || [];
         customGame.log = s.custom.log || [];
@@ -233,7 +234,7 @@ document.addEventListener('keydown', (e) => {
     if (e.code === 'KeyP' && masterPin) {
         const overlay = document.getElementById('pin-overlay');
         if (!overlay) return;
-        overlay.innerText = 'Code télécommande : ' + masterPin;
+        overlay.innerText = 'Code télécommande : ' + masterPin + '  ·  lecture seule : ' + viewerPinFor(masterPin);
         overlay.style.display = 'block';
         clearTimeout(pinOverlayTimer);
         pinOverlayTimer = setTimeout(() => { overlay.style.display = 'none'; }, 6000);
@@ -261,7 +262,7 @@ document.addEventListener('keydown', (e) => {
     // O : ouvrir les buzzers sans attendre la fin de la lecture
     if (e.code === 'KeyO') { endReadingPhase(); return; }
 
-    // Entraînement : touches 1 à 9 = buzz de l'équipe n°1 à 9
+    // Entraînement : touches 1 à 9 = buzz de l'équipe n°1 à 9 (hors entraînement : équipes sans téléphone, voir host-tools.js)
     const digit = /^(Digit|Numpad)([1-9])$/.exec(e.code);
     if (practiceMode && digit) {
         const team = teams[parseInt(digit[2], 10) - 1];
@@ -479,6 +480,9 @@ function showHome() {
             <div class="home-links">
                 <button class="btn btn-ghost" onclick="startPractice()">Mode entraînement</button>
                 <a class="btn btn-ghost" href="editor.html" target="_blank" rel="noopener">Éditeur de quiz</a>
+                <button class="btn btn-ghost" onclick="document.getElementById('save-file-input').click()" title="Fichier .qpa.json créé avec « Sauvegarder la partie » (Paramètres)">Reprendre depuis un fichier</button>
+                <button class="btn btn-ghost" onclick="showHistory()" title="Parties terminées sur cet ordinateur, tournoi, questions déjà jouées">Historique</button>
+                <a class="btn btn-ghost" href="aide.html" target="_blank" rel="noopener">Aide</a>
             </div>
             <button type="button" class="about-link" onclick="QPA.openAbout()">À propos</button>
         </div>
@@ -972,6 +976,7 @@ function answerHtml(q) {
             <div class="answer-main">${q.a}</div>
             ${imageHtml(q.imgAnswer, 'a-img')}
             ${q.d ? `<div class="answer-desc">${q.d}</div>` : ''}
+            ${q.credit ? `<div class="img-credit">Image : ${q.credit}</div>` : ''}
         </div>`;
 }
 
@@ -1488,7 +1493,7 @@ function handleActiveTeamAnswer(isCorrect) {
     // On récupère le vrai NOM de l'équipe active
     let activeTeamName = teams[activeTeamIndex].name;
 
-    recordOutcome(activeTeamName, isCorrect, isCorrect ? getCurrentQuestionPoints() : 0);
+    recordOutcome(activeTeamName, isCorrect, isCorrect ? getCurrentQuestionPoints() : -applyWrongPenalty(activeTeamName));
     Sfx.play(isCorrect ? 'correct' : 'wrong');
     if (isCorrect) {
         // 1. Ils ont bon : on donne les points (avec le NOM) et on passe à la suite
@@ -1786,7 +1791,7 @@ function resolveBuzz(isCorrect) {
     takeUndoSnapshot();
     stopAnswerTimer(); // Même si le temps est écoulé, l'animateur peut valider la réponse
 
-    recordOutcome(currentBuzzedTeam, isCorrect, isCorrect ? getCurrentQuestionPoints() : 0);
+    recordOutcome(currentBuzzedTeam, isCorrect, isCorrect ? getCurrentQuestionPoints() : -applyWrongPenalty(currentBuzzedTeam));
     Sfx.play(isCorrect ? 'correct' : 'wrong');
     if (isCorrect) {
         // BONNE RÉPONSE
@@ -2314,6 +2319,10 @@ function handleMasterCommand(data) {
     else if (data.action === 'launchTheme') launchTheme();
     else if (data.action === 'cancelThemeChoice') cancelThemeChoice();
     else if (Object.prototype.hasOwnProperty.call(transitions, data.action)) transitions[data.action]();
+    else if (data.action === 'timerAdjust') adjustQuestionTimer(Number(data.delta) > 0 ? 10 : -10);
+    else if (data.action === 'renameTeam' && typeof data.teamName === 'string' && typeof data.newName === 'string') renameTeam(data.teamName, data.newName);
+    else if (data.action === 'buzzFor' && typeof data.teamName === 'string') buzzForTeam(data.teamName);
+    else if (data.action === 'moveRound') moveCustomRound(Number(data.index), Number(data.dir) > 0 ? 1 : -1);
     else if (data.action === 'updateScore') {
         const delta = Number(data.delta);
         if (delta === 1 || delta === -1) addPoints(data.teamName, delta);
@@ -2416,7 +2425,11 @@ function syncMasterNow() {
         bonus: isBonusQuestion(), canBonus: !!questionKey() && !isAnswerRevealed,
         hasMedia: !!mainContent.querySelector('video, audio'),
         sound: !!settingsValues.sound,
-        stand: standActive()
+        stand: standActive(),
+        nextPreview: !isAnswerRevealed || pendingTransition ? null : nextQuestionPreview(),
+        buzzFor: buzzForCandidates(),
+        rounds: canReorderRounds() ? customGame.quiz.rounds.map(r => r.title || QF_().TYPES[r.type].label) : null,
+        extras: typeof extrasMasterInfo === 'function' ? extrasMasterInfo() : null
     };
     // Message identique au précédent : inutile de le renvoyer
     const json = JSON.stringify(msg);
@@ -2450,7 +2463,7 @@ function renderSettingsPopup() {
     pin.innerHTML = `<span>Code télécommande</span><span id="master-pin-value" class="pin-hidden" title="Cliquer pour afficher / masquer">${escapeHtml(masterPin || '—')}</span>`;
     pin.querySelector('#master-pin-value').addEventListener('click', e => e.currentTarget.classList.toggle('pin-hidden'));
 
-    // Données échangées et relais TURN (quota Metered)
+    // Données échangées et relais TURN (quota du fournisseur)
     const net = document.createElement('div');
     net.className = 'set-info';
     net.id = 'set-net';
@@ -2465,7 +2478,15 @@ function renderSettingsPopup() {
         syncMaster();
         showToast('Réglages par défaut');
     });
-    footer.append(pin, net, reset);
+    // Sauvegarde de la partie dans un fichier (reprendre sur un autre ordinateur)
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.className = 'btn btn-secondary btn-block';
+    saveBtn.textContent = 'Sauvegarder la partie (fichier)';
+    saveBtn.title = "Pour reprendre la partie sur un autre ordinateur si celui-ci tombe en panne";
+    saveBtn.addEventListener('click', downloadGameSave);
+    saveBtn.hidden = !settingsLockedForGame() || practiceMode;
+    footer.append(pin, net, saveBtn, reset);
 
     renderSettingsPanel(body, {
         values: settingsValues,
@@ -2492,8 +2513,8 @@ function formatMo(bytes) {
 
 function netStatsHtml() {
     const n = netStatsSummary();
-    if (!n.connections && !n.totalBytes) return '<span>Relais TURN (Metered)</span><span class="muted">Aucun appareil connecté</span>';
-    return `<span>Relais TURN (Metered)</span><span><b>${n.relayed}</b> / ${n.connections} appareil${n.connections > 1 ? 's' : ''} par le relais · <b>${formatMo(n.relayBytes)}</b> relayés sur ${formatMo(n.totalBytes)}</span>`;
+    if (!n.connections && !n.totalBytes) return '<span>Relais TURN</span><span class="muted">Aucun appareil connecté</span>';
+    return `<span>Relais TURN</span><span><b>${n.relayed}</b> / ${n.connections} appareil${n.connections > 1 ? 's' : ''} par le relais · <b>${formatMo(n.relayBytes)}</b> relayés sur ${formatMo(n.totalBytes)}</span>`;
 }
 
 function onNetStatsUpdated() {

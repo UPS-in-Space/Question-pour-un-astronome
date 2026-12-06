@@ -1,0 +1,56 @@
+# Vérifications automatiques à chaque envoi sur GitHub (et à la demande, onglet « Actions »).
+# 1. Syntaxe de tous les fichiers JavaScript et JSON du site
+# 2. Tests de bout en bout (Playwright + Google Chrome, déjà installé sur les machines GitHub)
+# Les tests utilisent le serveur public de mise en relation PeerJS : un échec isolé peut venir de lui.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  syntaxe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntaxe JavaScript
+        run: |
+          for f in *.js config/*.js outils/*.js tests/*.js; do node --check "$f" || exit 1; done
+      - name: Fichiers JSON
+        run: |
+          node -e "for (const f of ['quizzes/index.json','manifest.webmanifest']) JSON.parse(require('fs').readFileSync(f,'utf8'))"
+
+  tests:
+    needs: syntaxe
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      QPA_BROWSER: chrome
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+      - name: Dépendances des tests
+        working-directory: tests
+        run: npm ci
+      - name: Tests de bout en bout
+        working-directory: tests
+        run: npm test
+      - name: Captures d'écran (en cas d'échec)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures
+          path: tests/output/
+          retention-days: 7

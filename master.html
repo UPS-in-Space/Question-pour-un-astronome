@@ -6,16 +6,17 @@
     <meta name="theme-color" content="#191631">
     <title>Télécommande · Questions pour un Astronome</title>
     <link rel="icon" type="image/png" href="logo.png">
-    <link href="vendor/fonts/fonts.css?v=2026.12.06-1957" rel="stylesheet">
-    <link rel="stylesheet" href="theme.css?v=2026.12.06-1957">
-    <link rel="stylesheet" href="master.css?v=2026.12.06-1957">
-    <script src="compat.js?v=2026.12.06-1957" data-webrtc="1"></script>
-    <script src="config/asso.js?v=2026.12.06-1957"></script>
-    <script src="about.js?v=2026.12.06-1957"></script>
-    <script src="vendor/peerjs.min.js?v=2026.12.06-1957"></script>
-    <script src="turn-config.js?v=2026.12.06-1957"></script>
-    <script src="common.js?v=2026.12.06-1957"></script>
-    <script src="settings-ui.js?v=2026.12.06-1957"></script>
+    <link rel="manifest" href="manifest.webmanifest">
+    <link href="vendor/fonts/fonts.css?v=2026.12.07-0007" rel="stylesheet">
+    <link rel="stylesheet" href="theme.css?v=2026.12.07-0007">
+    <link rel="stylesheet" href="master.css?v=2026.12.07-0007">
+    <script src="compat.js?v=2026.12.07-0007" data-webrtc="1"></script>
+    <script src="config/asso.js?v=2026.12.07-0007"></script>
+    <script src="about.js?v=2026.12.07-0007"></script>
+    <script src="vendor/peerjs.min.js?v=2026.12.07-0007"></script>
+    <script src="turn-config.js?v=2026.12.07-0007"></script>
+    <script src="common.js?v=2026.12.07-0007"></script>
+    <script src="settings-ui.js?v=2026.12.07-0007"></script>
 </head>
 <body>
 
@@ -28,6 +29,7 @@
             <span class="sparkle twinkle d2" style="--s: 14px; left: 9%; top: 24%;"></span>
         </div>
         <img src="logo.png" alt="Questions pour un Astronome" class="login-logo">
+        <img data-asso-logo class="login-asso-logo" alt="">
         <form class="login-card" onsubmit="joinMaster(); return false;">
             <h1 class="login-title">Télécommande</h1>
             <p class="login-sub">Réservée à l'animateur</p>
@@ -40,7 +42,7 @@
 
             <button type="submit" class="btn btn-primary btn-block btn-lg">Connecter</button>
             <p id="status-msg" role="status"></p>
-            <p class="login-help">Code télécommande : touche <kbd>P</kbd> sur l'écran de jeu.</p>
+            <p class="login-help">Code télécommande : touche <kbd>P</kbd> sur l'écran de jeu. Le second code (« lecture seule ») permet de suivre la partie sans la piloter.</p>
         </form>
         <button type="button" class="about-link" onclick="QPA.openAbout()">À propos</button>
     </main>
@@ -60,6 +62,7 @@
         </header>
 
         <section class="content-area">
+            <div id="team-strip" class="team-strip" hidden aria-label="Équipes"></div>
             <div class="card">
                 <div class="eyebrow">Question</div>
                 <img id="ui-question-img" class="q-thumb" alt="" hidden>
@@ -78,6 +81,14 @@
                 <div class="eyebrow">Notes de l'animateur</div>
                 <div class="desc-text" id="host-notes-text"></div>
             </div>
+            <div id="next-preview" class="card card-next" hidden>
+                <div class="eyebrow">Question suivante</div>
+                <div class="desc-text" id="next-preview-text"></div>
+            </div>
+            <div id="round-order" class="card" hidden>
+                <div class="eyebrow">Ordre des manches · modifiable jusqu'au lancement</div>
+                <ol id="round-order-list" class="round-order-list"></ol>
+            </div>
             <div id="text-review" class="card" hidden>
                 <div class="eyebrow">Réponses libres · touchez pour corriger</div>
                 <div id="text-review-list" class="text-review-list"></div>
@@ -89,10 +100,10 @@
         <section class="control-area">
             <div id="ctrl-standard">
                 <div class="stack">
-                    <button id="btn-reveal" class="btn btn-secondary btn-block btn-lg" onclick="sendCmd('reveal')">Révéler la réponse</button>
-                    <button id="btn-skip" class="btn btn-primary btn-block btn-lg" onclick="requestSkip()" disabled>Question suivante</button>
+                    <button id="btn-reveal" class="btn btn-primary btn-block btn-xl" onclick="sendCmd('reveal')">Révéler la réponse</button>
+                    <button id="btn-skip" class="btn btn-primary btn-block btn-xl" onclick="requestSkip()" disabled hidden>Question suivante</button>
                 </div>
-                <div class="skip-note" id="skip-note">Révélez d'abord la réponse.</div>
+                <div class="skip-note" id="skip-note" hidden></div>
             </div>
 
             <div id="phase-transition" style="display: none;">
@@ -125,8 +136,20 @@
             <div id="ctrl-extra" class="ctrl-extra" style="display: none;">
                 <button id="btn-open-now" class="btn btn-ghost" onclick="sendCmd('openNow')" style="display: none;">Ouvrir les buzzers</button>
                 <button id="btn-timer" class="btn btn-ghost" onclick="sendCmd('toggleTimer')" style="display: none;">Pause minuteur</button>
+                <span id="timer-adjust" class="timer-adjust" style="display: none;">
+                    <button class="btn btn-ghost" onclick="sendTimerAdjust(-1)" aria-label="Retirer 10 secondes">−10 s</button>
+                    <button class="btn btn-ghost" onclick="sendTimerAdjust(1)" aria-label="Ajouter 10 secondes">+10 s</button>
+                </span>
+            </div>
+            <div id="ctrl-danger" class="ctrl-danger" style="display: none;" aria-label="Attention">
+                <span class="danger-label">Attention</span>
                 <button id="btn-undo" class="btn btn-ghost" onclick="sendCmd('undo')" style="display: none;">Annuler la décision</button>
                 <button id="btn-discard" class="btn btn-ghost" onclick="requestDiscard()" style="display: none;" title="Question ratée ou mal formulée : aucun point">Passer la question</button>
+            </div>
+
+            <div id="buzz-for" class="buzz-for" style="display: none;">
+                <span class="eyebrow">Buzzer pour une équipe sans téléphone</span>
+                <div id="buzz-for-list" class="buzz-for-list"></div>
             </div>
 
             <div class="tools-row" aria-label="Outils">
@@ -134,7 +157,10 @@
                 <button id="tool-bonus" class="tool-btn" onclick="sendCmd('bonus')" style="display: none;">Bonus ×2</button>
                 <button id="tool-media" class="tool-btn" onclick="sendCmd('media')" style="display: none;">▶ Son / vidéo</button>
                 <button id="tool-sound" class="tool-btn" onclick="sendCmd('sound')">🔊 Son</button>
+                <button id="tool-bet" class="tool-btn" onclick="toggleBets()" style="display: none;" title="Chaque équipe mise une partie de ses points sur la prochaine question">🎲 Paris</button>
+                <button id="tool-duel" class="tool-btn" onclick="toggleDuel()" style="display: none;" title="Seules deux équipes peuvent jouer">⚔ Duel</button>
             </div>
+            <div id="net-stats" class="net-stats" hidden></div>
         </section>
     </div>
 
@@ -160,7 +186,8 @@
                 <button class="btn btn-ghost" onclick="closeOverlay('score-overlay')">Fermer</button>
             </div>
             <div id="score-list" class="score-list"></div>
-            <p class="sheet-note">Retirer une équipe : appuyez sur ✕ puis confirmez.</p>
+            <p class="sheet-note">✎ renommer · ✕ retirer (appuyez puis confirmez) · 🔔 buzzer pour une équipe sans téléphone.</p>
+            <div id="duel-pick" class="duel-pick" hidden></div>
         </div>
     </div>
 
@@ -175,6 +202,6 @@
         </div>
     </div>
 
-    <script src="master.js?v=2026.12.06-1957"></script>
+    <script src="master.js?v=2026.12.07-0007"></script>
 </body>
 </html>

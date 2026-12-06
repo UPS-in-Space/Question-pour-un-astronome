@@ -91,6 +91,21 @@
             desc: "Une image floue (ou très zoomée) devient nette au fil du temps : le premier qui buzze répond.",
             hasAnswerText: true, buzzer: true
         },
+        intrus: {
+            label: 'Intrus', short: 'Intrus',
+            desc: "Quatre éléments, un seul n'a rien à faire là : chacun trouve l'intrus sur son téléphone.",
+            perQuestionTime: true
+        },
+        timeline: {
+            label: 'Ligne du temps', short: 'Frise',
+            desc: "Placer un événement sur la frise : plus on est près de la bonne date, plus on gagne de points.",
+            perQuestionTime: true
+        },
+        rafale: {
+            label: 'Vrai/faux en rafale', short: 'Rafale',
+            desc: "Une série d'affirmations à enchaîner sur le téléphone avant la fin du temps : des points pour chaque bonne réponse.",
+            perQuestionTime: true
+        },
         mixed: {
             label: 'Manche mixte', short: 'Mixte',
             desc: "Chaque question a son propre type (buzzer, QCM, estimation…), dans l'ordre que vous voulez.",
@@ -98,7 +113,7 @@
         }
     };
     // Types de question possibles dans une manche mixte (pas « À la carte » ni « Texte progressif »)
-    const MIX_TYPES = ['buzzer', 'reveal', 'qcm', 'truefalse', 'estimate', 'image', 'order', 'match', 'text'];
+    const MIX_TYPES = ['buzzer', 'reveal', 'qcm', 'truefalse', 'estimate', 'image', 'order', 'match', 'text', 'intrus', 'timeline', 'rafale'];
     const REVEAL_MODES = { blur: 'Flou', zoom: 'Zoom' };
     const TYPE_KEYS = Object.keys(TYPES);
 
@@ -157,6 +172,9 @@
             case 'qcm': return { duration: 20, speedBonus: true, shuffleChoices: false };
             case 'truefalse': return { duration: 10, speedBonus: false };
             case 'estimate': return { duration: 30 };
+            case 'intrus': return { duration: 20, speedBonus: true, shuffleChoices: true };
+            case 'timeline': return { duration: 30 };
+            case 'rafale': return { duration: 30 };
             case 'image': return { duration: 30 };
             case 'order': return { duration: 30 };
             case 'match': return { duration: 40 };
@@ -189,7 +207,8 @@
     // `inMixed` : la question appartient à une manche mixte et garde son type dans le champ `type`
     function newQuestion(type, inMixed) {
         // `notes` : notes privées de l'animateur (télécommande seulement)
-        const q = { id: uid('q'), q: '', a: '', d: '', notes: '', difficulty: 1, points: null, img: null, imgAnswer: null, media: null };
+        // `tags` : mots-clés libres (filtrer, retrouver) ; `credit` : source / crédit des images
+        const q = { id: uid('q'), q: '', a: '', d: '', notes: '', difficulty: 1, points: null, img: null, imgAnswer: null, media: null, tags: [], credit: '' };
         if (inMixed) q.type = MIX_TYPES.includes(type) ? type : 'buzzer';
         switch (type) {
             case 'qcm':
@@ -201,6 +220,28 @@
                 break;
             case 'truefalse':
                 q.answer = true;
+                q.duration = null;
+                break;
+            case 'intrus':
+                // `correct` = l'intrus
+                q.choices = [
+                    { text: '', correct: true }, { text: '', correct: false },
+                    { text: '', correct: false }, { text: '', correct: false }
+                ];
+                q.duration = null;
+                break;
+            case 'timeline':
+                // Une date (année) ; points dégressifs selon l'écart (« gradient »), ou le plus proche, ou dans la marge
+                q.value = null;
+                q.unit = '';
+                q.min = null;
+                q.max = null;
+                q.scoring = { mode: 'gradient', tolerance: 50, toleranceType: 'abs' };
+                q.duration = null;
+                break;
+            case 'rafale':
+                // Points de la question = points de CHAQUE bonne réponse
+                q.statements = [{ text: '', answer: true }, { text: '', answer: false }, { text: '', answer: true }];
                 q.duration = null;
                 break;
             case 'estimate':
@@ -320,6 +361,8 @@
         q.img = cleanPath(raw.img);
         q.imgAnswer = cleanPath(raw.imgAnswer);
         q.media = cleanMediaPath(raw.media);
+        q.tags = (Array.isArray(raw.tags) ? raw.tags : []).map(str).map(t => t.trim().slice(0, 30)).filter(Boolean).slice(0, 12);
+        q.credit = str(raw.credit).slice(0, 200);
         delete q.pts;
         if ('duration' in base) q.duration = (raw.duration == null || raw.duration === '') ? null : clampInt(raw.duration, 3, 300, null);
 
@@ -333,6 +376,31 @@
                 break;
             case 'truefalse':
                 q.answer = raw.answer !== false && raw.answer !== 'false';
+                break;
+            case 'intrus':
+                q.choices = (Array.isArray(raw.choices) ? raw.choices : base.choices)
+                    .filter(c => c != null).slice(0, 4)
+                    .map(c => isPlainObject(c) ? { text: str(c.text), correct: !!c.correct } : { text: str(c), correct: false });
+                while (q.choices.length < 3) q.choices.push({ text: '', correct: false });
+                break;
+            case 'timeline': {
+                const v = Number(raw.value);
+                q.value = (raw.value === null || raw.value === '' || !Number.isFinite(v)) ? null : v;
+                q.unit = str(raw.unit);
+                const num = x => (x === null || x === undefined || x === '' || !Number.isFinite(Number(x))) ? null : Number(x);
+                q.min = num(raw.min);
+                q.max = num(raw.max);
+                q.scoring = Object.assign(base.scoring, isPlainObject(raw.scoring) ? raw.scoring : {});
+                q.scoring.mode = ['closest', 'zone'].includes(q.scoring.mode) ? q.scoring.mode : 'gradient';
+                q.scoring.toleranceType = 'abs';
+                const tl = Number(q.scoring.tolerance);
+                q.scoring.tolerance = Number.isFinite(tl) && tl >= 0 ? tl : 50;
+                break;
+            }
+            case 'rafale':
+                q.statements = (Array.isArray(raw.statements) ? raw.statements : base.statements).filter(isPlainObject)
+                    .map(x => ({ text: str(x.text).slice(0, 200), answer: x.answer !== false && x.answer !== 'false' })).slice(0, 20);
+                while (q.statements.length < 2) q.statements.push({ text: '', answer: true });
                 break;
             case 'estimate': {
                 const v = Number(raw.value);
@@ -490,6 +558,10 @@
         ['speedBonus', 'shuffleChoices', 'revealMode'].forEach(k => {
             if (k in settings && round.settings && k in round.settings) settings[k] = round.settings[k];
         });
+        // Réglages valables pour tous les types de la manche (points négatifs au buzzer)
+        ['negative'].forEach(k => {
+            if (round.settings && round.settings[k] != null) settings[k] = round.settings[k];
+        });
         return Object.assign({}, round, { type, settings, mixedFrom: round.id });
     }
     function effectiveRound(round, q) {
@@ -556,6 +628,9 @@
             case 'qcm': return q.choices.filter(c => c.correct).map(c => c.text).join(' / ');
             case 'truefalse': return q.answer ? 'Vrai' : 'Faux';
             case 'estimate': return q.value == null ? '' : formatNumber(q.value) + (q.unit ? ' ' + q.unit : '');
+            case 'intrus': return q.choices.filter(c => c.correct).map(c => c.text).join(' / ');
+            case 'timeline': return q.value == null ? '' : String(q.value) + (q.unit ? ' ' + q.unit : '');
+            case 'rafale': { const n = (q.statements || []).filter(x => x.text.trim()).length; return n ? `${n} affirmation${n > 1 ? 's' : ''}` : ''; }
             case 'order': return (q.items || []).filter(s => s.trim()).join(' → ');
             case 'match': return (q.pairs || []).filter(p => p.left.trim() && p.right.trim()).map(p => p.left + ' = ' + p.right).join(' · ');
             default: return q.a;
@@ -666,33 +741,54 @@
     function validateQuestion(q, type, hasImage) {
         hasImage = hasImage || (() => true);
         const out = [];
-        const err = msg => out.push({ level: 'error', msg });
-        const warn = msg => out.push({ level: 'warning', msg });
+        // `field` : champ en cause (souligné dans l'éditeur)
+        const err = (msg, field) => out.push({ level: 'error', msg, field });
+        const warn = (msg, field) => out.push({ level: 'warning', msg, field });
 
-        if (!q.q.trim()) err(type === 'truefalse' ? "l'affirmation est vide." : 'la question est vide.');
-        if (TYPES[type].hasAnswerText && !q.a.trim()) err('la réponse est vide.');
-        if (TYPES[type].plainText && (hasMarkup(q.q))) warn("le texte progressif s'affiche sans mise en forme (gras, italique et retours à la ligne ignorés).");
-        if (q.points != null && !(q.points >= 0)) err('points invalides.');
-        if (q.img && !hasImage(q.img)) err("l'image de la question est introuvable.");
-        if (q.imgAnswer && !hasImage(q.imgAnswer)) err("l'image de la réponse est introuvable.");
-        if (q.media && !hasImage(q.media)) err('le son ou la vidéo est introuvable.');
+        if (!q.q.trim()) err(type === 'truefalse' ? "l'affirmation est vide." : 'la question est vide.', 'q');
+        if (TYPES[type].hasAnswerText && !q.a.trim()) err('la réponse est vide.', 'a');
+        if (TYPES[type].hasAnswerText && q.a.trim().length > 120) warn("réponse longue : elle risque de déborder de l'écran (120 caractères conseillés).", 'a');
+        if (TYPES[type].plainText && (hasMarkup(q.q))) warn("le texte progressif s'affiche sans mise en forme (gras, italique et retours à la ligne ignorés).", 'q');
+        if (q.points != null && !(q.points >= 0)) err('points invalides.', 'points');
+        if (q.img && !hasImage(q.img)) err("l'image de la question est introuvable.", 'img');
+        if (q.imgAnswer && !hasImage(q.imgAnswer)) err("l'image de la réponse est introuvable.", 'imgAnswer');
+        if (q.media && !hasImage(q.media)) err('le son ou la vidéo est introuvable.', 'media');
 
         switch (type) {
             case 'qcm': {
                 const filled = q.choices.filter(c => c.text.trim());
-                if (filled.length < 2) err('il faut au moins 2 propositions remplies.');
-                if (q.choices.some(c => !c.text.trim() && c.correct)) err('une bonne réponse est vide.');
-                if (!q.choices.some(c => c.correct && c.text.trim())) err('aucune proposition n\'est marquée comme bonne réponse.');
+                if (filled.length < 2) err('il faut au moins 2 propositions remplies.', 'choices');
+                if (q.choices.some(c => !c.text.trim() && c.correct)) err('une bonne réponse est vide.', 'choices');
+                if (!q.choices.some(c => c.correct && c.text.trim())) err('aucune proposition n\'est marquée comme bonne réponse.', 'choices');
                 const texts = filled.map(c => c.text.trim().toLowerCase());
                 if (new Set(texts).size !== texts.length) warn('deux propositions sont identiques.');
                 break;
             }
+            case 'intrus': {
+                const filled = q.choices.filter(c => c.text.trim());
+                if (filled.length < 3) err("il faut au moins 3 éléments (dont l'intrus).", 'choices');
+                if (!q.choices.some(c => c.correct && c.text.trim())) err("il manque l'intrus (cochez-le).", 'choices');
+                if (q.choices.filter(c => c.correct).length > 1) err('un seul intrus possible.', 'choices');
+                break;
+            }
+            case 'timeline':
+                if (q.value == null || !Number.isFinite(q.value)) err('la bonne date est manquante.', 'value');
+                if (q.scoring.mode !== 'closest' && !(q.scoring.tolerance > 0)) err("l'écart maximal doit être supérieur à 0.");
+                if (q.min != null && q.max != null && q.min >= q.max) err('le début de la frise doit être avant la fin.');
+                if (q.value != null && ((q.min != null && q.value < q.min) || (q.max != null && q.value > q.max))) err('la bonne date est en dehors de la frise.', 'value');
+                break;
+            case 'rafale': {
+                const filled = q.statements.filter(x => x.text.trim());
+                if (filled.length < 2) err('il faut au moins 2 affirmations.', 'statements');
+                if (filled.length !== q.statements.length) warn('des affirmations vides seront ignorées.', 'statements');
+                break;
+            }
             case 'estimate':
-                if (q.value == null || !Number.isFinite(q.value)) err('la valeur exacte est manquante.');
+                if (q.value == null || !Number.isFinite(q.value)) err('la valeur exacte est manquante.', 'value');
                 if (q.scoring.mode === 'zone' && !(q.scoring.tolerance > 0)) err('la marge doit être supérieure à 0.');
                 break;
             case 'image':
-                if (!q.img) err("il faut une image sur laquelle placer la réponse.");
+                if (!q.img) err("il faut une image sur laquelle placer la réponse.", 'img');
                 if (q.variant === 'grid') {
                     if (!q.grid.cells.length) err('aucune case correcte n\'est sélectionnée sur la grille.');
                     if (q.grid.rows * q.grid.cols < 2) err('la grille doit avoir au moins 2 cases.');
@@ -706,20 +802,20 @@
                 break;
             case 'order': {
                 const filled = q.items.filter(s => s.trim());
-                if (filled.length < 2) err('il faut au moins 2 éléments à remettre dans l\'ordre.');
+                if (filled.length < 2) err('il faut au moins 2 éléments à remettre dans l\'ordre.', 'items');
                 if (filled.length !== q.items.length) warn('des éléments vides seront ignorés.');
                 if (new Set(filled.map(s => s.trim().toLowerCase())).size !== filled.length) warn('deux éléments sont identiques.');
                 break;
             }
             case 'match': {
                 const full = q.pairs.filter(p => p.left.trim() && p.right.trim());
-                if (full.length < 2) err('il faut au moins 2 paires complètes.');
-                if (q.pairs.some(p => !!p.left.trim() !== !!p.right.trim())) err('une paire est à moitié remplie.');
+                if (full.length < 2) err('il faut au moins 2 paires complètes.', 'pairs');
+                if (q.pairs.some(p => !!p.left.trim() !== !!p.right.trim())) err('une paire est à moitié remplie.', 'pairs');
                 if (new Set(full.map(p => p.right.trim().toLowerCase())).size !== full.length) warn('deux éléments de droite sont identiques.');
                 break;
             }
             case 'reveal':
-                if (!q.img) err("il faut une image à dévoiler.");
+                if (!q.img) err("il faut une image à dévoiler.", 'img');
                 break;
         }
         return out;

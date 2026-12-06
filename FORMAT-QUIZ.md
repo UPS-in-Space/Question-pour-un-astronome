@@ -50,7 +50,7 @@ mon-quiz.quiz.zip
 ```jsonc
 {
   "id": "r8f2k1x",
-  "type": "buzzer",          // buzzer | carte | progressive | reveal | qcm | truefalse | estimate | image | order | match | text | mixed
+  "type": "buzzer",          // buzzer | carte | progressive | reveal | qcm | truefalse | estimate | image | order | match | text | intrus | timeline | rafale | mixed
   "title": "Qualifications",
   "intro": "Texte affiché avant la manche",
   "draw": { "mode": "all", "count": 10, "order": "fixed" },
@@ -74,6 +74,9 @@ mon-quiz.quiz.zip
 | `match`       | `duration` (s)                                      | `questions`    |
 | `text`        | `duration` (s)                                      | `questions`    |
 | `reveal`      | `duration` (s, durée du dévoilement), `revealMode` (`blur` par défaut, `zoom`) | `questions` |
+| `intrus`      | `duration` (s), `speedBonus`, `shuffleChoices`      | `questions`    |
+| `timeline`    | `duration` (s)                                      | `questions`    |
+| `rafale`      | `duration` (s, pour toute la série)                 | `questions`    |
 | `mixed`       | `speedBonus`, `shuffleChoices`, `revealMode` (appliqués aux questions du type concerné) | `questions`, chacune avec son `type` |
 
 `QuizFormat.orderQuestions(liste, manche)` donne les questions dans l'ordre de jeu (tirage, puis ordre), et
@@ -82,7 +85,7 @@ mon-quiz.quiz.zip
 `reveal` (image qui se dévoile) se joue au buzzer comme `buzzer` ; `img` est obligatoire. L'image est nette à la fin de `duration`.
 
 **Manche mixte (`mixed`)** : chaque question porte en plus un champ `"type"` parmi `buzzer`, `reveal`, `qcm`, `truefalse`,
-`estimate`, `image`, `order`, `match`, `text` (`carte` et `progressive` sont exclus ; type absent ou inconnu = `buzzer`).
+`estimate`, `image`, `order`, `match`, `text`, `intrus`, `timeline`, `rafale` (`carte` et `progressive` sont exclus ; type absent ou inconnu = `buzzer`).
 Les champs de la question sont ceux de son type. Pendant la partie, les questions consécutives d'un même type forment
 un « segment » joué comme une manche de ce type, sans écran « Manche terminée » entre deux segments.
 `QuizFormat.questionType(question, manche)` donne le type effectif d'une question, et
@@ -118,9 +121,13 @@ Le **tirage équilibré** fonctionne comme dans le jeu actuel (`QuizFormat.drawQ
   "points": null,            // points libres ; null = points = difficulté
   "img": null,               // image de la question (écran principal)
   "imgAnswer": null,         // image montrée avec la réponse
-  "media": null              // son ou vidéo (chemin media/…), joué sur l'écran principal ; pas pour progressive
+  "media": null,             // son ou vidéo (chemin media/…), joué sur l'écran principal ; pas pour progressive
+  "tags": ["planètes", "famille"],  // mots-clés libres (12 au plus, 30 caractères chacun) : filtrer et retrouver dans l'éditeur
+  "credit": "NASA/JPL"       // source ou crédit des images (200 caractères au plus), affiché en petit avec la réponse
 }
 ```
+
+`tags` et `credit` sont facultatifs (ajoutés en v1.1) : un quiz plus ancien reste valide, un lecteur plus ancien les ignore.
 
 - Le texte n'est jamais interprété comme du HTML : `QuizFormat.formatText()` échappe tout, puis applique le gras, l'italique et les retours à la ligne.
 - Les manches `progressive` affichent le texte brut, sans mise en forme.
@@ -204,11 +211,42 @@ Le **tirage équilibré** fonctionne comme dans le jeu actuel (`QuizFormat.drawQ
   initial, avec 1 faute tolérée à partir de 5 lettres et 2 à partir de 9. Pas de tolérance si la réponse contient un chiffre.
 - Le maître du jeu peut corriger chaque verdict après la révélation.
 
+**`intrus`** : se joue comme un QCM ; `correct` marque l'intrus (un seul).
+```jsonc
+"choices": [ { "text": "Mars", "correct": false }, { "text": "Pluton", "correct": true }, { "text": "Vénus", "correct": false } ],  // 3 ou 4
+"duration": null
+```
+
+**`timeline`** (ligne du temps) : placer une année sur une frise.
+```jsonc
+"value": 1969,               // la bonne année
+"unit": "",
+"min": 1900, "max": 2030,    // bornes de la frise (facultatives, voir ci-dessous)
+"scoring": { "mode": "gradient", "tolerance": 50, "toleranceType": "abs" },
+"duration": null
+```
+- `gradient` : `points × (1 - écart / tolerance)`, arrondi, 0 au-delà de `tolerance` années.
+- `closest` : la ou les réponses les plus proches marquent ; `zone` : toutes celles à moins de `tolerance` années.
+- Avec `min` et `max`, les téléphones affichent un curseur entre ces bornes (la saisie au clavier reste possible) ;
+  sans elles, seulement la saisie au clavier, et la frise de l'écran est calculée autour des réponses.
+
+**`rafale`** (vrai/faux en rafale) : une série d'affirmations à enchaîner avant la fin du temps.
+```jsonc
+"statements": [ { "text": "Mars est rouge", "answer": true }, { "text": "La Lune est une étoile", "answer": false } ],  // 2 à 20
+"duration": null
+```
+- Les points de la question sont gagnés pour **chaque** bonne réponse. Chaque réponse part du téléphone dès qu'elle est
+  donnée : une série non terminée compte quand même ses bonnes réponses.
+
 ## Partage sur le serveur
 
 Les `.quiz.zip` déposés dans `quizzes/` sont proposés sur l'accueil du jeu. `node outils/liste-quiz.js` génère
 `quizzes/index.json` : `[{ "file", "title", "author", "description", "playMode", "rounds", "questions" }]`.
 Les noms de fichiers sont limités à lettres, chiffres, espaces, `.`, `-` et `_`.
+
+Banque de quiz (facultative) : le même `.quiz.zip`, stocké par un connecteur qui respecte
+[serveur/BANQUE-INTERFACE.md](serveur/BANQUE-INTERFACE.md). Le connecteur refuse tout zip contenant autre chose que
+`quiz.json`, des images (`.jpg .jpeg .png .webp .gif`), des sons et des vidéos (`.mp3 .ogg .m4a .wav .mp4 .webm`).
 
 ## Compatibilité
 

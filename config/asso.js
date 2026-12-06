@@ -25,11 +25,28 @@ window.QPA_CONFIG = {
     // Couleur d'accent (boutons, minuteurs, surlignages). '' = jaune de la charte (#FFDE3B)
     accentColor: '',
 
+    // Thème complet du club (facultatif). null = charte du jeu. Exemple :
+    // theme: {
+    //     colors: { background: '#0B1E3A', surface: '#13294D', surface2: '#1B3561', text: '#FFFFFF', title: '#E8F1FF', muted: '#9FB3D1', accent: '#F5B700' },
+    //     backgroundImage: 'assets/fond-club.jpg',                       // image dans le site (facultatif)
+    //     titleFont: { name: 'MaPolice', url: 'assets/ma-police.woff2' }  // police des titres (facultatif)
+    // },
+    theme: null,
+
     // Relais TURN : adresse qui renvoie les identifiants (voir turn-worker/README.md).
     // '' = celle de turn-config.js
     turnCredentialsUrl: '',
 
     // Serveur de connexion PeerJS. null = serveur public gratuit de PeerJS.
     // Exemple pour votre propre serveur : { host: 'peer.mon-asso.fr', port: 443, path: '/', secure: true }
-    peerServer: null
+    peerServer: null,
+
+    // Banque de quiz de l'association (facultative, voir serveur/BANQUE-INTERFACE.md et serveur/banque.php).
+    // null = pas de banque : les quiz s'ouvrent depuis un fichier ou le dossier public quizzes/.
+    // Exemple : bank: { url: 'banque.php', name: 'Banque du club' },
+    bank: null,
+
+    // Copie de secours du site dans le navigateur (si Internet est lent ou coupé, les pages déjà ouvertes une fois
+    // se chargent quand même) et installation comme une application. false = désactivé (la copie est effacée).
+    offlineCache: true
 };

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Questions pour un Astronome - un quiz d'astronomie pour votre club</title>
+    <meta name="description" content="Quiz d'astronomie en direct, libre et gratuit : un écran, les téléphones des joueurs comme buzzers, un éditeur de quiz. Pour les clubs d'astronomie, les soirées d'observation et les stands.">
+    <link rel="icon" type="image/png" href="logo.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link href="vendor/fonts/fonts.css?v=2026.12.07-0007" rel="stylesheet">
+    <link rel="stylesheet" href="theme.css?v=2026.12.07-0007">
+    <style>
+        body { margin: 0; background: var(--navy, #191631); color: var(--white, #fff); font-family: var(--font-body, sans-serif); line-height: 1.6; }
+        .wrap { max-width: 1040px; margin: 0 auto; padding: 0 22px; }
+        header.hero { text-align: center; padding: 60px 0 40px; }
+        .hero img { width: min(420px, 80vw); }
+        .hero p { font-size: 1.3rem; color: var(--cream, #FAF0C9); max-width: 680px; margin: 18px auto; }
+        .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 26px; }
+        .cta a { text-decoration: none; font-weight: 700; padding: 14px 26px; border-radius: 999px; }
+        .cta .primary { background: var(--sun, #FFDE3B); color: var(--navy, #191631); }
+        .cta .ghost { border: 2px solid rgba(255,255,255,.3); color: var(--white, #fff); }
+        h2 { font-family: var(--font-title, inherit); color: var(--cream, #FAF0C9); font-weight: 400; font-size: 2.2rem; text-align: center; margin: 60px 0 20px; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+        .card { background: var(--surface, #24204a); border-radius: 18px; padding: 20px 22px; }
+        .card .ico { font-size: 2rem; }
+        .card h3 { margin: 8px 0 6px; color: var(--sun, #FFDE3B); font-size: 1.15rem; }
+        .card p { margin: 0; color: #D8D7E8; }
+        .devices { display: flex; align-items: flex-end; justify-content: center; gap: 28px; flex-wrap: wrap; margin: 10px 0 0; }
+        .screen { width: 320px; height: 190px; border: 6px solid #3a3570; border-radius: 12px; background: linear-gradient(160deg, #24204a, #191631); display: flex; align-items: center; justify-content: center; text-align: center; padding: 14px; box-sizing: border-box; font-weight: 700; }
+        .phone { width: 92px; height: 170px; border: 5px solid #3a3570; border-radius: 18px; background: #191631; display: flex; align-items: center; justify-content: center; }
+        .buzz { width: 58px; height: 58px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffe97a, #FFDE3B 60%, #c9a800); box-shadow: 0 0 22px rgba(255,222,59,.5); }
+        .caption { text-align: center; color: var(--muted, #A3A2C4); margin-top: 10px; }
+        ol.steps { counter-reset: s; list-style: none; padding: 0; max-width: 760px; margin: 0 auto; }
+        ol.steps li { counter-increment: s; position: relative; padding: 14px 18px 14px 64px; margin: 10px 0; background: var(--surface, #24204a); border-radius: 14px; }
+        ol.steps li::before { content: counter(s); position: absolute; left: 18px; top: 12px; width: 32px; height: 32px; border-radius: 50%; background: var(--sun, #FFDE3B); color: var(--navy, #191631); font-weight: 700; display: flex; align-items: center; justify-content: center; }
+        code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 5px; }
+        footer { text-align: center; color: var(--muted, #A3A2C4); padding: 60px 0 40px; }
+        a { color: var(--sun, #FFDE3B); }
+        @media (prefers-reduced-motion: no-preference) { .buzz { animation: pulse 2s ease-in-out infinite; } @keyframes pulse { 50% { transform: scale(1.08); } } }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <header class="hero">
+        <img src="logo.png" alt="Questions pour un Astronome">
+        <p>Un quiz d'astronomie en direct pour votre club : un grand écran, les téléphones des joueurs comme buzzers. Libre, gratuit, sans application à installer.</p>
+        <div class="cta">
+            <a class="primary" href="index.html">Essayer maintenant</a>
+            <a class="ghost" href="editor.html">Créer un quiz</a>
+            <a class="ghost" id="src" href="https://github.com/loxuskingstar/Question-pour-un-astronome">Code source</a>
+        </div>
+    </header>
+
+    <div class="devices" aria-hidden="true">
+        <div class="phone"><div class="buzz"></div></div>
+        <div class="screen">Quelle planète a les plus grands volcans du Système solaire ?</div>
+        <div class="phone"><div class="buzz"></div></div>
+    </div>
+    <p class="caption">L'écran pose la question, les équipes buzzent ou répondent sur leur téléphone.</p>
+
+    <h2>Pour quelles occasions ?</h2>
+    <div class="grid">
+        <div class="card"><div class="ico">🔭</div><h3>Soirées d'observation</h3><p>Pendant que les nuages passent : un quiz sur le ciel de la soirée, la Lune ce soir, les constellations.</p></div>
+        <div class="card"><div class="ico">🎪</div><h3>Stands et expositions</h3><p>Mode automatique : la partie s'enchaîne seule, un écran de veille invite à scanner le QR code.</p></div>
+        <div class="card"><div class="ico">🏫</div><h3>Écoles et familles</h3><p>Version enfants : minuteurs plus longs, pas de points négatifs, gros caractères.</p></div>
+        <div class="card"><div class="ico">🏆</div><h3>Tournois du club</h3><p>Classement cumulé sur plusieurs soirées, diplômes à imprimer, carte souvenir.</p></div>
+    </div>
+
+    <h2>Ce qu'il sait faire</h2>
+    <div class="grid">
+        <div class="card"><h3>14 types de manches</h3><p>Buzzer, à la carte, texte qui se dévoile, QCM, vrai/faux, estimation, ligne du temps, intrus, rafale, placer sur une image, ordre, association, réponse libre, image qui se dévoile… et des manches qui les mélangent.</p></div>
+        <div class="card"><h3>Un éditeur complet</h3><p>Modèles de soirée, import depuis un tableur, images recadrées, aperçu en direct, versions, annuler / refaire.</p></div>
+        <div class="card"><h3>Télécommande</h3><p>L'animateur voit la réponse et ses notes sur son téléphone et pilote tout : vrai / faux, pause, bonus, paris, duel.</p></div>
+        <div class="card"><h3>Robuste en soirée</h3><p>Les téléphones se reconnectent seuls, la partie se reprend si l'ordinateur redémarre, test de connexion intégré.</p></div>
+        <div class="card"><h3>Quiz prêts à jouer</h3><p>Système solaire, missions spatiales, constellations, et un quiz de base de plus de 80 questions.</p></div>
+        <div class="card"><h3>Vos données restent chez vous</h3><p>Pas de compte, pas de publicité, pas de pistage. Seuls des noms d'équipe sont gardés, sur l'ordinateur de l'écran.</p></div>
+    </div>
+
+    <h2>L'installer pour votre club</h2>
+    <ol class="steps">
+        <li><b>Récupérez le site</b> (bouton « Code source », puis « Download ZIP ») et déposez-le sur n'importe quel hébergement de pages en HTTPS. GitHub Pages suffit, gratuitement.</li>
+        <li><b>Mettez vos couleurs</b> : nom, logo et thème du club dans <code>config/asso.js</code>, sans toucher au code.</li>
+        <li><b>Créez vos quiz</b> dans l'éditeur, ou partez des quiz prêts à jouer.</li>
+        <li><b>Facultatif</b> : un relais TURN pour les téléphones en 4G, et une banque de quiz privée avec comptes (PHP). Tout est expliqué dans <code>serveur/INSTALLATION.md</code>.</li>
+    </ol>
+
+    <h2>Libre et partagé</h2>
+    <p style="text-align:center;max-width:720px;margin:0 auto">Créé par l'association UPS in Space. Code sous licence AGPL-3.0 : vous pouvez l'utiliser, l'adapter et le partager. Les quiz se partagent d'un club à l'autre en un fichier <code>.quiz.zip</code>. Propositions de questions et améliorations bienvenues (voir <code>CONTRIBUTING.md</code>).</p>
+
+    <footer>
+        <a href="index.html">Jouer</a> · <a href="editor.html">Éditeur</a> · <a href="aide.html">Aide</a>
+    </footer>
+</div>
+<script src="config/asso.js?v=2026.12.07-0007"></script>
+<script>
+    // Adresse du code source : celle de config/asso.js si l'association en a une
+    try { const u = window.QPA_CONFIG && QPA_CONFIG.sourceUrl; if (u && /^https:\/\//.test(u)) document.getElementById('src').href = u; } catch (e) { }
+</script>
+</body>
+</html>

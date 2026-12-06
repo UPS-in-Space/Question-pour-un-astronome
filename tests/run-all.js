@@ -8,8 +8,10 @@ const fs = require('fs'), path = require('path');
 const OUT = path.join(__dirname, 'output');
 fs.mkdirSync(OUT, { recursive: true });
 const only = process.argv.slice(2);
-const files = ['test.js', ...Array.from({ length: 13 }, (_, i) => `test${i + 2}.js`), 'fit.js', 'phones.js']
+const num = f => f === 'test.js' ? 1 : parseInt(f.slice(4), 10);
+const files = [...fs.readdirSync(__dirname).filter(f => /^test\d*\.js$/.test(f)).sort((a, b) => num(a) - num(b)), 'fit.js', 'phones.js']
     .filter(f => !only.length || only.includes(f));
+if (!files.length) { console.error('Aucun fichier de test ne correspond à :', only.join(' ')); process.exit(1); }
 
 const results = [];
 for (const f of files) {

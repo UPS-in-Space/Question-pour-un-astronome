@@ -1,0 +1,34 @@
+name: Proposer des questions
+description: Une ou plusieurs questions pour les quiz, ou un quiz complet
+labels: ["questions"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Merci ! Un quiz complet se crée dans l'éditeur (editor.html) : exportez le .quiz.zip et glissez-le ci-dessous.
+        Pour quelques questions, le tableau suffit. Une source sérieuse par question, et des images libres de droits (avec leur crédit).
+  - type: textarea
+    id: questions
+    attributes:
+      label: Questions
+      description: Une ligne par question.
+      placeholder: |
+        Question ; Réponse ; Explication ; Source
+        Quelle planète a les plus grands volcans connus ? ; Mars ; Olympus Mons dépasse 20 km de haut. ; NASA
+    validations:
+      required: true
+  - type: dropdown
+    id: public
+    attributes:
+      label: Public visé
+      options:
+        - Tout public
+        - Enfants
+        - Connaisseurs
+  - type: checkboxes
+    id: droits
+    attributes:
+      label: Droits
+      options:
+        - label: Les questions et images peuvent être publiées sous la licence du projet.
+          required: true

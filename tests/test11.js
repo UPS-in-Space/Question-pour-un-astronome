@@ -71,9 +71,9 @@ await h.page.evaluate(()=>{nextCustomRound();beginCustomRound();});
 check(await waitFor(()=>c.page.evaluate(()=>document.querySelectorAll('.ask-order-pool .ask-order-item').length===3)),'order items on phone');
 for(const t of ['Mercure','Vénus','Terre']) await c.page.click(`.ask-order-pool .ask-order-item:has-text("${t}")`);
 await c.page.screenshot({path:'shots11/phone-order.png'});
-await c.page.click('#ask-body .btn-primary');
+await c.page.click('#ask-body .btn-primary');await c.page.click('#ask-body .btn-primary'); // confirmation légère
 for(const t of ['Vénus','Mercure','Terre']) await d.page.click(`.ask-order-pool .ask-order-item:has-text("${t}")`);
-await d.page.click('#ask-body .btn-primary');
+await d.page.click('#ask-body .btn-primary');await d.page.click('#ask-body .btn-primary'); // confirmation légère
 await waitFor(()=>h.page.evaluate(()=>sim.closed));
 await h.page.evaluate(()=>revealSim());
 const ord=await h.page.evaluate(()=>({g:sim.results.Gamma,d:sim.results.Delta}));
@@ -102,8 +102,8 @@ check(await waitFor(()=>h.page.evaluate(()=>!!document.querySelector('#main-cont
 check(await waitFor(()=>m.page.isVisible('#tool-media')),'master offers to play the sound');
 await m.page.click('#tool-media');
 check(await waitFor(()=>c.page.isVisible('#ask-body .ask-text')),'free text input on phone');
-await c.page.fill('#ask-body .ask-text','neil armstrong');await c.page.click('#ask-body .btn-primary');
-await d.page.fill('#ask-body .ask-text','Gagarine');await d.page.click('#ask-body .btn-primary');
+await c.page.fill('#ask-body .ask-text','neil armstrong');await c.page.click('#ask-body .btn-primary');await c.page.click('#ask-body .btn-primary'); // confirmation légère
+await d.page.fill('#ask-body .ask-text','Gagarine');await d.page.click('#ask-body .btn-primary');await d.page.click('#ask-body .btn-primary'); // confirmation légère
 await waitFor(()=>h.page.evaluate(()=>sim.closed));
 await h.page.evaluate(()=>revealSim());
 const tx=await h.page.evaluate(()=>({g:sim.results.Gamma,d:sim.results.Delta,ds:getTeam('Delta').score}));

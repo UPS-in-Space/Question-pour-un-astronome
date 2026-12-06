@@ -6,15 +6,16 @@
     <meta name="theme-color" content="#191631">
     <title>Buzzer · Questions pour un Astronome</title>
     <link rel="icon" type="image/png" href="logo.png">
-    <link href="vendor/fonts/fonts.css?v=2026.12.06-1957" rel="stylesheet">
-    <link rel="stylesheet" href="theme.css?v=2026.12.06-1957">
-    <link rel="stylesheet" href="buzzer.css?v=2026.12.06-1957">
-    <script src="compat.js?v=2026.12.06-1957" data-webrtc="1"></script>
-    <script src="config/asso.js?v=2026.12.06-1957"></script>
-    <script src="about.js?v=2026.12.06-1957"></script>
-    <script src="vendor/peerjs.min.js?v=2026.12.06-1957"></script>
-    <script src="turn-config.js?v=2026.12.06-1957"></script>
-    <script src="common.js?v=2026.12.06-1957"></script>
+    <link rel="manifest" href="manifest.webmanifest">
+    <link href="vendor/fonts/fonts.css?v=2026.12.07-0007" rel="stylesheet">
+    <link rel="stylesheet" href="theme.css?v=2026.12.07-0007">
+    <link rel="stylesheet" href="buzzer.css?v=2026.12.07-0007">
+    <script src="compat.js?v=2026.12.07-0007" data-webrtc="1"></script>
+    <script src="config/asso.js?v=2026.12.07-0007"></script>
+    <script src="about.js?v=2026.12.07-0007"></script>
+    <script src="vendor/peerjs.min.js?v=2026.12.07-0007"></script>
+    <script src="turn-config.js?v=2026.12.07-0007"></script>
+    <script src="common.js?v=2026.12.07-0007"></script>
 </head>
 <body>
 
@@ -31,6 +32,7 @@
     <!-- Connexion -->
     <main id="login-screen" class="screen">
         <img src="logo.png" alt="Questions pour un Astronome" class="login-logo">
+        <img data-asso-logo class="login-asso-logo" alt="">
         <form class="login-card" onsubmit="joinGame(); return false;">
             <label class="eyebrow" for="code-input">Code du salon</label>
             <input type="text" id="code-input" class="field field-code" placeholder="12345" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off">
@@ -103,6 +105,7 @@
     <!-- Réactions (si l'écran de jeu les autorise) -->
     <div id="react-bar" class="react-bar" hidden></div>
 
-    <script src="buzzer.js?v=2026.12.06-1957"></script>
+    <script src="phone-prefs.js?v=2026.12.07-0007"></script>
+    <script src="buzzer.js?v=2026.12.07-0007"></script>
 </body>
 </html>

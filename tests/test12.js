@@ -19,7 +19,7 @@ const out=cp.execFileSync('node',[path.join(ROOT,'outils','liste-quiz.js')]).toS
 check(/Soirée partagée/.test(out),'tool lists the shared quiz');
 const h=await mk('host');await h.page.goto(B+'/index.html');
 check(await waitFor(()=>h.page.isVisible('.shared-quiz:has-text("Soirée partagée")')),'shared quiz offered on home');
-await h.page.click('.shared-quiz');
+await h.page.click('.shared-quiz:has-text("Soirée partagée")');
 check(await waitFor(()=>h.page.evaluate(()=>customGame&&customGame.quiz.meta.title==='Soirée partagée')),'shared quiz loaded in one click');
 await h.ctx.close();
 

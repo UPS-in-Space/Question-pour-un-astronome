@@ -140,6 +140,8 @@ await a.page.click('#ask-body >> text=Valider');
 await b.page.waitForFunction(()=>document.querySelector('.ask-pin-board img')&&document.querySelector('.ask-pin-board img').complete);
 await b.page.click('.ask-zooms >> text=×2');
 check(await b.page.evaluate(()=>document.querySelector('.ask-pin-board').style.width==='200%'),'zoom x2 on phone');
+// Zoom ×2 : la cible est recentrée dans la zone qui défile avant de toucher
+await b.page.evaluate(()=>{const sc=document.querySelector('.ask-pin-scroll'),im=document.querySelector('.ask-pin-board img');sc.scrollLeft=im.offsetWidth*0.6-sc.clientWidth/2;sc.scrollTop=im.offsetHeight*0.5-sc.clientHeight/2;});
 const box2=await b.page.locator('.ask-pin-board img').boundingBox();
 await b.page.mouse.click(box2.x+box2.width*0.6,box2.y+box2.height*0.5);// 0.1 de distance : dans le dégradé
 await b.page.click('#ask-body >> text=Valider');

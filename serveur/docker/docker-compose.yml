@@ -1,0 +1,54 @@
+# Questions pour un Astronome en une commande, pour une association qui a un VPS (facultatif)
+# ---------------------------------------------------------------------------
+# Lance : le site + la banque de quiz (PHP/Apache), le serveur de mise en relation PeerJS,
+# et (si vous décommentez) un relais TURN coturn. Le HTTPS est fait par Caddy (certificat automatique).
+#
+# 1. Copier ce dossier sur le serveur, à côté du dossier du site (voir « site » ci-dessous).
+# 2. Remplacer quiz.mon-asso.fr, peer.mon-asso.fr (et turn.mon-asso.fr) dans Caddyfile et ici.
+# 3. docker compose up -d
+# 4. Dans config/asso.js : peerServer: { host: 'peer.mon-asso.fr', port: 443, path: '/', secure: true },
+#    bank: { url: 'banque.php', name: 'Banque du club' }
+# 5. Ouvrir https://quiz.mon-asso.fr/banque.php?action=install puis https://quiz.mon-asso.fr/installation.html
+#
+# Écrit d'après la documentation des images ; à vérifier lors de la première installation.
+# ---------------------------------------------------------------------------
+services:
+  site:
+    build:
+      context: ..                    # dossier serveur/ (pour reprendre htaccess-exemple)
+      dockerfile: docker/Dockerfile
+    restart: unless-stopped
+    volumes:
+      - ../..:/var/www/html:ro                     # le site (dossier du dépôt), en lecture seule
+      - ../banque.php:/var/www/html/banque.php:ro  # la banque à côté de index.html
+      - banque-donnees:/var/www/qpa-banque-donnees # données de la banque, hors du site
+    environment:
+      - TZ=Europe/Paris
+
+  peer:
+    image: peerjs/peerjs-server:latest
+    restart: unless-stopped
+    command: ["--port", "9000", "--path", "/", "--proxied", "true"]
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-donnees:/data
+
+  # Relais TURN (pour ne plus dépendre d'un quota mensuel). Ports UDP à ouvrir dans le pare-feu.
+  # Identifiants : voir turnserver.conf (secret partagé) et turn-worker/README.md pour les fournir au jeu.
+  # turn:
+  #   image: coturn/coturn:latest
+  #   restart: unless-stopped
+  #   network_mode: host
+  #   volumes:
+  #     - ./turnserver.conf:/etc/coturn/turnserver.conf:ro
+
+volumes:
+  banque-donnees:
+  caddy-donnees:

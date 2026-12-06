@@ -176,11 +176,13 @@ function handleNetworkData(conn, data) {
                 setTimeout(() => { try { conn.close(); } catch (e) { } }, 500);
                 break;
             }
-            if (String(data.pin || '') === masterPin) {
+            const viewer = typeof viewerPinFor === 'function' && masterPin && String(data.pin || '') === viewerPinFor(masterPin);
+            if (String(data.pin || '') === masterPin || viewer) {
                 masterAuth.fails = 0;
                 conn._isMaster = true;
+                conn._readOnly = !!viewer;   // Co-animateur / arbitre : voit tout, ne commande rien
                 masterConns.add(conn);
-                safeSend(conn, { type: 'master_joined', v: APP_VERSION });
+                safeSend(conn, { type: 'master_joined', v: APP_VERSION, readOnly: !!viewer });
                 if (data.v && data.v !== APP_VERSION) showVersionWarning('La télécommande');
                 if (typeof syncMaster === 'function') syncMaster();
             } else {
@@ -199,7 +201,7 @@ function handleNetworkData(conn, data) {
         }
         case 'master_cmd':
             // Seules les télécommandes qui ont donné le bon code PIN peuvent piloter le jeu
-            if (conn._isMaster && typeof handleMasterCommand === 'function') handleMasterCommand(data);
+            if (conn._isMaster && !conn._readOnly && typeof handleMasterCommand === 'function') handleMasterCommand(data);
             break;
         case 'buzz':
             // L'équipe est celle de la connexion, jamais celle annoncée dans le message
@@ -216,6 +218,10 @@ function handleNetworkData(conn, data) {
         case 'react':
             // Réaction (emoji) envoyée depuis un téléphone
             if (conn._teamName && connections[conn._teamName] === conn && typeof onReaction === 'function') onReaction(conn._teamName, data.e);
+            break;
+        case 'bet':
+            // Pari : mise envoyée depuis le téléphone
+            if (conn._teamName && connections[conn._teamName] === conn && typeof onTeamBet === 'function') onTeamBet(conn._teamName, data.amount);
             break;
         case 'choose_theme':
             // Manche 2 : l'équipe valide son thème depuis son téléphone
@@ -359,7 +365,7 @@ function refreshPresenceIndicators() {
 }
 
 // ---------------------------------------------------------------------------
-// Suivi des données (quota du relais TURN Metered)
+// Suivi des données (quota du relais TURN)
 // ---------------------------------------------------------------------------
 // Pour chaque connexion : passe-t-elle par le relais TURN ? Combien d'octets échangés ?
 // Mesuré par le navigateur (getStats) quand c'est possible, sinon estimé.

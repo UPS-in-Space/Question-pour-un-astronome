@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Installation - Questions pour un Astronome</title>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link href="vendor/fonts/fonts.css?v=2026.12.07-0007" rel="stylesheet">
+    <link rel="stylesheet" href="theme.css?v=2026.12.07-0007">
+    <style>
+        body { margin: 0; background: var(--navy, #191631); color: var(--white, #fff); font-family: var(--font-body, sans-serif); line-height: 1.5; }
+        .wrap { max-width: 820px; margin: 0 auto; padding: 24px 20px 60px; }
+        h1 { font-family: var(--font-title, inherit); color: var(--cream, #FAF0C9); font-weight: 400; margin: 10px 0 4px; }
+        h2 { color: var(--sun, #FFDE3B); font-size: 1.2rem; margin: 28px 0 8px; }
+        a { color: var(--sun, #FFDE3B); }
+        .muted { color: var(--muted, #A3A2C4); }
+        ul.checks { list-style: none; padding: 0; margin: 0; }
+        .checks li { display: grid; grid-template-columns: 1.8em 1fr; gap: 6px; padding: 9px 12px; margin: 6px 0; background: rgba(255,255,255,.05); border-radius: 10px; }
+        .checks li b { display: block; }
+        .checks li small { color: var(--muted, #A3A2C4); display: block; }
+        .ok::before { content: '✓'; color: #6ee7a0; font-weight: 700; }
+        .ko::before { content: '✗'; color: #ff8a8a; font-weight: 700; }
+        .warn::before { content: '!'; color: var(--sun, #FFDE3B); font-weight: 700; }
+        .na::before { content: '–'; color: var(--muted, #A3A2C4); }
+        .wait::before { content: '…'; color: var(--muted, #A3A2C4); }
+        button { font: inherit; font-weight: 700; padding: 10px 18px; border: 0; border-radius: 999px; background: var(--sun, #FFDE3B); color: var(--navy, #191631); cursor: pointer; }
+        code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 5px; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <img src="logo.png" alt="" style="height:60px">
+    <h1>Vérification de l'installation</h1>
+    <p class="muted">À ouvrir sur le serveur de l'association après chaque mise en ligne. Rien n'est modifié : la page vérifie seulement. Guide complet : <code>serveur/INSTALLATION.md</code>.</p>
+    <p><button id="run" type="button">Relancer les vérifications</button></p>
+
+    <h2>Site</h2>
+    <ul class="checks" id="site"></ul>
+    <h2>Connexions (téléphones)</h2>
+    <ul class="checks" id="net"></ul>
+    <h2>Banque de quiz (facultative)</h2>
+    <ul class="checks" id="bank"></ul>
+</div>
+<script src="compat.js?v=2026.12.07-0007"></script>
+<script src="config/asso.js?v=2026.12.07-0007"></script>
+<script src="about.js?v=2026.12.07-0007"></script>
+<script src="vendor/peerjs.min.js?v=2026.12.07-0007"></script>
+<script src="turn-config.js?v=2026.12.07-0007"></script>
+<script src="common.js?v=2026.12.07-0007"></script>
+<script>
+'use strict';
+// state : ok · ko (bloquant) · warn (à corriger, pas bloquant) · na (sans objet) · wait
+function item(list, label, state, detail) {
+    const li = document.createElement('li');
+    li.className = state;
+    li.innerHTML = `<span><b></b><small></small></span>`;
+    li.querySelector('b').textContent = label;
+    li.querySelector('small').textContent = detail || '';
+    document.getElementById(list).appendChild(li);
+    return li;
+}
+function update(li, state, detail) { li.className = state; li.querySelector('small').textContent = detail || ''; }
+
+async function head(path) {
+    try { const r = await fetch(path, { cache: 'no-store' }); return r; } catch (e) { return null; }
+}
+
+async function checkSite() {
+    const https = location.protocol === 'https:';
+    const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+    item('site', 'HTTPS', https ? 'ok' : local ? 'warn' : 'ko',
+        https ? '' : local ? 'Sur cet ordinateur seulement : le serveur de la soirée doit être en HTTPS.' : "Sans HTTPS : pas d'écran qui reste allumé, pas de copie hors ligne, sons limités sur les téléphones. Installez un certificat (Let's Encrypt).");
+    const cfg = window.QPA ? QPA.config : null;
+    item('site', 'Réglages de l\'association (config/asso.js)', cfg ? 'ok' : 'ko', cfg ? `Association : ${cfg.association.name || '(sans nom)'}` : 'Fichier config/asso.js introuvable ou illisible.');
+    if (cfg && cfg.association.logo) {
+        const r = await head(cfg.association.logo);
+        item('site', 'Logo de l\'association', r && r.ok ? 'ok' : 'warn', r && r.ok ? cfg.association.logo : `Fichier ${cfg.association.logo} introuvable (le jeu le masque proprement).`);
+    }
+    // Types des fichiers servis
+    const types = [['common.js', /javascript/], ['theme.css', /css/], ['quizzes/index.json', /json/], ['manifest.webmanifest', /manifest\+json|json/]];
+    const bad = [];
+    for (const [f, re] of types) {
+        const r = await head(f);
+        if (!r || !r.ok) { if (f !== 'quizzes/index.json') bad.push(`${f} introuvable`); continue; }
+        const t = r.headers.get('Content-Type') || '';
+        if (!re.test(t)) bad.push(`${f} servi en « ${t || 'sans type'} »`);
+    }
+    item('site', 'Types des fichiers', bad.length ? 'warn' : 'ok', bad.length ? bad.join(' ; ') + ' (voir serveur/htaccess-exemple).' : '');
+    // Version
+    item('site', 'Version du site', typeof APP_VERSION === 'string' ? 'ok' : 'warn', typeof APP_VERSION === 'string' ? APP_VERSION + ' (outils/maj-version.js à chaque mise en ligne)' : '');
+    // En-têtes de sécurité
+    const r = await head('index.html');
+    if (r) {
+        const miss = [['Strict-Transport-Security', https], ['Content-Security-Policy', true], ['X-Content-Type-Options', true], ['Referrer-Policy', true]]
+            .filter(([h, need]) => need && !r.headers.get(h)).map(([h]) => h);
+        item('site', 'En-têtes de sécurité', miss.length ? 'warn' : 'ok', miss.length ? 'Manquants : ' + miss.join(', ') + ' (exemple prêt : serveur/htaccess-exemple).' : '');
+    }
+    // Quiz publics
+    const q = await head('quizzes/index.json');
+    let n = 0;
+    if (q && q.ok) { try { n = (await q.json()).length; } catch (e) { } }
+    item('site', 'Quiz publics (dossier quizzes/)', q && q.ok ? 'ok' : 'na', q && q.ok ? `${n} quiz listé${n > 1 ? 's' : ''}. Attention : ils sont téléchargeables par tous, réponses comprises.` : 'Pas de quiz publics (facultatif).');
+    item('site', 'Copie de secours hors ligne', 'serviceWorker' in navigator && window.isSecureContext ? (cfg && cfg.offlineCache === false ? 'na' : 'ok') : 'warn',
+        !window.isSecureContext ? 'Demande le HTTPS.' : cfg && cfg.offlineCache === false ? 'Désactivée dans config/asso.js.' : '');
+}
+
+async function checkNet() {
+    // Serveur de mise en relation PeerJS (public ou celui de l'association)
+    const ps = window.QPA && QPA.config.peerServer;
+    const li = item('net', 'Serveur de mise en relation (PeerJS)', 'wait', ps && ps.host ? `Serveur de l'association : ${ps.host}` : 'Serveur public gratuit de PeerJS');
+    const peerOk = await new Promise(resolve => {
+        let peer;
+        const t = setTimeout(() => { try { peer.destroy(); } catch (e) { } resolve(false); }, 10000);
+        try {
+            peer = new Peer(undefined, peerOptions(STUN_FALLBACK));
+            peer.on('open', () => { clearTimeout(t); peer.destroy(); resolve(true); });
+            peer.on('error', () => { clearTimeout(t); try { peer.destroy(); } catch (e) { } resolve(false); });
+        } catch (e) { clearTimeout(t); resolve(false); }
+    });
+    update(li, peerOk ? 'ok' : 'ko', peerOk ? li.querySelector('small').textContent : "Ne répond pas : vérifiez config/asso.js (peerServer), le pare-feu (WebSocket, port 443) ou l'état du serveur public.");
+    const wait = item('net', 'Relais TURN et connexion directe', 'wait', 'Test en cours (jusqu\'à 12 secondes)…');
+    const res = await runConnectionTest();
+    wait.remove();
+    res.filter(r => r.id !== 'online').forEach(r => item('net', r.label, r.ok === null ? 'na' : r.ok ? 'ok' : (r.id === 'stun' ? 'warn' : r.id === 'turnCreds' && !isTurnConfigured() ? 'warn' : 'ko'), r.detail));
+}
+
+async function checkBank() {
+    const b = window.QPA && QPA.config.bank;
+    if (!b || !b.url) { item('bank', 'Banque', 'na', "Pas de banque configurée (config/asso.js › bank) : les quiz s'ouvrent depuis un fichier ou le dossier quizzes/."); return; }
+    let info = null, err = '';
+    try {
+        const u = new URL(b.url, location.href); u.searchParams.set('action', 'info');
+        const r = await fetch(u.href, { credentials: 'same-origin', cache: 'no-store' });
+        info = await r.json();
+    } catch (e) { err = e.message; }
+    if (!info) { item('bank', 'Banque joignable', 'ko', `${b.url} ne répond pas en JSON (${err}) : PHP installé ? fichier copié à côté de index.html ?`); return; }
+    item('bank', 'Banque joignable', 'ok', `${info.name || ''} · connecteur ${info.connector || '?'} · interface v${info.api}`);
+    if (info.ok === false) { item('bank', 'Banque en état de marche', 'ko', info.message || info.error); return; }
+    item('bank', 'Compte administrateur', info.installed ? 'ok' : 'ko', info.installed ? '' : '');
+    if (!info.installed) {
+        const li = document.getElementById('bank').lastElementChild;
+        const a = document.createElement('a');
+        a.href = new URL(b.url, location.href).pathname + '?action=install';
+        a.textContent = 'Créer le premier compte administrateur';
+        li.querySelector('small').appendChild(a);
+    }
+}
+
+async function runAll() {
+    ['site', 'net', 'bank'].forEach(id => { document.getElementById(id).innerHTML = ''; });
+    document.getElementById('run').disabled = true;
+    await Promise.all([checkSite(), checkBank()]);
+    await checkNet();
+    document.getElementById('run').disabled = false;
+}
+document.getElementById('run').addEventListener('click', runAll);
+runAll();
+</script>
+</body>
+</html>

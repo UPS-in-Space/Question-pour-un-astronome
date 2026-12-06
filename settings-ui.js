@@ -31,8 +31,14 @@ const SETTINGS_SCHEMA = [
         items: [
             { key: 'falseStart', label: 'Faux départ', type: 'choice', def: 0, options: [[0, 'Désactivé'], [1, 'Doux'], [2, 'Strict']],
               hint: "Les buzzers s'ouvrent après le temps de lecture de la question. Doux : 2 s de pénalité. Strict : bloqué pour la question." },
+            { key: 'negative', label: 'Mauvaise réponse au buzzer', type: 'choice', def: 0, options: [[0, 'Sans pénalité'], [1, '−1 point'], [2, '− les points']],
+              hint: "Points retirés à l'équipe qui se trompe (pas au départage). Un quiz personnalisé peut le régler manche par manche." },
             { key: 'jokers', label: 'Jokers', type: 'toggle', def: 0,
-              hint: "Chaque équipe a un 50/50 (QCM) et une deuxième chance (après une erreur au buzzer), à utiliser depuis son téléphone." }
+              hint: "Chaque équipe a un 50/50 (QCM) et une deuxième chance (après une erreur au buzzer), à utiliser depuis son téléphone." },
+            { key: 'kids', label: 'Version enfants', type: 'toggle', def: 0,
+              hint: 'Minuteurs 50 % plus longs, jamais de points négatifs, textes plus gros sur les téléphones.' },
+            { key: 'noRepeat', label: 'Éviter les questions déjà jouées', type: 'toggle', def: 0,
+              hint: "Avec le même public : les questions déjà posées sur cet ordinateur sont tirées en dernier (Historique › « Nouveau public » pour repartir de zéro)." }
         ]
     },
     {
@@ -41,14 +47,18 @@ const SETTINGS_SCHEMA = [
             { key: 'sound', label: 'Effets sonores', type: 'toggle', def: 1, hint: "Sur l'écran de jeu. Touche M : couper / remettre le son." },
             { key: 'volume', label: 'Volume', type: 'stepper', min: 10, max: 100, def: 70, step: 10, unit: '%', dependsOn: 'sound' },
             { key: 'reactions', label: 'Réactions des joueurs', type: 'toggle', def: 1,
-              hint: "Les téléphones peuvent envoyer des emojis qui s'affichent un instant sur l'écran." }
+              hint: "Les téléphones peuvent envoyer des emojis qui s'affichent un instant sur l'écran." },
+            { key: 'music', label: "Musique d'ambiance", type: 'stepper', min: 0, max: 100, def: 0, step: 10, unit: '%', zero: 'Coupée',
+              hint: "Pendant l'inscription, les règles, la pause et entre les manches (générée par l'ordinateur, aucun fichier)." }
         ]
     },
     {
         id: 'stand', title: 'Mode stand',
         items: [
             { key: 'stand', label: 'Partie automatique', type: 'toggle', def: 0, confirm: true,
-              hint: "Sans animateur (stand, exposition) : tout s'enchaîne seul et la partie recommence à la fin. Seules les questions auxquelles on répond sur le téléphone donnent des points." }
+              hint: "Sans animateur (stand, exposition) : tout s'enchaîne seul et la partie recommence à la fin. Seules les questions auxquelles on répond sur le téléphone donnent des points." },
+            { key: 'screensaver', label: 'Écran de veille', type: 'toggle', def: 0,
+              hint: "Après 3 minutes sans activité à l'accueil ou à l'inscription : images du ciel et « Scannez pour jouer »." }
         ]
     }
 ];

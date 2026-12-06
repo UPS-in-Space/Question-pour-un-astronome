@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Questions pour un Astronome a déménagé</title>
+    <!-- À REMPLACER : la nouvelle adresse du jeu (sans / à la fin) -->
+    <meta name="qpa-new-home" content="https://quiz.mon-asso.fr">
+    <style>
+        body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #191631; color: #fff; font-family: system-ui, sans-serif; text-align: center; padding: 20px; }
+        a { color: #FFDE3B; font-size: 1.3rem; }
+    </style>
+</head>
+<body>
+    <main>
+        <h1>Le jeu a déménagé</h1>
+        <p>Vous allez être redirigé vers la nouvelle adresse…</p>
+        <p><a id="go" href="#">Continuer</a></p>
+    </main>
+    <script>
+        // Page à déposer sur l'ancien site GitHub Pages (sous index.html ET 404.html) :
+        // les anciens liens et QR codes (buzzer.html?code=12345, master.html…) arrivent au bon endroit.
+        (function () {
+            const home = document.querySelector('meta[name="qpa-new-home"]').content.replace(/\/$/, '');
+            // Partie du chemin après le nom du dépôt : /Question-pour-un-astronome/buzzer.html → buzzer.html
+            const parts = location.pathname.split('/').filter(Boolean);
+            const page = parts.length > 1 ? parts.slice(1).join('/') : (parts[0] && parts[0].includes('.') ? parts[0] : '');
+            const target = home + '/' + page + location.search + location.hash;
+            document.getElementById('go').href = target;
+            location.replace(target);
+        })();
+    </script>
+</body>
+</html>
