@@ -3,8 +3,8 @@
 body {
     display: flex;
     flex-direction: column;
-    min-height: 100vh;
-    overflow-x: hidden;
+    height: 100vh; height: 100dvh;   /* L'écran tient toujours dans l'affichage (voir fitView dans index.js) */
+    overflow: hidden;
     font-size: clamp(16px, 1.15vw, 22px);
 }
 
@@ -41,10 +41,16 @@ body {
 
 /* --- Zone principale --- */
 main {
-    flex-grow: 1;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    padding: 1.5rem 3rem 7rem;
+    flex: 1 1 0; min-height: 0;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 1.5rem 3rem 2rem;
+    overflow-x: hidden; overflow-y: auto;   /* Seulement si même réduit, le contenu ne tient pas */
 }
+/* Place réservée au bouton flottant « Question suivante », seulement quand il est affiché */
+body:has(#btn-skip-question[style*="block"]) main { padding-bottom: 6.5rem; }
+/* Centré verticalement quand il tient, aligné en haut sinon (rien n'est coupé) */
+.fit-outer { width: 100%; margin: auto 0; flex: none; }
+.fit-inner { width: 100%; transform-origin: top left; }
 
 .animate-enter {
     width: 100%;
@@ -140,6 +146,14 @@ h3 { font-size: 1.6rem; }
 .rule-card li { margin-bottom: 0.5rem; }
 .rule-card li::marker { color: var(--slate-light); }
 .rule-card strong { color: var(--cream); }
+/* Quiz personnalisé : souvent plus de 3 manches, cartes plus compactes */
+.rules-custom { gap: 1rem; }
+.rules-custom .rule-card { padding: 1.4rem 1.6rem 1rem; }
+.rules-custom .rule-num { width: 2.1rem; height: 2.1rem; font-size: 1.15rem; margin-bottom: 0.6rem; }
+.rules-custom .rule-card h3 { font-size: 1.4rem; margin-bottom: 0.5rem; }
+.rules-custom .rule-card ul { font-size: 1rem; line-height: 1.45; }
+.rules-custom .rule-card li { margin-bottom: 0.3rem; }
+.rules-many { grid-template-columns: repeat(4, 1fr); max-width: 1500px; }
 
 /* --- Questions --- */
 .q-meta {
@@ -314,8 +328,9 @@ h3 { font-size: 1.6rem; }
 
 /* --- Écrans plus petits (portable, tablette) --- */
 @media (max-width: 1100px) {
-    main { padding: 1rem 1.5rem 6rem; }
+    main { padding: 1rem 1.5rem 1.5rem; }
     .rules-grid { grid-template-columns: 1fr; max-width: 640px; }
+    .rules-grid.rules-custom { grid-template-columns: repeat(2, 1fr); max-width: 900px; }
     .category-grid { grid-template-columns: repeat(3, 1fr); }
     .join-panel { flex-direction: column; gap: 1.5rem; padding: 2rem; text-align: center; }
     .resume-box { flex-direction: column; gap: 1rem; border-radius: var(--radius-lg); padding: 1.4rem; text-align: center; }
@@ -346,6 +361,11 @@ h3 { font-size: 1.6rem; }
     border-radius: var(--radius); object-fit: contain;
 }
 .answer-box.visible:has(.a-img) { max-height: 90vh; }
+/* Réponse révélée : l'image de la question rétrécit pour laisser la place à la réponse (et à son image) */
+.q-img { transition: max-height 0.5s ease; }
+.question-box:has(.answer-box.visible) .q-img { max-height: 22vh; }
+.question-box:has(.answer-box.visible .a-img) .q-img { max-height: 14vh; }
+.answer-box.visible .a-img { max-height: 26vh; }
 
 /* --- Minuteur --- */
 .q-timer {
@@ -377,12 +397,14 @@ h3 { font-size: 1.6rem; }
 /* --- Mode entraînement --- */
 .practice-banner {
     position: fixed; top: 0; left: 0; right: 0; z-index: 150;
-    align-items: center; justify-content: center; gap: 1.4rem; flex-wrap: wrap;
-    padding: 0.35rem 1rem;
+    align-items: center; justify-content: center; gap: 1.4rem; flex-wrap: nowrap;   /* Toujours une seule ligne */
+    height: 2.6rem; padding: 0 1rem; white-space: nowrap;
     background: var(--sun); color: var(--navy); font-size: 0.95rem; font-weight: 600;
 }
 .practice-banner strong { font-family: var(--font-title); font-weight: 400; font-size: 1.2rem; text-transform: uppercase; letter-spacing: 0.06em; }
-.practice-banner .pb-keys { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; }
+.practice-banner .pb-keys { display: flex; gap: 1rem; flex-wrap: nowrap; align-items: center; min-width: 0; overflow: hidden; }
+.practice-banner .pb-keys > span { flex: none; max-width: 11em; overflow: hidden; text-overflow: ellipsis; }
+.practice-banner strong, .practice-banner .btn { flex: none; }
 .practice-banner kbd {
     display: inline-block; min-width: 1.5em; padding: 0.1em 0.4em; margin-right: 0.2em;
     border-radius: 6px; background: var(--navy); color: var(--sun);

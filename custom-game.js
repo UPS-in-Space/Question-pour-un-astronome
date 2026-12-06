@@ -234,7 +234,7 @@ function customRulesHtml() {
         ${quiz.meta.cover && customGame.urls.has(quiz.meta.cover) ? `<img class="custom-cover" src="${customGame.urls.get(quiz.meta.cover)}" alt="">` : ''}
         ${quiz.meta.description ? `<p class="rules-intro">${QF_().formatText(quiz.meta.description)}</p>` : ''}
         ${hasBuzzer ? `<p class="rules-intro"><span>Manches à buzzer : une seule tentative par ${customWords().one} et par question${settings.timer ? `, ${settings.timer} secondes pour buzzer` : ''}, puis <b>${settings.answerTime} secondes</b> pour répondre.</span></p>` : ''}
-        <div class="rules-grid">${cards}</div>
+        <div class="rules-grid rules-custom ${quiz.rounds.length > 6 ? 'rules-many' : ''}">${cards}</div>
         <div class="screen-actions">
             <button class="btn btn-primary btn-lg" onclick="startPhase1()">Lancer la partie</button>
         </div>`;

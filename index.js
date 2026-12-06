@@ -358,9 +358,65 @@ function renderView(html) {
     stopAnswerTimer();
     if (!isRestoring) undoSnapshot = null;
 
-    mainContent.innerHTML = `<div class="animate-enter">${html}</div>`;
+    mainContent.innerHTML = `<div class="fit-outer"><div class="fit-inner"><div class="animate-enter">${html}</div></div></div>`;
+    watchViewFit();
     saveGameState();
     setTimeout(syncMaster, 150); // Léger délai pour s'assurer que les variables sont à jour
+}
+
+// ---------------------------------------------------------------------------
+// L'écran doit toujours tenir dans l'affichage (vidéoprojecteur, TV) : si le contenu est trop haut,
+// on le réduit juste assez au lieu de le faire défiler. Recalculé à chaque changement de taille
+// (fenêtre, réponse révélée, image chargée…).
+// ---------------------------------------------------------------------------
+const FIT_MIN_SCALE = 0.45;   // En dessous, on préfère laisser défiler
+let fitObserver = null;
+let fitFrame = 0;
+
+function fitView() {
+    fitFrame = 0;
+    const outer = mainContent.querySelector('.fit-outer');
+    const inner = outer && outer.firstElementChild;
+    if (!inner) return;
+    const cs = getComputedStyle(mainContent);
+    const avail = mainContent.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    // Hauteur sans réduction pour une largeur donnée (transform n'agit pas sur la mise en page).
+    // Réduit d'un facteur s, le contenu peut être mis en page plus large (100 % / s) : il occupe alors
+    // toute la largeur de l'écran et devient moins haut.
+    const heightAt = s => { inner.style.width = s < 1 ? (100 / s) + '%' : ''; return inner.offsetHeight; };
+    inner.style.transform = '';
+    let scale = 1;
+    let natural = heightAt(1);
+    if (avail > 0 && natural > avail + 1) {
+        // Plus grand facteur qui fait tenir le contenu (recherche par dichotomie)
+        let lo = FIT_MIN_SCALE, hi = Math.min(1, avail / natural * 1.6);
+        if (heightAt(lo) * lo > avail) hi = lo;
+        for (let i = 0; i < 7 && hi - lo > 0.005; i++) {
+            const mid = (lo + hi) / 2;
+            if (heightAt(mid) * mid <= avail) lo = mid; else hi = mid;
+        }
+        scale = Math.floor(lo * 1000) / 1000;
+        natural = heightAt(scale);
+    } else {
+        inner.style.width = '';
+    }
+    inner.style.transform = scale < 1 ? `scale(${scale})` : '';
+    outer.style.height = scale < 1 ? Math.ceil(natural * scale) + 'px' : '';
+    document.body.classList.toggle('view-scaled', scale < 1);
+}
+
+function scheduleFit() {
+    if (!fitFrame) fitFrame = requestAnimationFrame(fitView);
+}
+
+function watchViewFit() {
+    if (!window.ResizeObserver) return;
+    if (!fitObserver) fitObserver = new ResizeObserver(scheduleFit);
+    fitObserver.disconnect();
+    fitObserver.observe(mainContent);
+    const inner = mainContent.querySelector('.fit-inner');
+    if (inner) fitObserver.observe(inner);
+    fitView();
 }
 
 function showHome() {
