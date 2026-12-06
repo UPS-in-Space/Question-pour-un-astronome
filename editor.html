@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Éditeur de quiz · Questions pour un Astronome</title>
     <link rel="icon" type="image/png" href="logo.png">
-    <link href="vendor/fonts/fonts.css?v=2026.12.06-1" rel="stylesheet">
-    <link rel="stylesheet" href="theme.css?v=2026.12.06-1">
-    <link rel="stylesheet" href="editor.css?v=2026.12.06-1">
+    <link href="vendor/fonts/fonts.css?v=2026.12.06-1957" rel="stylesheet">
+    <link rel="stylesheet" href="theme.css?v=2026.12.06-1957">
+    <link rel="stylesheet" href="editor.css?v=2026.12.06-1957">
 </head>
 <body>
     <header class="ed-header">
@@ -27,6 +27,7 @@
             <button class="btn btn-ghost btn-sm" onclick="showPrintChoice()">Imprimer</button>
             <button class="btn btn-secondary btn-sm" onclick="showCheck()">Vérifier <span id="check-count" class="count-pill"></span></button>
             <button class="btn btn-primary btn-sm" onclick="exportZip()">Exporter le .zip</button>
+            <button class="btn btn-ghost btn-sm about-link" onclick="QPA.openAbout()">À propos</button>
         </nav>
         <input type="file" id="open-zip" accept=".zip,application/zip" hidden onchange="openZipFromInput(this)">
     </header>
@@ -42,8 +43,11 @@
     <input type="file" id="image-input" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/avif" hidden>
     <input type="file" id="media-input" accept="audio/*,video/mp4,video/webm,.mp3,.ogg,.wav,.m4a,.mp4,.webm" hidden>
 
-    <script src="vendor/fflate.min.js?v=2026.12.06-1"></script>
-    <script src="quiz-format.js?v=2026.12.06-1"></script>
-    <script src="editor.js?v=2026.12.06-1"></script>
+    <script src="compat.js?v=2026.12.06-1957"></script>
+    <script src="config/asso.js?v=2026.12.06-1957"></script>
+    <script src="about.js?v=2026.12.06-1957"></script>
+    <script src="vendor/fflate.min.js?v=2026.12.06-1957"></script>
+    <script src="quiz-format.js?v=2026.12.06-1957"></script>
+    <script src="editor.js?v=2026.12.06-1957"></script>
 </body>
 </html>

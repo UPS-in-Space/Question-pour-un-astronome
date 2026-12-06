@@ -6,13 +6,16 @@
     <meta name="theme-color" content="#191631">
     <title>Télécommande · Questions pour un Astronome</title>
     <link rel="icon" type="image/png" href="logo.png">
-    <link href="vendor/fonts/fonts.css?v=2026.12.06-1" rel="stylesheet">
-    <link rel="stylesheet" href="theme.css?v=2026.12.06-1">
-    <link rel="stylesheet" href="master.css?v=2026.12.06-1">
-    <script src="vendor/peerjs.min.js?v=2026.12.06-1"></script>
-    <script src="turn-config.js?v=2026.12.06-1"></script>
-    <script src="common.js?v=2026.12.06-1"></script>
-    <script src="settings-ui.js?v=2026.12.06-1"></script>
+    <link href="vendor/fonts/fonts.css?v=2026.12.06-1957" rel="stylesheet">
+    <link rel="stylesheet" href="theme.css?v=2026.12.06-1957">
+    <link rel="stylesheet" href="master.css?v=2026.12.06-1957">
+    <script src="compat.js?v=2026.12.06-1957" data-webrtc="1"></script>
+    <script src="config/asso.js?v=2026.12.06-1957"></script>
+    <script src="about.js?v=2026.12.06-1957"></script>
+    <script src="vendor/peerjs.min.js?v=2026.12.06-1957"></script>
+    <script src="turn-config.js?v=2026.12.06-1957"></script>
+    <script src="common.js?v=2026.12.06-1957"></script>
+    <script src="settings-ui.js?v=2026.12.06-1957"></script>
 </head>
 <body>
 
@@ -33,12 +36,13 @@
             <input type="text" id="code-input" class="field field-code" placeholder="12345" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off">
 
             <label class="eyebrow" for="pin-input">Code télécommande</label>
-            <input type="password" id="pin-input" class="field field-code" placeholder="••••" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off">
+            <input type="text" id="pin-input" class="field field-code field-secret" placeholder="••••" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
 
             <button type="submit" class="btn btn-primary btn-block btn-lg">Connecter</button>
             <p id="status-msg" role="status"></p>
             <p class="login-help">Code télécommande : touche <kbd>P</kbd> sur l'écran de jeu.</p>
         </form>
+        <button type="button" class="about-link" onclick="QPA.openAbout()">À propos</button>
     </main>
 
     <!-- Télécommande -->
@@ -69,6 +73,10 @@
                     <div class="eyebrow">Infos</div>
                     <div class="desc-text" id="ui-answer-description-text"></div>
                 </div>
+            </div>
+            <div id="host-notes" class="card card-notes" hidden>
+                <div class="eyebrow">Notes de l'animateur</div>
+                <div class="desc-text" id="host-notes-text"></div>
             </div>
             <div id="text-review" class="card" hidden>
                 <div class="eyebrow">Réponses libres · touchez pour corriger</div>
@@ -118,6 +126,7 @@
                 <button id="btn-open-now" class="btn btn-ghost" onclick="sendCmd('openNow')" style="display: none;">Ouvrir les buzzers</button>
                 <button id="btn-timer" class="btn btn-ghost" onclick="sendCmd('toggleTimer')" style="display: none;">Pause minuteur</button>
                 <button id="btn-undo" class="btn btn-ghost" onclick="sendCmd('undo')" style="display: none;">Annuler la décision</button>
+                <button id="btn-discard" class="btn btn-ghost" onclick="requestDiscard()" style="display: none;" title="Question ratée ou mal formulée : aucun point">Passer la question</button>
             </div>
 
             <div class="tools-row" aria-label="Outils">
@@ -166,6 +175,6 @@
         </div>
     </div>
 
-    <script src="master.js?v=2026.12.06-1"></script>
+    <script src="master.js?v=2026.12.06-1957"></script>
 </body>
 </html>

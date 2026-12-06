@@ -195,10 +195,11 @@ const STATUS_LABELS = {
     'reconnecting': ['', 'Reconnexion…'],
     'waiting-host': ['', "En attente de l'écran de jeu…"],
     'connected': ['', 'Connecté'],
+    'offline': ['', 'Pas de réseau'],
     'error': ['', 'Navigateur non compatible']
 };
 
-function updateConnectionBadge(status) {
+function updateConnectionBadge(status, attempt) {
     const label = (STATUS_LABELS[status] || ['', ''])[1];
     const badge = document.getElementById('conn-badge');
     badge.innerText = label;
@@ -206,6 +207,11 @@ function updateConnectionBadge(status) {
 
     const btn = document.getElementById('btn-connect');
     if (!joined && status === 'waiting-host') btn.innerText = "Salon introuvable, nouvel essai…";
+    // Conseil concret tant qu'on n'a pas rejoint (sinon le badge suffit)
+    if (!joined && document.getElementById('login-screen').style.display !== 'none') {
+        const help = status === 'connected' ? '' : connectionHelp(status, attempt);
+        if (help) showLoginError(help);
+    }
     if (status !== 'connected' && joined) {
         // Hors ligne : on désactive le buzzer pour ne pas croire qu'un buzz est parti
         setBuzzerLocked('Hors ligne', 'Reconnexion');
@@ -302,7 +308,10 @@ function handleData(data) {
         document.getElementById('status-text').innerText = 'Écoutez la question…';
     }
     else if (data.type === 'removed') {
-        teamRemoved();
+        if (data.reason === 'newGame') {
+            storageSet(PLAYER_ID_KEY, randomId());
+            resetToLogin("Nouvelle partie ! Rejoignez-la avec un nom d'équipe.");
+        } else teamRemoved();
     }
     else if (data.type === 'score') {
         const el = document.getElementById('bz-score');
@@ -314,6 +323,12 @@ function handleData(data) {
         pts.textContent = score + ' pt' + (Math.abs(score) > 1 ? 's' : '');
         el.append(pts, document.createTextNode(' · ' + rankText + (data.total > 1 ? ' sur ' + data.total : '')));
         el.hidden = false;
+    }
+    else if (data.type === 'replay') {
+        // Nouvelle partie avec les mêmes équipes : retour au buzzer
+        document.getElementById('podium-screen').style.display = 'none';
+        document.body.classList.remove('rank-1', 'rank-2', 'rank-3');
+        showMainScreen('buzzer');
     }
     else if (data.type === 'podium_result') {
         handleTimer({ total: 0 });
@@ -407,7 +422,15 @@ function showMainScreen(which) {
     if (which !== 'ask') askState.key = null;
 }
 
+let themeTurnVibrated = false;
 function renderThemeChoice(data) {
+    // Vibration une seule fois quand c'est notre tour (le message est renvoyé à chaque changement)
+    const isNewTurn = document.getElementById('theme-screen') && document.getElementById('theme-screen').style.display !== 'flex';
+    if (isNewTurn) themeTurnVibrated = false;
+    if (!themeTurnVibrated && !(typeof data.chosen === 'string' && data.chosen)) {
+        themeTurnVibrated = true;
+        if (navigator.vibrate) navigator.vibrate([60, 60, 60]);
+    }
     showMainScreen('theme');
     themeSending = false;
     document.getElementById('theme-team-name').textContent = myTeamName;
@@ -853,3 +876,24 @@ function renderAskResult(data) {
     if (data.answer) body.append(askEl('span', 'ask-answer', 'Réponse : ' + data.answer));
     if (navigator.vibrate) navigator.vibrate(pts > 0 ? [60, 60, 120] : 150);
 }
+
+// ---------------------------------------------------------------------------
+// CLAVIER VIRTUEL : on garde le champ et le bouton d'envoi visibles
+// ---------------------------------------------------------------------------
+(function () {
+    const isField = el => el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !['button', 'checkbox', 'radio', 'submit'].includes(el.type)));
+    function revealSend() {
+        const el = document.activeElement;
+        if (!isField(el)) return;
+        const box = el.closest('.ask-body, form, .login-card, .card') || el.parentElement;
+        const send = box && box.querySelector('.btn-primary');
+        (send || el).scrollIntoView({ block: 'end', behavior: 'smooth' });
+    }
+    document.addEventListener('focusin', e => {
+        if (!isField(e.target)) return;
+        document.body.classList.add('kbd-open');
+        setTimeout(revealSend, 350); // le clavier met un instant à s'ouvrir
+    });
+    document.addEventListener('focusout', () => setTimeout(() => { if (!isField(document.activeElement)) document.body.classList.remove('kbd-open'); }, 100));
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { if (document.body.classList.contains('kbd-open')) revealSend(); });
+})();

@@ -1,0 +1,44 @@
+# Mémo de l'animateur - Questions pour un Astronome
+
+*À imprimer et garder à côté de l'ordinateur.*
+
+## Avant la soirée (la veille ou 1 h avant)
+
+- [ ] Ordinateur branché au vidéoprojecteur, **sur secteur**, mise en veille désactivée.
+- [ ] Jeu ouvert, **Démarrer** → lien **Tester la connexion** : tout doit être ✓.
+- [ ] Un téléphone **en 4G (Wi-Fi coupé)** rejoint la partie : si ça marche, tout le monde pourra jouer.
+- [ ] Son de l'ordinateur allumé (touche **M** pour tester), volume réglé.
+- [ ] Quiz personnalisé : le fichier `.quiz.zip` est sur l'ordinateur (et une copie sur clé USB).
+- [ ] Télécommande : `master.html` ouvert sur votre téléphone, code télécommande avec la touche **P**.
+
+## Pendant la partie
+
+| Situation | Que faire |
+|---|---|
+| Une équipe buzze et répond | **Vrai** ou **Faux** (écran ou télécommande) |
+| Erreur de validation | **Annuler la décision** (bouton, télécommande ou `Ctrl + Z`) |
+| Question ratée, mal formulée, image qui ne s'affiche pas | **Passer la question** (deux appuis) : aucun point |
+| Tout le monde répond sur son téléphone (QCM…) | Attendre les réponses, puis **Révéler** |
+| Ajouter ou retirer un point à la main | Télécommande : liste des scores, boutons **+1 / −1** |
+| Le son ou la vidéo ne se lance pas | Touche **L**, ou cliquer sur **▶ Lire** à l'écran |
+| Pause, entracte | Touche **E** (le minuteur s'arrête) |
+| Question bonus ×2 | Touche **B** avant la question |
+
+**Raccourcis :** `S` paramètres · `T` pause du minuteur · `O` ouvrir les buzzers · `M` son · `P` code télécommande · `Espace` dévoiler (jeu décisif).
+
+## Un téléphone n'arrive pas à se connecter
+
+1. Vérifier le **code du salon** (5 chiffres) affiché sur l'écran de jeu.
+2. Passer le téléphone en **4G** (ou sur le Wi-Fi de la salle, selon ce qui marche).
+3. Recharger la page du téléphone : l'équipe retrouve son nom et ses points.
+4. Toujours rien ? Faire jouer l'équipe sur le téléphone d'un voisin.
+
+## L'ordinateur a planté ou la page s'est fermée
+
+Rouvrir le jeu : **Reprendre la partie** s'affiche sur l'accueil. Scores, équipes et question en cours sont retrouvés, et les téléphones se reconnectent seuls.
+
+## À la fin
+
+- Podium, puis **Statistiques** et **Exporter les résultats** si besoin.
+- **Rejouer** (mêmes équipes), **Nouvelle partie** (nouvelles équipes) ou **Accueil** (changer de quiz) : pas besoin de recharger.
+- Remplir la [fiche de retour](FICHE-RETOUR.md) tant que c'est frais.

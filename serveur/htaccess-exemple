@@ -1,0 +1,59 @@
+# Exemple de configuration Apache pour héberger Questions pour un Astronome
+# ---------------------------------------------------------------------------
+# À copier sous le nom .htaccess dans le dossier du jeu (Apache avec mod_headers et mod_rewrite),
+# ou à transmettre à la personne qui gère le serveur. Pour Nginx, les mêmes en-têtes s'écrivent
+# avec « add_header ».
+#
+# Adaptez la ligne Content-Security-Policy :
+#   - connect-src : ajoutez l'adresse qui fournit les identifiants TURN (turnCredentialsUrl dans
+#     config/asso.js, ou turn-config.js) et votre serveur PeerJS si vous en avez un (peerServer).
+#   - Vérifiez ensuite le jeu de bout en bout (écran, téléphone en 4G, télécommande, éditeur) :
+#     un domaine oublié bloque la connexion des téléphones. La console du navigateur (F12)
+#     affiche alors une erreur « Content-Security-Policy ».
+# ---------------------------------------------------------------------------
+
+# 1. Toujours en HTTPS (indispensable : les téléphones refusent WebRTC et le QR code sans HTTPS)
+RewriteEngine On
+RewriteCond %{HTTPS} !=on
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+<IfModule mod_headers.c>
+    # Le navigateur retient qu'il faut passer en HTTPS (1 an). Ne l'activez qu'une fois HTTPS bien en place.
+    Header always set Strict-Transport-Security "max-age=31536000"
+
+    # Le navigateur ne devine pas le type des fichiers (un .js reste un .js)
+    Header always set X-Content-Type-Options "nosniff"
+
+    # Les sites extérieurs ne reçoivent pas l'adresse complète des pages (elle contient le code du salon)
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+
+    # Le jeu ne peut pas être affiché dans un cadre d'un autre site
+    Header always set X-Frame-Options "SAMEORIGIN"
+
+    # Pas d'accès à la caméra, au micro ni à la position
+    Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+
+    # Ce que les pages ont le droit de charger.
+    # - 'unsafe-inline' pour script-src : les boutons utilisent des attributs onclick.
+    # - blob: : images et sons des quiz personnalisés, confettis du podium (worker).
+    # - data: : images allégées envoyées aux téléphones.
+    # - 0.peerjs.com : serveur de mise en relation par défaut (à remplacer si peerServer est configuré).
+    # - astro-turn.example.workers.dev : À REMPLACER par l'adresse de vos identifiants TURN.
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; worker-src 'self' blob:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com https://astro-turn.example.workers.dev; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
+</IfModule>
+
+# 2. Cache : les fichiers .js et .css portent un numéro de version (?v=…, outils/maj-version.js),
+#    les pages HTML sont toujours revérifiées pour prendre la dernière version.
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/html "access plus 0 seconds"
+    ExpiresByType text/javascript "access plus 1 month"
+    ExpiresByType application/javascript "access plus 1 month"
+    ExpiresByType text/css "access plus 1 month"
+    ExpiresByType font/woff2 "access plus 1 year"
+    ExpiresByType image/png "access plus 1 week"
+    ExpiresByType image/svg+xml "access plus 1 week"
+</IfModule>
+
+# 3. Pas de liste des fichiers d'un dossier
+Options -Indexes

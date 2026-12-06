@@ -34,8 +34,8 @@ body {
 .conn-badge:empty { display: none; }
 .conn-badge::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--slate-light); }
 .conn-connected::before { background: var(--ok); }
-.conn-reconnecting, .conn-error { background: var(--ko); color: #3A1310; }
-.conn-reconnecting::before, .conn-error::before { background: #3A1310; animation: blink 1s steps(2) infinite; }
+.conn-reconnecting, .conn-error, .conn-offline { background: var(--ko); color: #3A1310; }
+.conn-reconnecting::before, .conn-error::before, .conn-offline::before { background: #3A1310; animation: blink 1s steps(2) infinite; }
 .conn-waiting-host { background: var(--cream); color: var(--navy); }
 .conn-waiting-host::before { background: var(--navy); }
 @keyframes blink { 50% { opacity: 0; } }
@@ -416,3 +416,23 @@ body:has(.react-bar:not([hidden])) .screen { padding-bottom: 4.2rem; }
 .ask-match-select { padding: 0.6em; font-size: 0.95rem; }
 /* --- Réponse libre --- */
 .ask-text { font-size: 1.3rem; text-align: center; }
+
+/* --- Petits téléphones (320 px, écrans bas) : une question tient sans défiler --- */
+.ask-timer { white-space: nowrap; flex: none; }
+@media (max-height: 640px), (max-width: 360px) {
+    #ask-screen { gap: 0.6rem; }
+    .ask-question { font-size: 1.02rem; line-height: 1.3; }
+    .ask-body { gap: 0.55rem; }
+    .ask-choices { gap: 0.45rem; }
+    .ask-choice { min-height: 3.1rem; padding: 0.5em 0.8em 0.45em; font-size: 1rem; gap: 0.6rem; }
+    .ask-letter { width: 1.8rem; height: 1.8rem; font-size: 1rem; }
+    .ask-tf .ask-choice { min-height: 5.5rem; font-size: 1.7rem; }
+    .ask-note { font-size: 0.88rem; }
+    .ask-timer { font-size: 1.05rem; }
+    .react-btn { width: 2.3rem; height: 2.3rem; font-size: 1.25rem; }
+    body:has(.react-bar:not([hidden])) .screen { padding-bottom: 3.6rem; }
+}
+
+/* Clavier virtuel ouvert : la barre de réactions s'efface pour ne pas cacher la saisie */
+body.kbd-open .react-bar { display: none; }
+body.kbd-open .screen { padding-bottom: 1rem !important; }

@@ -1,0 +1,13 @@
+{
+  "name": "questions-pour-un-astronome-tests",
+  "private": true,
+  "description": "Tests de bout en bout de Questions pour un Astronome (Playwright, navigateur Edge ou Chrome installé)",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "test": "node run-all.js"
+  },
+  "devDependencies": {
+    "fflate": "^0.8.2",
+    "playwright-core": "^1.65.2"
+  }
+}

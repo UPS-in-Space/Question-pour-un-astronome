@@ -77,11 +77,28 @@ Animateur :
 - Les téléphones affichent le score et le rang de l'équipe pendant la partie.
 - Mode entraînement (bouton sur l'accueil) : partie courte avec 4 équipes fictives, les touches 1 à 9 simulent leurs buzz.
   Rien n'est sauvegardé : une vraie partie en cours n'est pas effacée. « Quitter » dans le bandeau jaune pour sortir.
+- Passer la question (question ratée, mal formulée, image qui ne s'affiche pas) : bouton « Passer la question » à côté de
+  « Révéler la réponse », ou bouton « Passer » sur la télécommande. Deux appuis dans les 4 secondes. Aucun point n'est donné
+  et la question n'apparaît pas dans les statistiques. Pas pendant une question de départage.
+- Notes de l'animateur : écrites dans l'éditeur pour chaque question (réponses acceptées, prononciation, indice à donner…),
+  elles s'affichent seulement sur la télécommande, jamais sur l'écran de jeu ni sur les téléphones.
+- Fin de partie, sous le podium (deux appuis pour confirmer) :
+  « Rejouer » : mêmes équipes, scores remis à zéro, retour à l'inscription ; les téléphones restent connectés.
+  « Nouvelle partie » : les téléphones reviennent à l'écran de connexion (même code de salon) pour de nouvelles équipes.
+  « Accueil » : retour à l'accueil pour choisir un autre quiz, les équipes restent connectées.
+- Un mémo d'une page à imprimer : MEMO-ANIMATEUR.md. Après la soirée : FICHE-RETOUR.md.
 
 
 Réseau et connexion :
-- Serveurs TURN : à configurer dans turn-config.js (voir turn-worker/README.md). Aucun identifiant ne doit être écrit en clair dans le code.
-- Télécommande : il faut le code du salon ET le code télécommande (4 chiffres).
+- Serveurs TURN : adresse à indiquer dans config/asso.js (turnCredentialsUrl) ou turn-config.js (voir turn-worker/README.md).
+  Aucun identifiant ne doit être écrit en clair dans le code.
+- Tester la connexion : lien sous le QR code de l'écran d'inscription. Vérifie Internet, le serveur de mise en relation,
+  les identifiants TURN et les relais, en quelques secondes. Compléter en faisant rejoindre un téléphone en 4G (Wi-Fi coupé).
+- Téléphone qui n'arrive pas à se connecter : il affiche un conseil (pas de réseau, code du salon à vérifier après
+  plusieurs essais, essayer la 4G…) et réessaie tout seul.
+- Télécommande : il faut le code du salon ET le code télécommande (4 chiffres, clavier numérique sur le téléphone).
+  Après 5 codes faux, la télécommande est bloquée 30 s (puis 1, 2, 4 min…), même avec le bon code ; un message s'affiche
+  sur l'écran de jeu.
   Pour le voir : Paramètres (bouton sur l'écran d'inscription, ou touche S) en cliquant sur le code flouté, ou touche P à tout moment.
 - Les téléphones se reconnectent tout seuls (veille, changement Wi-Fi/4G, rechargement de la page) et retrouvent leur équipe.
 - Si l'écran de jeu est rechargé : cliquer sur « Reprendre la partie » (même code de salon, scores et équipes conservés, les téléphones reviennent seuls).
@@ -91,12 +108,20 @@ Réseau et connexion :
   L'écran attend juste le temps nécessaire pour qu'un buzz parti plus tôt d'un téléphone plus lent puisse arriver,
   calculé d'après la latence mesurée de chaque téléphone (de 0 à 0,25 s ; quelques dizaines de ms sur un bon Wi-Fi).
 - Les librairies et polices sont dans le dossier vendor/ : plus de dépendance aux CDN.
+- Navigateur trop ancien : la page affiche « Navigateur trop ancien » et conseille de mettre à jour (voir README, Navigateurs).
+- Sons sur iPhone : ils se débloquent à la première touche sur l'écran. Le son ou la vidéo d'une question lancé depuis la
+  télécommande peut être bloqué par le navigateur de l'écran de jeu : un bouton « ▶ Lire » apparaît alors, un clic suffit.
+- Vibrations (Android) : buzz, buzzer ouvert, question sur le téléphone, tour de choisir le thème, podium. Pas de vibration sur iPhone.
 
 Charte graphique :
 - Couleurs et boutons communs dans theme.css (marine #191631, ardoise #585C89, encre #0F0D1D, crème #FAF0C9, blanc).
-- Images facultatives à déposer dans assets/ (elles s'affichent automatiquement si présentes) :
-  - assets/ups-in-space.png : logo de l'asso, en haut à droite de l'écran d'accueil
-  - assets/mascotte.png : mascotte, en bas à droite de l'écran public
+- Personnalisation de l'association : config/asso.js (nom, logo, site web, couleur d'accent, « Version adaptée par »,
+  adresse du code source, relais TURN, serveur PeerJS). Fichier commenté, à modifier puis node outils/maj-version.js.
+- Logo de l'association (association.logo dans config/asso.js, par défaut assets/ups-in-space.png) : en haut à droite de
+  l'écran de jeu, à côté des scores, et sur l'accueil. Fichier absent = pas de logo, sans image cassée.
+- « À propos » (lien sur l'accueil, les téléphones, la télécommande et l'éditeur) : crédits, version, licence AGPL-3.0,
+  lien vers le code source, données personnelles. Il doit rester présent (voir NOTICE.md).
+- Image facultative : assets/mascotte.png, mascotte en bas à droite de l'écran public.
 
 Éditeur de quiz (editor.html, lien « Éditeur de quiz » sur l'accueil) :
 - Sert à créer des quiz personnalisés (voir « Jouer un quiz personnalisé » plus bas). Le quiz de base reste inchangé.
@@ -209,6 +234,10 @@ Nouveaux types de manche (éditeur) :
   buzze répond. Le dévoilement s'arrête pendant qu'une équipe a la main.
 - Son ou vidéo (toutes les manches sauf texte progressif) : MP3, OGG, WAV, M4A, MP4, WebM (30 Mo maximum), joué
   seulement sur l'écran principal. Lecture / pause : touche L ou bouton « Son / vidéo » de la télécommande.
+- Manche mixte : mélange les types dans une même manche (buzzer, image qui se dévoile, QCM, vrai ou faux, estimation,
+  placer sur l'image, ordre, associer, réponse libre). Dans la manche, un bouton par type ajoute une question de ce type ;
+  chaque carte affiche son type. Pendant la partie, les questions s'enchaînent sans écran « Manche terminée » entre deux
+  types ; les règles affichées sont celles de chaque type.
 
 Éditeur, outils :
 - « Tester cette question » (bouton ▶ sur chaque question) : ouvre l'aperçu sur cette seule question.

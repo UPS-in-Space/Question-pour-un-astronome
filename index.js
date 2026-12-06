@@ -130,7 +130,7 @@ function saveGameState() {
         currentPhase, currentQuestionIndex, activeCategory, activeTeamIndex,
         categoriesDone, phase2Order, phase2Turn, p2PerTheme, p2Played, tiebreak, removedPlayerIds, themeChoice,
         phase2OrderMode,
-        custom: customGame ? { key: customQuizKey(customGame.quiz), roundIndex: customGame.roundIndex, simList: customGame.simList, log: customGame.log } : null,
+        custom: customGame ? { key: customQuizKey(customGame.quiz), roundIndex: customGame.roundIndex, simList: customGame.simList, log: customGame.log, segments: customGame.segments || null, segIndex: customGame.segIndex || 0 } : null,
         settings: readSettings(),
         extras: { stats: gameStats, bonusKey, outcome: qOutcome, outcomeKey: qOutcomeKey },
         sim: typeof simSaveState === 'function' ? simSaveState() : null
@@ -157,6 +157,8 @@ function resumeSavedGame() {
         customGame.roundIndex = s.custom.roundIndex;
         customGame.simList = s.custom.simList || [];
         customGame.log = s.custom.log || [];
+        customGame.segments = s.custom.segments || null;
+        customGame.segIndex = s.custom.segIndex || 0;
     } else if (customGame) {
         clearCustomQuiz(); // Partie du quiz de base
     }
@@ -468,7 +470,7 @@ function showHome() {
     }
 
     renderView(`
-        <img src="assets/ups-in-space.png" alt="UPS in Space" class="assoc-logo" onerror="this.remove()">
+        ${QPA.assoLogoHtml('assoc-logo')}
         <div class="home-container">
             <img src="logo.png" alt="Questions pour un Astronome" class="home-logo">
             ${resumeHtml}
@@ -478,6 +480,7 @@ function showHome() {
                 <button class="btn btn-ghost" onclick="startPractice()">Mode entraînement</button>
                 <a class="btn btn-ghost" href="editor.html" target="_blank" rel="noopener">Éditeur de quiz</a>
             </div>
+            <button type="button" class="about-link" onclick="QPA.openAbout()">À propos</button>
         </div>
     `);
 }
@@ -492,6 +495,95 @@ function startGame() {
     keepScreenAwake();
     header.classList.remove('header-hidden');
     showTeamSetup();
+}
+
+// ---------------------------------------------------------------------------
+// REJOUER : nouvelle partie sans recharger la page (mêmes équipes, nouvelles équipes, ou accueil)
+// ---------------------------------------------------------------------------
+let replayArmed = { mode: null, at: 0 };
+function requestReplay(btn, mode) {
+    // Deux appuis (le second dans les 4 secondes) : les scores de la partie sont effacés
+    if (replayArmed.mode === mode && Date.now() - replayArmed.at < 4000) { replayArmed = { mode: null, at: 0 }; replayGame(mode); return; }
+    replayArmed = { mode, at: Date.now() };
+    if (btn) {
+        const label = btn.textContent;
+        btn.textContent = 'Confirmer ?';
+        btn.classList.add('arming');
+        setTimeout(() => { if (btn.isConnected) { btn.textContent = label; btn.classList.remove('arming'); } }, 4000);
+    }
+}
+
+// mode : 'same' (mêmes équipes, inscription), 'new' (téléphones renvoyés à la connexion), 'home' (accueil, équipes gardées)
+function replayGame(mode) {
+    if (practiceMode) return;
+    if (typeof pauseState !== 'undefined' && pauseState) resumeFromPause();
+    clearSavedGame();
+    resetGameStats();
+    bonusKey = null;
+    undoSnapshot = null;
+    stopQuestionTimer();
+    cancelReadingPhase();
+    stopAnswerTimer();
+    document.getElementById('buzz-popup').style.display = 'none';
+    QUESTIONS = null;
+    currentPhase = ''; currentQuestionIndex = 0; activeCategory = ''; activeTeamIndex = -1;
+    categoriesDone = []; phase2Order = []; phase2Turn = 0; p2PerTheme = 0; p2Played = [];
+    themesReopened = false; reopenedTurn = -1; themeChoice = null; tiebreak = null;
+    isAnswerRevealed = false; isQuestionActive = false; currentBuzzedTeam = null; buzzQueue = [];
+    pendingTransition = null;
+    if (typeof sim !== 'undefined') sim = null;
+    if (customGame) { customGame.roundIndex = -1; customGame.log = []; customGame.segments = null; customGame.segIndex = 0; applySettings(customGame.quiz.settings); }
+
+    if (mode === 'new') {
+        // Chaque téléphone revient à l'écran de connexion (même code de salon)
+        Object.keys(connections).forEach(name => {
+            const conn = connections[name];
+            safeSend(conn, { type: 'removed', reason: 'newGame' });
+            conn._teamName = null;
+            setTimeout(() => { try { conn.close(); } catch (e) { } }, 500);
+        });
+        connections = {};
+        Object.keys(teamNet).forEach(k => delete teamNet[k]);
+        teams = [];
+        removedPlayerIds = [];
+        availableEmojis = SPACE_EMOJIS.slice();
+    } else {
+        teams.forEach(t => { t.score = 0; t.blocked = false; t.jokers = freshJokers(); });
+    }
+    // Téléphones restés connectés : ils quittent leur écran de podium
+    if (mode !== 'new') broadcastToTeams({ type: 'replay' });
+    updateScoreboard();
+    notifyPhonesScores();
+    if (mode === 'home') { showHome(); syncMaster(); return; }
+    header.classList.remove('header-hidden');
+    showTeamSetup();
+    broadcastToTeams({ type: 'lock', winner: 'Nouvelle partie !' });
+    syncMaster();
+}
+
+// Test de connexion (bouton à l'inscription des équipes) : résultat dans une fenêtre
+async function showConnectionTest() {
+    const old = document.getElementById('conn-test');
+    if (old) old.remove();
+    const box = document.createElement('div');
+    box.className = 'about-overlay';
+    box.id = 'conn-test';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.innerHTML = `<div class="about-sheet conn-test"><span class="eyebrow">Avant la soirée</span><h2>Test de la connexion</h2>
+        <p class="about-small">Test en cours (quelques secondes)…</p><ul class="conn-test-list"></ul>
+        <div class="about-actions"><button type="button" class="btn btn-primary" data-close>Fermer</button></div></div>`;
+    box.addEventListener('click', e => { if (e.target === box || e.target.closest('[data-close]')) box.remove(); });
+    document.body.appendChild(box);
+    const results = await runConnectionTest(!!(peer && peer.open));
+    if (!box.isConnected) return;
+    const allOk = results.every(r => r.ok !== false);
+    box.querySelector('.about-small').textContent = allOk
+        ? "Tout est prêt. Pour être sûr, faites rejoindre un téléphone en 4G (Wi-Fi coupé)."
+        : 'Des points sont à vérifier :';
+    box.querySelector('.conn-test-list').innerHTML = results.map(r => `
+        <li class="${r.ok === true ? 'ok' : r.ok === false ? 'ko' : 'na'}"><strong>${r.ok === true ? '✓' : r.ok === false ? '✗' : '–'} ${escapeHtml(r.label)}</strong>
+            ${r.detail ? `<span>${escapeHtml(r.detail)}</span>` : ''}</li>`).join('');
 }
 
 function toggleSound() {
@@ -701,7 +793,8 @@ function showTeamSetup() {
         </div>
         ${isTurnConfigured() ? '' : `<p class="turn-warning">Relais TURN non configuré (turn-config.js) : la connexion peut échouer sur un Wi-Fi public ou en 4G.</p>`}
 
-        <p class="wifi-tip">Conseil : invitez les joueurs à se connecter au même Wi-Fi que cet écran. Les téléphones passent alors en direct, sans relais (et sans consommer le quota du relais TURN).</p>
+        <p class="wifi-tip">Conseil : invitez les joueurs à se connecter au même Wi-Fi que cet écran. Les téléphones passent alors en direct, sans relais (et sans consommer le quota du relais TURN).
+            <button type="button" class="link-inline" onclick="showConnectionTest()">Tester la connexion</button></p>
 
         <div id="team-list" class="team-list"></div>
 
@@ -882,11 +975,54 @@ function answerHtml(q) {
         </div>`;
 }
 
-function revealButtonHtml(onclick = 'revealAnswer()') {
+function revealButtonHtml(onclick = 'revealAnswer()', canDiscard = true) {
     return `
         <div id="btn-reveal" class="btn-reveal-container">
             <button class="btn btn-primary btn-lg" onclick="${onclick}">Révéler la réponse</button>
+            ${canDiscard ? '<button class="btn btn-ghost btn-discard" onclick="requestDiscard(this)" title="Question ratée ou mal formulée : passer sans donner de points">Passer la question</button>' : ''}
         </div>`;
+}
+
+// ---------------------------------------------------------------------------
+// PASSER UNE QUESTION (ratée, mal formulée) : aucun point, rien dans les statistiques
+// ---------------------------------------------------------------------------
+let discardArmedAt = 0;
+function requestDiscard(btn) {
+    // Deux appuis (le second dans les 4 secondes) : évite de passer une question par erreur
+    if (Date.now() - discardArmedAt < 4000) { discardArmedAt = 0; discardQuestion(); return; }
+    discardArmedAt = Date.now();
+    if (btn) {
+        btn.textContent = 'Confirmer : passer ?';
+        btn.classList.add('arming');
+        setTimeout(() => { if (btn.isConnected && Date.now() - discardArmedAt >= 3900) { btn.textContent = 'Passer la question'; btn.classList.remove('arming'); } }, 4000);
+    }
+}
+
+function canDiscardQuestion() {
+    return ['p1', 'p2_q', 'p3_q', 'sim'].includes(currentPhase) && ['p1', 'p2_q', 'p3_q', 'sim_q'].includes(currentScreen) && !isAnswerRevealed;
+}
+
+function discardQuestion() {
+    if (!canDiscardQuestion()) return;
+    stopQuestionTimer();
+    cancelReadingPhase();
+    stopAnswerTimer();
+    if (currentPhase === 'p3_q' && typeof stopP3Reveal === 'function') stopP3Reveal();
+    document.getElementById('buzz-popup').style.display = 'none';
+    currentBuzzedTeam = null;
+    buzzQueue = [];
+    isQuestionActive = false;
+    teams.forEach(t => { t.blocked = false; });
+    if (currentPhase === 'sim' && sim) sim.closed = true;
+    // Rien n'est compté : ni points, ni statistiques de cette question
+    qOutcome = {};
+    qOutcomeKey = null;
+    undoSnapshot = null;
+    showToast('Question passée : aucun point.');
+    isAnswerRevealed = true;
+    goToNextQuestion();
+    saveGameState();
+    syncMaster();
 }
 
 function timerHtml() {
@@ -1060,7 +1196,7 @@ function renderTiebreakQuestion() {
             <div>${q.q}</div>
             ${answerHtml(q)}
         </div>
-        ${revealButtonHtml()}`);
+        ${revealButtonHtml('revealAnswer()', false)}`);
 
     // Seules les équipes à égalité peuvent buzzer
     teams.forEach((t, i) => {
@@ -1573,6 +1709,11 @@ function showPodium() {
             <button class="btn btn-secondary" onclick="showStats()">Statistiques</button>
             <button class="btn btn-secondary" onclick="exportResults()">Exporter les résultats</button>
         </div>
+        ${practiceMode ? '' : `<div class="export-container replay-container">
+            <button class="btn btn-ghost" onclick="requestReplay(this, 'same')" title="Scores remis à zéro, les téléphones restent connectés">Rejouer (mêmes ${words().many})</button>
+            <button class="btn btn-ghost" onclick="requestReplay(this, 'new')" title="Les téléphones sont déconnectés et doivent rejoindre à nouveau">Nouvelle partie (nouvelles ${words().many})</button>
+            <button class="btn btn-ghost" onclick="requestReplay(this, 'home')" title="Retour à l'accueil pour changer de quiz ; les ${words().many} restent connectées">Accueil (changer de quiz)</button>
+        </div>`}
     `;
 
     renderView(html);
@@ -1867,6 +2008,24 @@ function timerChanged() {
     syncMaster();
 }
 
+// Barre de temps : elle descend en douceur, mais une barre neuve (écran redessiné) ou qui remonte
+// (nouveau minuteur, fin du temps de lecture) se place sans animation, sinon elle fait un aller-retour.
+function setTimerBar(fill, ratio) {
+    if (!fill) return;
+    const v = Math.max(0, Math.min(1, ratio));
+    const prev = parseFloat(fill.dataset.ratio);
+    const value = `scaleX(${v.toFixed(4)})`;
+    if (!(prev >= 0) || v > prev + 0.001) {
+        fill.style.transition = 'none';
+        fill.style.transform = value;
+        void fill.offsetWidth;
+        fill.style.transition = '';
+    } else {
+        fill.style.transform = value;
+    }
+    fill.dataset.ratio = String(v);
+}
+
 function renderTimer() {
     const el = document.getElementById('q-timer');
     if (!el) return;
@@ -1875,7 +2034,7 @@ function renderTimer() {
     if (!qTimer.total) { el.hidden = true; return; }
     const rem = timerRemainingMs();
     el.hidden = false;
-    el.querySelector('.q-timer-fill').style.transform = `scaleX(${(rem / (qTimer.total * 1000)).toFixed(4)})`;
+    setTimerBar(el.querySelector('.q-timer-fill'), rem / (qTimer.total * 1000));
     el.querySelector('.q-timer-num').textContent = qTimer.expired ? 'Temps écoulé' : Math.ceil(rem / 1000) + ' s';
     el.classList.toggle('low', !qTimer.expired && rem <= 5000);
     el.classList.toggle('paused', !qTimer.running && !qTimer.expired);
@@ -1944,7 +2103,7 @@ function renderReading() {
     el.hidden = false;
     el.classList.remove('low', 'paused', 'expired');
     el.classList.add('reading');
-    el.querySelector('.q-timer-fill').style.transform = `scaleX(${(readingRemainingMs() / readingPhase.duration).toFixed(4)})`;
+    setTimerBar(el.querySelector('.q-timer-fill'), readingRemainingMs() / readingPhase.duration);
     el.querySelector('.q-timer-num').textContent = 'Lecture';
 }
 
@@ -2053,7 +2212,7 @@ function renderAnswerTimer() {
     if (!aTimer.total) { el.hidden = true; if (popup) popup.classList.remove('time-up'); return; }
     const rem = answerRemainingMs();
     el.hidden = false;
-    el.querySelector('.buzz-timer-fill').style.transform = `scaleX(${(rem / (aTimer.total * 1000)).toFixed(4)})`;
+    setTimerBar(el.querySelector('.buzz-timer-fill'), rem / (aTimer.total * 1000));
     el.querySelector('.buzz-timer-num').textContent = aTimer.expired ? 'Temps écoulé' : Math.ceil(rem / 1000) + ' s';
     el.classList.toggle('expired', aTimer.expired);
     if (popup) popup.classList.toggle('time-up', aTimer.expired);
@@ -2133,6 +2292,7 @@ function handleMasterCommand(data) {
     if (data.action === 'resolve') resolveBuzz(data.isCorrect);
     else if (data.action === 'p2_resolve') handleActiveTeamAnswer(data.isCorrect);
     else if (data.action === 'skip') skipQuestion();
+    else if (data.action === 'discard') discardQuestion();
     else if (data.action === 'reveal') {
         if (currentPhase === 'sim') revealSim();
         else if (currentPhase === 'p3_q') revealAnswerPhase3();
@@ -2195,7 +2355,7 @@ function syncMaster() {
 function syncMasterNow() {
     if (masterConns.size === 0) return;
 
-    let qText = "En attente..."; let aText = "..."; let descText = ""; let qImg = null; let questionThumb = null;
+    let qText = "En attente..."; let aText = "..."; let descText = ""; let notesText = ""; let qImg = null; let questionThumb = null;
     let p2Awaiting = false; let p2Cats = null; let currentChoosingTeam = null; let choosingTeamName = null;
     const q = currentQuestionObject();
 
@@ -2223,14 +2383,14 @@ function syncMasterNow() {
         p2Cats = Object.keys(QUESTIONS.phase2).map(c => ({ name: c, disabled: categoriesDone.includes(c) }));
     } else if (q) {
         // Les images d'un quiz personnalisé ne sont que sur cet écran : pas de vignette sur la télécommande
-        qText = q.q; aText = q.a; descText = q.d || ""; qImg = typeof q.img === 'string' && !customGame ? q.img : null;
+        qText = q.q; aText = q.a; descText = q.d || ""; notesText = q.notes || ""; qImg = typeof q.img === 'string' && !customGame ? q.img : null;
         // Quiz personnalisé : petite vignette envoyée une seule fois à la télécommande
         if (customGame && typeof q.img === 'string' && q.img) { sendMasterThumb(q.img); if (masterThumbs.get(q.img)) questionThumb = q.img; }
         if (currentPhase === 'p2_q' && !isQuestionActive && !currentBuzzedTeam && !isAnswerRevealed) p2Awaiting = true;
     }
 
     const msg = {
-        type: 'sync', phase: currentPhase, question: qText, answer: aText, answerDescription: descText, questionImg: qImg, questionThumb,
+        type: 'sync', phase: currentPhase, question: qText, answer: aText, answerDescription: descText, hostNotes: notesText, questionImg: qImg, questionThumb,
         answerRevealed: isAnswerRevealed,
         // C'est l'écran qui décide si « Question suivante » est possible (la télécommande n'a pas à connaître les phases)
         canSkip: isAnswerRevealed && !pendingTransition && ['p1', 'p2_q', 'p3_q', 'tiebreak', 'sim'].includes(currentPhase), buzzedTeam: currentBuzzedTeam,
@@ -2240,6 +2400,7 @@ function syncMasterNow() {
         transitionAlt: pendingTransition && pendingTransition.alt ? pendingTransition.alt : null,
         p2Cats: p2Cats, currentChoosingTeam: currentChoosingTeam, choosingTeamName: choosingTeamName,
         canUndo: !!undoSnapshot,
+        canDiscard: canDiscardQuestion(),
         timer: timerMessage(),
         answerTimer: answerTimerMessage(),
         reading: readingPhase ? { remaining: Math.round(readingRemainingMs()), duration: readingPhase.duration } : null,

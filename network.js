@@ -1,4 +1,6 @@
 // network.js : partie réseau de l'écran public (hôte de la partie)
+// Essais du code télécommande (limite contre les essais en série)
+const masterAuth = { fails: 0, lockedUntil: 0 };
 let peer = null;
 let connections = {};          // nom d'équipe -> connexion PeerJS active
 let masterConns = new Set();   // télécommandes authentifiées par le code PIN
@@ -48,7 +50,7 @@ function initNetwork() {
 
 async function startPeer() {
     const iceServers = await getIceServers();
-    const p = new Peer('astro-' + roomCode, { secure: true, config: { iceServers } });
+    const p = new Peer('astro-' + roomCode, peerOptions(iceServers));
     peer = p;
 
     p.on('open', () => {
@@ -166,18 +168,35 @@ function handleNetworkData(conn, data) {
     switch (data.type) {
         case 'pong': handlePong(conn, data); break;
         case 'join': handleJoin(conn, data); break;
-        case 'join_master':
+        case 'join_master': {
+            // Code à 4 chiffres : après 5 erreurs, plus aucun essai pendant 30 s (puis 1, 2, 4 min…), même avec le bon code
+            const now = Date.now();
+            if (now < masterAuth.lockedUntil) {
+                safeSend(conn, { type: 'master_denied', locked: Math.ceil((masterAuth.lockedUntil - now) / 1000) });
+                setTimeout(() => { try { conn.close(); } catch (e) { } }, 500);
+                break;
+            }
             if (String(data.pin || '') === masterPin) {
+                masterAuth.fails = 0;
                 conn._isMaster = true;
                 masterConns.add(conn);
                 safeSend(conn, { type: 'master_joined', v: APP_VERSION });
                 if (data.v && data.v !== APP_VERSION) showVersionWarning('La télécommande');
                 if (typeof syncMaster === 'function') syncMaster();
             } else {
-                safeSend(conn, { type: 'master_denied' });
+                masterAuth.fails++;
+                let locked = 0;
+                if (masterAuth.fails >= 5) {
+                    const ms = Math.min(5 * 60000, 30000 * Math.pow(2, masterAuth.fails - 5));
+                    masterAuth.lockedUntil = now + ms;
+                    locked = Math.ceil(ms / 1000);
+                    if (typeof showToast === 'function') showToast(`Code télécommande : trop d'essais, bloqué ${locked} s.`);
+                }
+                safeSend(conn, { type: 'master_denied', locked });
                 setTimeout(() => { try { conn.close(); } catch (e) { } }, 500);
             }
             break;
+        }
         case 'master_cmd':
             // Seules les télécommandes qui ont donné le bon code PIN peuvent piloter le jeu
             if (conn._isMaster && typeof handleMasterCommand === 'function') handleMasterCommand(data);

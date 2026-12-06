@@ -1,0 +1,24 @@
+const http=require('http'),fs=require('fs'),path=require('path');const {chromium}=require('playwright-core');
+const ROOT=process.argv[2]||path.join(__dirname,'..'),PORT=5591;const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2'};
+const server=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]);if(p==='/')p='/index.html';const f=path.join(ROOT,p);fs.readFile(f,(e,d)=>{if(e){r.writeHead(404);return r.end()}r.writeHead(200,{'Content-Type':types[path.extname(f)]||'application/octet-stream'});r.end(d)})}).listen(PORT);
+const B=`http://localhost:${PORT}`,sleep=ms=>new Promise(r=>setTimeout(r,ms));let fail=0;const check=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fail++};
+async function waitFor(fn,t=20000){const t0=Date.now();while(Date.now()-t0<t){try{if(await fn())return true}catch(e){}await sleep(100)}return false}
+(async()=>{const br=await chromium.launch({channel:process.env.QPA_BROWSER||'msedge',headless:true});const errs=[];
+const mk=async n=>{const ctx=await br.newContext();const page=await ctx.newPage();page.on('pageerror',e=>errs.push(n+': '+e.message));page.on('dialog',d=>d.accept());return {ctx,page}};
+const h=await mk('host');await h.page.goto(B+'/index.html');await h.page.click('text=Démarrer');
+await waitFor(()=>h.page.evaluate(()=>peer&&peer.open));const code=await h.page.evaluate(()=>roomCode);const pin=await h.page.evaluate(()=>masterPin);
+const join=async(l,t)=>{const p=await mk(l);await p.page.goto(`${B}/buzzer.html?code=${code}`);await p.page.fill('#team-input',t);await p.page.click('#btn-connect');await waitFor(()=>p.page.isVisible('#buzzer-screen'));return p};
+const a=await join('A','Alpha'),b=await join('B','Beta');
+const m=await mk('master');await m.page.goto(B+'/master.html');await m.page.fill('#code-input',code);await m.page.fill('#pin-input',pin);await m.page.click('text=Connecter');await waitFor(()=>m.page.isVisible('#master-screen'));
+await m.page.evaluate(()=>client.send({type:'master_cmd',action:'updateSettings',stealTimer:3}));
+check(await waitFor(()=>h.page.evaluate(()=>readSettings().stealTimer===3)),'steal timer setting from master');
+check(await h.page.evaluate(()=>readSettings().timer===20),'base timer unchanged (20 s)');
+await h.page.evaluate(()=>{goToRules();startPhase1();addPoints('Alpha',3);currentQuestionIndex=999;startPhase2Categories();});
+await sleep(1500);
+await h.page.evaluate(()=>{setThemeChoice(Object.keys(QUESTIONS.phase2)[0],'host');launchTheme();});
+check(await waitFor(()=>h.page.evaluate(()=>currentScreen==='p2_q'&&qTimer.total===20)),'active team gets base timer (20 s)');
+await h.page.evaluate(()=>handleActiveTeamAnswer(false));
+check(await waitFor(()=>h.page.evaluate(()=>qTimer.total===3&&qTimer.running)),'steal uses the shorter timer (3 s)');
+check(await waitFor(async()=>(await b.page.textContent('#bz-timer')).trim()==='3 s'||(await b.page.textContent('#bz-timer')).trim()==='2 s'),'phone shows steal countdown');
+check(await waitFor(()=>h.page.evaluate(()=>isAnswerRevealed),6000),'steal time up reveals the answer');
+console.log('Page errors:',errs.length?errs:'none');console.log(fail?fail+' FAILURE(S)':'ALL PASSED');await br.close();server.close();process.exit(fail?1:0)})().catch(e=>{console.error(e);process.exit(2)});

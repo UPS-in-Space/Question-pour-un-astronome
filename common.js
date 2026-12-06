@@ -7,7 +7,7 @@
 // À changer à chaque mise en ligne (commande : node outils/maj-version.js), en même temps que
 // les « ?v=… » des fichiers .html : un téléphone ou une télécommande restés ouverts avec une
 // ancienne version le voient en se connectant à l'écran, et se rechargent tout seuls.
-const APP_VERSION = '2026.12.06-1';
+const APP_VERSION = '2026.12.06-1957';
 
 // Appelé par les téléphones et la télécommande avec la version annoncée par l'écran de jeu.
 // Recharge la page une seule fois par version (pas de boucle si l'écran est lui-même en retard).
@@ -39,8 +39,83 @@ const STUN_FALLBACK = [
 ];
 let iceCache = null;
 
-function isTurnConfigured() {
-    return typeof TURN_CREDENTIALS_URL === 'string' && TURN_CREDENTIALS_URL.trim() !== '';
+// Adresse des identifiants TURN : config/asso.js, sinon turn-config.js
+function turnCredentialsUrl() {
+    const own = window.QPA && QPA.config && typeof QPA.config.turnCredentialsUrl === 'string' ? QPA.config.turnCredentialsUrl.trim() : '';
+    if (own) return own;
+    return typeof TURN_CREDENTIALS_URL === 'string' ? TURN_CREDENTIALS_URL.trim() : '';
+}
+function isTurnConfigured() { return turnCredentialsUrl() !== ''; }
+
+// ---------------------------------------------------------------------------
+// TEST DE CONNEXION (avant la soirée) : relais TURN, STUN et serveur de mise en relation
+// ---------------------------------------------------------------------------
+// Renvoie [{ id, label, ok, detail }]. `ok` : true, false, ou null (non testé / sans objet).
+async function runConnectionTest(peerOpen) {
+    const out = [];
+    out.push({ id: 'online', label: 'Accès à Internet', ok: navigator.onLine !== false,
+        detail: navigator.onLine === false ? "Cet appareil n'est pas connecté à Internet." : '' });
+    if (typeof peerOpen === 'boolean') {
+        out.push({ id: 'peer', label: 'Serveur de mise en relation (PeerJS)', ok: peerOpen,
+            detail: peerOpen ? '' : "Le serveur PeerJS ne répond pas : vérifiez Internet, ou le pare-feu du lieu (WebSocket sécurisé, port 443)." });
+    }
+    // Identifiants TURN
+    let servers = STUN_FALLBACK, turnOk = null, turnDetail = '';
+    if (!isTurnConfigured()) {
+        turnDetail = "Aucun relais configuré (config/asso.js ou turn-config.js) : les téléphones en 4G risquent de ne pas pouvoir se connecter.";
+        turnOk = false;
+    } else {
+        try {
+            const ctrl = new AbortController();
+            const t = setTimeout(() => ctrl.abort(), 6000);
+            const res = await fetch(turnCredentialsUrl(), { signal: ctrl.signal, cache: 'no-store' });
+            clearTimeout(t);
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const list = await res.json();
+            if (!Array.isArray(list) || !list.length) throw new Error('réponse vide');
+            servers = list;
+            iceCache = { at: Date.now(), servers: list };
+            turnOk = true;
+        } catch (e) {
+            turnOk = false;
+            turnDetail = "Impossible d'obtenir les identifiants du relais (" + (e.name === 'AbortError' ? 'délai dépassé' : e.message) + ") : vérifiez l'adresse et le quota du fournisseur TURN.";
+        }
+    }
+    out.push({ id: 'turnCreds', label: 'Identifiants du relais TURN', ok: turnOk, detail: turnDetail });
+    // Candidats ICE : direct (STUN) et relais (TURN)
+    const types = new Set();
+    try {
+        const pc = new RTCPeerConnection({ iceServers: servers });
+        pc.createDataChannel('test');
+        const done = new Promise(resolve => {
+            const t = setTimeout(resolve, 6000);
+            pc.onicecandidate = e => {
+                if (!e.candidate) { clearTimeout(t); resolve(); return; }
+                const m = / typ (\w+)/.exec(e.candidate.candidate || '');
+                if (m) types.add(m[1]);
+                if (types.has('relay') && types.has('srflx')) { clearTimeout(t); resolve(); }
+            };
+        });
+        await pc.setLocalDescription(await pc.createOffer());
+        await done;
+        pc.close();
+    } catch (e) { /* WebRTC indisponible : signalé ci-dessous */ }
+    out.push({ id: 'stun', label: 'Connexion directe (STUN)', ok: types.has('srflx'),
+        detail: types.has('srflx') ? '' : "Le réseau bloque la connexion directe : seuls les appareils du même Wi-Fi, ou passant par le relais, pourront jouer." });
+    out.push({ id: 'relay', label: 'Relais TURN joignable', ok: turnOk ? types.has('relay') : null,
+        detail: turnOk && !types.has('relay') ? "Le relais ne répond pas depuis ce réseau (pare-feu ?) : les téléphones en 4G risquent de ne pas pouvoir se connecter." : '' });
+    return out;
+}
+
+// Options PeerJS : serveur public par défaut, ou celui de l'association (config/asso.js)
+function peerOptions(iceServers) {
+    const opts = { secure: true, config: { iceServers } };
+    const ps = window.QPA && QPA.config ? QPA.config.peerServer : null;
+    if (ps && typeof ps === 'object' && ps.host) {
+        Object.assign(opts, { host: String(ps.host), port: Number(ps.port) || 443, path: ps.path || '/', secure: ps.secure !== false });
+        if (ps.key) opts.key = String(ps.key);
+    }
+    return opts;
 }
 
 // Récupère les serveurs TURN à l'exécution (rien n'est écrit en dur dans le code).
@@ -54,7 +129,7 @@ async function getIceServers() {
     const ctrl = new AbortController();
     const timeout = setTimeout(() => ctrl.abort(), 5000);
     try {
-        const res = await fetch(TURN_CREDENTIALS_URL.trim(), { signal: ctrl.signal, cache: 'no-store' });
+        const res = await fetch(turnCredentialsUrl(), { signal: ctrl.signal, cache: 'no-store' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const servers = await res.json();
         if (!Array.isArray(servers) || servers.length === 0) throw new Error('Réponse invalide');
@@ -109,13 +184,26 @@ document.addEventListener('visibilitychange', () => {
 // Client réseau qui se reconnecte tout seul (buzzers et télécommande)
 // ---------------------------------------------------------------------------
 // onStatus reçoit : 'connecting' | 'connected' | 'reconnecting' | 'waiting-host' | 'error'
+// Conseil à afficher selon l'état de la connexion (téléphones et télécommande).
+// attempt = nombre de tentatives ratées d'affilée : les conseils deviennent plus précis avec le temps.
+function connectionHelp(status, attempt) {
+    attempt = attempt || 0;
+    if (status === 'error') return "Ce navigateur ne permet pas de jouer. Ouvrez la page dans Chrome, Safari, Firefox ou Edge à jour.";
+    if (status === 'offline') return "Pas d'accès à Internet. Vérifiez le Wi-Fi ou les données mobiles, le jeu réessaie tout seul.";
+    if (status === 'waiting-host') return attempt >= 3
+        ? "Salon introuvable. Vérifiez le code affiché sur l'écran de jeu, et que l'écran est bien ouvert."
+        : '';
+    if (status === 'reconnecting' && attempt >= 4) return "La connexion n'aboutit pas. Essayez de passer en 4G/5G (ou l'inverse), ou demandez à l'animateur de tester la connexion.";
+    return '';
+}
+
 function createReconnectingClient({ code, onOpen, onData, onStatus }) {
     let peer = null, conn = null;
     let stopped = false, creatingPeer = false;
     let retryTimer = null, connectTimer = null;
     let attempt = 0, lastMessageAt = 0;
 
-    const status = (s) => { if (onStatus) onStatus(s); };
+    const status = (s) => { if (onStatus) onStatus(s, attempt); };
 
     async function ensurePeer() {
         if (peer && !peer.destroyed) {
@@ -128,13 +216,15 @@ function createReconnectingClient({ code, onOpen, onData, onStatus }) {
         creatingPeer = false;
         if (stopped) return false;
 
-        peer = new Peer({ secure: true, config: { iceServers } });
+        peer = new Peer(peerOptions(iceServers));
         peer.on('open', () => { if (!stopped) openConnection(); });
         peer.on('disconnected', () => { if (!stopped) scheduleRetry(); });
         peer.on('error', (err) => {
             if (stopped) return;
-            if (err && err.type === 'peer-unavailable') status('waiting-host');
-            else if (err && err.type === 'browser-incompatible') { status('error'); return; }
+            const t = err && err.type;
+            if (t === 'peer-unavailable') status('waiting-host');
+            else if (t === 'browser-incompatible') { status('error'); return; }
+            else if (!navigator.onLine || ['network', 'server-error', 'socket-error', 'socket-closed'].includes(t)) status('offline');
             // La tentative en cours a échoué : on l'abandonne pour pouvoir réessayer
             if (conn && !conn.open) { const c = conn; conn = null; try { c.close(); } catch (e) { } }
             scheduleRetry();

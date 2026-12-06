@@ -26,6 +26,10 @@ body { min-height: 100dvh; overflow: hidden; touch-action: manipulation; overscr
 .login-sub { margin: 0 0 0.6rem; text-align: center; color: var(--muted); }
 .login-card label { margin-top: 0.4rem; padding-left: 0.2rem; }
 .field-code { font-family: var(--font-title); font-size: 1.7rem; letter-spacing: 0.25em; padding: 0.45em; color: var(--cream); }
+/* Code télécommande : clavier numérique (type="text" + inputmode) mais chiffres masqués */
+.card-notes { border-left: 3px solid var(--sun); }
+.card-notes[hidden] { display: none; }
+.field-secret { -webkit-text-security: disc; text-security: disc; }
 .login-card .btn { margin-top: 1rem; }
 #status-msg { margin: 0.4rem 0 0; min-height: 1.2em; text-align: center; color: var(--cream); font-size: 0.95rem; line-height: 1.4; }
 .login-help { margin: 0; text-align: center; color: var(--muted); font-size: 0.85rem; }
@@ -47,7 +51,7 @@ kbd { font: 700 0.85em var(--font-body); padding: 0.1em 0.45em; border-radius: 6
 .m-phase { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
 #ui-phase { font-family: var(--font-title); font-size: 1.35rem; color: var(--cream); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .conn-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); flex-shrink: 0; }
-.conn-dot[data-status="reconnecting"], .conn-dot[data-status="error"] { background: var(--ko); animation: blink 1s steps(2) infinite; }
+.conn-dot[data-status="reconnecting"], .conn-dot[data-status="error"], .conn-dot[data-status="offline"] { background: var(--ko); animation: blink 1s steps(2) infinite; }
 .conn-dot[data-status="connecting"], .conn-dot[data-status="waiting-host"] { background: var(--sun); }
 @keyframes blink { 50% { opacity: 0.2; } }
 

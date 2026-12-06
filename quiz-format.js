@@ -90,8 +90,15 @@
             label: "Image qui se dévoile", short: 'Dévoilement',
             desc: "Une image floue (ou très zoomée) devient nette au fil du temps : le premier qui buzze répond.",
             hasAnswerText: true, buzzer: true
+        },
+        mixed: {
+            label: 'Manche mixte', short: 'Mixte',
+            desc: "Chaque question a son propre type (buzzer, QCM, estimation…), dans l'ordre que vous voulez.",
+            mixed: true
         }
     };
+    // Types de question possibles dans une manche mixte (pas « À la carte » ni « Texte progressif »)
+    const MIX_TYPES = ['buzzer', 'reveal', 'qcm', 'truefalse', 'estimate', 'image', 'order', 'match', 'text'];
     const REVEAL_MODES = { blur: 'Flou', zoom: 'Zoom' };
     const TYPE_KEYS = Object.keys(TYPES);
 
@@ -155,6 +162,7 @@
             case 'match': return { duration: 40 };
             case 'text': return { duration: 30 };
             case 'reveal': return { duration: 30, revealMode: 'blur' };
+            case 'mixed': return { speedBonus: true, shuffleChoices: false, revealMode: 'blur' };
             default: return {};
         }
     }
@@ -178,8 +186,11 @@
         return { id: uid('t'), name: name || '', questions: [] };
     }
 
-    function newQuestion(type) {
-        const q = { id: uid('q'), q: '', a: '', d: '', difficulty: 1, points: null, img: null, imgAnswer: null, media: null };
+    // `inMixed` : la question appartient à une manche mixte et garde son type dans le champ `type`
+    function newQuestion(type, inMixed) {
+        // `notes` : notes privées de l'animateur (télécommande seulement)
+        const q = { id: uid('q'), q: '', a: '', d: '', notes: '', difficulty: 1, points: null, img: null, imgAnswer: null, media: null };
+        if (inMixed) q.type = MIX_TYPES.includes(type) ? type : 'buzzer';
         switch (type) {
             case 'qcm':
                 q.choices = [
@@ -289,12 +300,21 @@
     }
 
     function normalizeQuestion(raw, type) {
+        // Manche mixte : chaque question est normalisée selon son propre type
+        if (type === 'mixed') {
+            const sub = MIX_TYPES.includes(raw.type) ? raw.type : 'buzzer';
+            const mq = normalizeQuestion(raw, sub);
+            mq.type = sub;
+            return mq;
+        }
         const base = newQuestion(type);
         const q = Object.assign({}, base, raw);
+        delete q.type;
         q.id = str(raw.id) || base.id;
         q.q = str(raw.q);
         q.a = str(raw.a);
         q.d = str(raw.d);
+        q.notes = str(raw.notes);
         q.difficulty = clampInt(raw.difficulty != null ? raw.difficulty : raw.pts, 1, 3, 1);
         q.points = (raw.points == null || raw.points === '') ? null : clampInt(raw.points, 0, 1000, null);
         q.img = cleanPath(raw.img);
@@ -458,6 +478,24 @@
         return picked.sort((a, b) => list.indexOf(a) - list.indexOf(b));
     }
 
+    // Type réel d'une question (dans une manche mixte, chaque question a le sien)
+    function questionType(q, round) {
+        return round.type === 'mixed' ? (MIX_TYPES.includes(q.type) ? q.type : 'buzzer') : round.type;
+    }
+
+    // Manche « équivalente » pour jouer ou éditer une question d'une manche mixte : même manche,
+    // avec le type de la question et ses réglages par défaut (bonus, mélange, effet repris de la manche).
+    function subRound(round, type) {
+        const settings = defaultRoundSettings(type);
+        ['speedBonus', 'shuffleChoices', 'revealMode'].forEach(k => {
+            if (k in settings && round.settings && k in round.settings) settings[k] = round.settings[k];
+        });
+        return Object.assign({}, round, { type, settings, mixedFrom: round.id });
+    }
+    function effectiveRound(round, q) {
+        return round.type === 'mixed' ? subRound(round, questionType(q, round)) : round;
+    }
+
     // Ordre d'affichage des propositions d'un QCM (indices dans q.choices, propositions vides retirées)
     function choiceOrder(q, round) {
         const idx = q.choices.map((c, i) => i).filter(i => q.choices[i].text.trim());
@@ -616,7 +654,7 @@
                 ? fn => round.themes.forEach(t => t.questions.forEach((q, i) => fn(q, i, t)))
                 : fn => round.questions.forEach((q, i) => fn(q, i, null));
             forEach((q, i, theme) => {
-                validateQuestion(q, round.type, hasImage).forEach(issue => {
+                validateQuestion(q, questionType(q, round), hasImage).forEach(issue => {
                     const label = theme ? `${name}, « ${theme.name.trim() || 'thème'} » Q${i + 1}` : `${name}, Q${i + 1}`;
                     add(issue.level, `${label} : ${issue.msg}`, { roundId: round.id, themeId: theme ? theme.id : undefined, questionId: q.id });
                 });
@@ -879,13 +917,14 @@
     }
 
     window.QuizFormat = {
-        FORMAT, VERSION, TYPES, TYPE_KEYS, DIFFICULTY_LABELS, ORDER_MODES, PHONE_QUALITY, IMAGE_TYPES, MEDIA_TYPES, REVEAL_MODES,
+        FORMAT, VERSION, TYPES, TYPE_KEYS, MIX_TYPES, DIFFICULTY_LABELS, ORDER_MODES, PHONE_QUALITY, IMAGE_TYPES, MEDIA_TYPES, REVEAL_MODES,
         uid, clone, extOf, cleanPath, cleanMediaPath, isMediaPath,
         normalizeAnswer, textAnswerMatches, sequenceScore,
         newQuiz, newRound, newTheme, newQuestion,
         normalizeQuiz, normalizeRound, normalizeQuestion,
         forEachQuestion, roundQuestions, countQuestions, collectImagePaths,
         questionPoints, playedCount, drawQuestions, orderQuestions, choiceOrder, pinScore,
+        questionType, subRound, effectiveRound,
         escapeHtml, formatText, plainText, hasMarkup, answerText, formatNumber, formatBytes,
         validateQuiz, validateQuestion,
         fromQuestionBank,

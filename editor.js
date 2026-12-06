@@ -463,6 +463,14 @@ function roundViewHtml(round) {
                 <small class="hint">D'après le classement à la fin de la manche précédente. En cas d'égalité, une question de départage.</small></div>
             ${orderSegHtml(round, 'Ordre des questions dans chaque thème')}`;
     }
+    if (round.type === 'mixed') {
+        settings += `
+            <div class="f"><span class="f-label">Effet des images à dévoiler</span>
+                <div class="seg">
+                    ${Object.entries(QF.REVEAL_MODES).map(([k, l]) => segBtn('round', round.id, 'settings.revealMode', k, l, st.revealMode, 'str', 'main')).join('')}
+                </div>
+                <small class="hint">Temps de réponse : celui de chaque type, modifiable par question.</small></div>`;
+    }
     if (round.type === 'reveal') {
         settings += `
             <div class="f"><span class="f-label">Effet</span>
@@ -511,8 +519,11 @@ function roundViewHtml(round) {
         list = `${themes || '<p class="empty">Aucun thème. Ajoutez-en un pour commencer.</p>'}
             <button class="btn btn-secondary" data-act="add-theme" data-id="${round.id}">${ICON.plus} Ajouter un thème</button>`;
     } else {
+        const addBtn = round.type === 'mixed'
+            ? `<div class="add-q-types"><span class="f-label">${ICON.plus} Ajouter une question :</span>${QF.MIX_TYPES.map(k => `<button type="button" class="type-chip type-${k}" data-act="add-question" data-id="${round.id}" data-qtype="${k}" title="${esc(TYPES[k].desc)}">${TYPES[k].short}</button>`).join('')}</div>`
+            : `<button class="btn btn-secondary" data-act="add-question" data-id="${round.id}">${ICON.plus} Ajouter une question</button>`;
         list = `<div class="q-list">${round.questions.map((q, i) => questionCardHtml(q, i, round)).join('') || '<p class="empty">Aucune question pour l\'instant.</p>'}</div>
-            <button class="btn btn-secondary" data-act="add-question" data-id="${round.id}">${ICON.plus} Ajouter une question</button>`;
+            ${addBtn}`;
     }
 
     return `
@@ -559,10 +570,12 @@ function questionCardHtml(q, i, round) {
         </article>`;
 }
 
-function questionIssues(q, round) { return QF.validateQuestion(q, round.type, hasImage); }
+function questionIssues(q, round) { return QF.validateQuestion(q, QF.questionType(q, round), hasImage); }
 
 function cardHeadInner(q, i, round) {
     const list = questionIssues(q, round);
+    const mixedChip = round.type === 'mixed' ? `<span class="type-chip q-type-chip type-${q.type}">${TYPES[q.type].short}</span>` : '';
+    round = QF.effectiveRound(round, q);
     const iss = { errors: list.filter(x => x.level === 'error').length, warnings: list.filter(x => x.level === 'warning').length };
     const answer = QF.answerText(q, round.type);
     const pts = QF.questionPoints(q);
@@ -576,7 +589,7 @@ function cardHeadInner(q, i, round) {
         <span class="q-num">${i + 1}</span>
         <span class="diff-pill d${q.difficulty}" title="${QF.DIFFICULTY_LABELS[q.difficulty]}${q.points != null ? ', points libres' : ''}">${pts} pt${pts > 1 ? 's' : ''}${q.points != null ? '*' : ''}</span>
         <span class="q-summary">
-            <span class="q-text">${esc(QF.plainText(q.q)) || '<i>Nouvelle question</i>'}</span>
+            <span class="q-text">${mixedChip}${esc(QF.plainText(q.q)) || '<i>Nouvelle question</i>'}</span>
             ${answer ? `<span class="q-answer">${esc(QF.plainText(answer))}</span>` : ''}
         </span>
         <span class="q-badges">${badges.join('')}</span>
@@ -620,6 +633,7 @@ function segBtn(scope, id, path, value, label, current, kind, refresh) {
 }
 
 function questionFormHtml(q, round) {
+    round = QF.effectiveRound(round, q);
     const type = round.type;
     const t = TYPES[type];
     const B = (path, kind, extra) => bind('question', q.id, path, kind, extra);
@@ -661,6 +675,10 @@ function questionFormHtml(q, round) {
     parts.push(`
         <label class="f f-wide"><span class="f-label">Anecdote / explication <span class="muted">(affichée avec la réponse, facultatif)</span></span>
             <textarea class="input" rows="2" ${B('d')} maxlength="1500">${esc(q.d)}</textarea></label>`);
+
+    parts.push(`
+        <label class="f f-wide"><span class="f-label">Notes de l'animateur <span class="muted">(seulement sur la télécommande, facultatif)</span></span>
+            <textarea class="input" rows="2" ${B('notes')} maxlength="1500" placeholder="ex. Prononciation, précision à ajouter, réponse acceptée à l'oral…">${esc(q.notes || '')}</textarea></label>`);
 
     parts.push(`
         <div class="f"><span class="f-label">Difficulté</span>
@@ -1051,7 +1069,7 @@ function showPreview(qid, reveal = false) {
     if (!found) return;
     const { q, round, theme, list, index } = found;
     previewState = { qid, reveal };
-    const type = round.type;
+    const type = QF.questionType(q, round);
     const pts = QF.questionPoints(q);
     const w = words();
 
@@ -1209,7 +1227,7 @@ const ACTIONS = {
 
     'add-question': el => {
         const round = findRound(el.dataset.id);
-        const q = QF.newQuestion(round.type);
+        const q = round.type === 'mixed' ? QF.newQuestion(el.dataset.qtype, true) : QF.newQuestion(round.type);
         const list = el.dataset.theme ? findTheme(el.dataset.theme).theme.questions : round.questions;
         // On reprend la difficulté de la question précédente : pratique pour saisir à la chaîne
         if (list.length) q.difficulty = list[list.length - 1].difficulty;
@@ -1732,7 +1750,7 @@ async function doExport() {
         // Images allégées pour l'épingle, générées à partir de l'image du plateau
         const tasks = [];
         QF.forEachQuestion(quiz, (q, round) => {
-            if (round.type !== 'image') return;
+            if (QF.questionType(q, round) !== 'image') return;
             q.phoneImg = null;
             if (q.variant === 'pin' && q.img && images.has(q.img)) {
                 tasks.push(phoneImageFor(q.img, q.pin.quality).then(res => {
@@ -1815,16 +1833,18 @@ async function loadLibrary(roundId, files) {
         try {
             const { quiz, images: imgs } = await QF.readQuizZip(file);
             imgs.forEach((blob, path) => images.set(file.name + '|' + path, blob));
-            quiz.rounds.filter(r => r.type === round.type).forEach(r => {
-                if (r.themes) r.themes.forEach(t => t.questions.forEach(q => rows.push({ q, src: file.name, theme: t.name, from: r.title })));
-                else r.questions.forEach(q => rows.push({ q, src: file.name, theme: null, from: r.title }));
+            // Questions compatibles : même type que la manche (manche mixte : tous les types qu'elle accepte)
+            const fits = type => round.type === 'mixed' ? QF.MIX_TYPES.includes(type) : type === round.type;
+            quiz.rounds.forEach(r => {
+                if (r.themes) { if (fits(r.type)) r.themes.forEach(t => t.questions.forEach(q => rows.push({ q, type: r.type, src: file.name, theme: t.name, from: r.title }))); }
+                else r.questions.forEach(q => { const type = QF.questionType(q, r); if (fits(type)) rows.push({ q, type, src: file.name, theme: null, from: r.title }); });
             });
         } catch (e) {
             showToast(`${file.name} : ${e.message}`, 'error');
         }
     }
     if (!rows.length) {
-        showToast(`Aucune question de type « ${TYPES[round.type].label} » dans ce(s) fichier(s).`, 'error');
+        showToast(round.type === 'mixed' ? 'Aucune question compatible dans ce(s) fichier(s).' : `Aucune question de type « ${TYPES[round.type].label} » dans ce(s) fichier(s).`, 'error');
         return;
     }
     // Questions déjà présentes (même texte) : décochées par défaut
@@ -1836,12 +1856,12 @@ async function loadLibrary(roundId, files) {
         <label class="lib-row ${dup ? 'dup' : ''}">
             <input type="checkbox" data-lib="${i}" ${dup ? '' : 'checked'}>
             <span class="lib-text">${esc(QF.plainText(r.q.q)) || '<i>(vide)</i>'}
-                <small>${esc(QF.plainText(QF.answerText(r.q, round.type)))}${r.theme ? ' · thème ' + esc(r.theme) : ''} · ${esc(r.from || r.src)}${dup ? ' · déjà dans la manche' : ''}</small></span>
+                <small>${round.type === 'mixed' ? TYPES[r.type].short + ' · ' : ''}${esc(QF.plainText(QF.answerText(r.q, r.type)))}${r.theme ? ' · thème ' + esc(r.theme) : ''} · ${esc(r.from || r.src)}${dup ? ' · déjà dans la manche' : ''}</small></span>
         </label>`;
     }).join('');
     openModal(`
         <h2>Importer des questions</h2>
-        <p class="muted">${plural(rows.length, 'question')} de type « ${TYPES[round.type].label} » trouvée${rows.length > 1 ? 's' : ''}. Cochez celles à ajouter à « ${esc(round.title)} ».</p>
+        <p class="muted">${plural(rows.length, 'question')} ${round.type === 'mixed' ? 'compatible' + (rows.length > 1 ? 's' : '') : `de type « ${TYPES[round.type].label} »`} trouvée${rows.length > 1 ? 's' : ''}. Cochez celles à ajouter à « ${esc(round.title)} ».</p>
         <div class="lib-tools"><button class="btn btn-ghost btn-xs" onclick="document.querySelectorAll('[data-lib]').forEach(c => c.checked = true)">Tout cocher</button>
             <button class="btn btn-ghost btn-xs" onclick="document.querySelectorAll('[data-lib]').forEach(c => c.checked = false)">Tout décocher</button></div>
         <div class="lib-list">${list}</div>
@@ -1858,7 +1878,9 @@ function importFromLibrary() {
     const picked = [...document.querySelectorAll('[data-lib]:checked')].map(c => library.rows[Number(c.dataset.lib)]);
     let n = 0;
     picked.forEach(r => {
-        const q = QF.normalizeQuestion(QF.clone(r.q), round.type);
+        const raw = QF.clone(r.q);
+        if (round.type === 'mixed') raw.type = r.type;
+        const q = QF.normalizeQuestion(raw, round.type);
         q.id = QF.uid('q');
         // Images et sons : copiés sous un nouveau nom (pas de collision avec ceux du quiz)
         ['img', 'imgAnswer', 'phoneImg', 'media'].forEach(field => {
@@ -1897,17 +1919,18 @@ function printQuiz(withAnswers) {
     const blocks = quiz.rounds.map((round, ri) => {
         const t = TYPES[round.type];
         const qHtml = (q, i) => {
+            const qt = QF.questionType(q, round);
             let extra = '';
-            if (round.type === 'qcm') extra = `<ol class="pr-choices" type="A">${q.choices.filter(c => c.text.trim()).map(c => `<li class="${withAnswers && c.correct ? 'ok' : ''}">${esc(c.text)}</li>`).join('')}</ol>`;
-            if (round.type === 'order') extra = `<p class="pr-items">${esc(q.items.filter(s => s.trim()).slice().sort().join(' · '))}</p>`;
-            if (round.type === 'match') extra = `<p class="pr-items">${esc(q.pairs.map(p => p.left).filter(Boolean).join(' · '))} ⟷ ${esc(q.pairs.map(p => p.right).filter(Boolean).slice().sort().join(' · '))}</p>`;
+            if (qt === 'qcm') extra = `<ol class="pr-choices" type="A">${q.choices.filter(c => c.text.trim()).map(c => `<li class="${withAnswers && c.correct ? 'ok' : ''}">${esc(c.text)}</li>`).join('')}</ol>`;
+            if (qt === 'order') extra = `<p class="pr-items">${esc(q.items.filter(s => s.trim()).slice().sort().join(' · '))}</p>`;
+            if (qt === 'match') extra = `<p class="pr-items">${esc(q.pairs.map(p => p.left).filter(Boolean).join(' · '))} ⟷ ${esc(q.pairs.map(p => p.right).filter(Boolean).slice().sort().join(' · '))}</p>`;
             const pts = QF.questionPoints(q);
-            const ans = round.type === 'image' && q.variant === 'grid'
+            const ans = qt === 'image' && q.variant === 'grid'
                 ? 'Case(s) ' + q.grid.cells.map(i => cellLabel(i, q.grid.cols)).join(', ') + (q.a ? ' · ' + q.a : '')
-                : QF.answerText(q, round.type);
+                : QF.answerText(q, qt);
             return `
                 <li class="pr-q">
-                    <div class="pr-head"><span>${TYPES[round.type].plainText ? esc(q.q) : QF.formatText(q.q)}</span><small>${pts} pt${pts > 1 ? 's' : ''}</small></div>
+                    <div class="pr-head"><span>${TYPES[qt].plainText ? esc(q.q) : QF.formatText(q.q)}</span><small>${round.type === 'mixed' ? TYPES[qt].short + ' · ' : ''}${pts} pt${pts > 1 ? 's' : ''}</small></div>
                     ${extra}
                     ${withAnswers ? `<p class="pr-a"><b>Réponse :</b> ${esc(ans) || '—'}${q.d ? `<br><span class="pr-d">${QF.formatText(q.d)}</span>` : ''}</p>` : '<div class="pr-blank"></div>'}
                 </li>`;

@@ -114,6 +114,13 @@ code { font-size: 0.85em; background: var(--ink); padding: 0.05em 0.35em; border
 .type-match { background: #A9E5D9; color: #0B3A31; }
 .type-text { background: #F2B6C9; color: #3F0F20; }
 .type-reveal { background: #C9D2F2; color: #121B3F; }
+.type-mixed { background: linear-gradient(90deg, #FFDE3B, #F2A39A 50%, #8FC8F2); color: var(--navy); }
+/* Manche mixte : boutons « Ajouter une question » par type */
+.add-q-types { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.6rem; }
+.add-q-types .f-label { margin: 0 0.3rem 0 0; }
+.add-q-types .type-chip { cursor: pointer; border: 0; font: inherit; font-size: 0.72rem; font-weight: 700; padding: 0.45em 0.8em; }
+.add-q-types .type-chip:hover, .add-q-types .type-chip:focus-visible { filter: brightness(1.08); outline: 2px solid var(--cream); outline-offset: 2px; }
+.q-type-chip { margin-right: 0.3rem; }
 
 /* ---------- Panneaux ---------- */
 .panel {

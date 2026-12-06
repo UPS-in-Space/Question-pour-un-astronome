@@ -19,7 +19,9 @@ body {
 .header-hidden { opacity: 0; transform: translateY(-30px); pointer-events: none; }
 .logo { height: clamp(44px, 5vw, 72px); width: auto; }
 
-.scoreboard { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.6rem; max-width: 78vw; }
+.scoreboard { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.6rem; max-width: 78vw; flex: 1; }
+/* Logo de l'association : en haut à droite, en miroir du logo du jeu */
+.assoc-head-logo { flex: none; max-width: 14vw; object-fit: contain; }
 .team-score {
     display: flex; align-items: center; gap: 0.7rem;
     padding: 0.5rem 1rem 0.45rem;
@@ -192,7 +194,16 @@ h3 { font-size: 1.6rem; }
 .answer-main { font-family: var(--font-title); color: var(--sun); font-size: 1.5em; line-height: 1.1; }
 .answer-desc { font-size: 0.62em; color: #D8D7E8; margin-top: 1rem; line-height: 1.45; }
 
-.btn-reveal-container { display: flex; justify-content: center; width: 100%; }
+.btn-reveal-container { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 0.8rem; width: 100%; }
+.btn-discard { font-size: 0.85rem; opacity: 0.8; }
+.link-inline { border: 0; background: none; padding: 0 0.2em; font: inherit; color: var(--sun); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.conn-test-list { list-style: none; padding: 0; margin: 0.8rem 0 0; display: grid; gap: 0.6rem; }
+.conn-test-list li { display: grid; gap: 0.15rem; padding: 0.6rem 0.8rem; border-radius: var(--radius); background: var(--surface-2); }
+.conn-test-list li.ok strong { color: var(--ok); }
+.conn-test-list li.ko strong { color: var(--ko); }
+.conn-test-list li.na strong { color: var(--muted); }
+.conn-test-list span { font-size: 0.85rem; color: var(--slate-light); }
+.btn-discard:hover, .btn-discard.arming { opacity: 1; }
 .team-controls { display: flex; justify-content: center; gap: 1rem; margin-top: 1rem; }
 
 .correct-flash { animation: flashOk 0.4s ease-out forwards !important; pointer-events: none; }
@@ -616,6 +627,7 @@ body.practice { padding-top: 2.6rem; }
 
 /* --- Son / vidéo d'une question --- */
 .q-media { display: block; margin: 0 auto 1rem; }
+.media-play-btn { display: block; margin: -0.4rem auto 1rem; font-size: 1.4rem; padding: 0.7rem 2.2rem; box-shadow: 0 0 0 4px rgba(255,222,59,0.35); }
 .q-video { max-width: min(100%, 960px); max-height: 50vh; border-radius: var(--radius); background: #000; }
 .q-audio { display: flex; align-items: center; justify-content: center; gap: 1rem; }
 .q-audio-icon { font-size: 2.2rem; }

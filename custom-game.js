@@ -24,8 +24,12 @@ const QF_ = () => window.QuizFormat;
 const SIM_TYPES = ['qcm', 'truefalse', 'estimate', 'image', 'order', 'match', 'text'];
 const CHOICE_LETTERS_ = ['A', 'B', 'C', 'D'];
 
+// Manche en cours. Dans une manche mixte, c'est le « segment » en cours : une suite de questions
+// consécutives du même type, jouée comme une manche de ce type (voir beginCustomRound).
 function currentRound() {
-    return customGame && customGame.roundIndex >= 0 ? customGame.quiz.rounds[customGame.roundIndex] || null : null;
+    if (!customGame || customGame.roundIndex < 0) return null;
+    const seg = customGame.segments && customGame.segments[customGame.segIndex];
+    return seg || customGame.quiz.rounds[customGame.roundIndex] || null;
 }
 
 function customWords() {
@@ -230,6 +234,12 @@ function roundHowTo(r) {
         case 'match': return `${w.Each} associe les éléments deux à deux sur son téléphone.`;
         case 'text': return `${w.Each} tape sa réponse sur son téléphone. Les petites fautes sont pardonnées.`;
         case 'reveal': return `L'image devient nette petit à petit : le premier qui buzze répond.`;
+        case 'mixed': {
+            const QF = QF_();
+            const types = [...new Set(r.questions.map(q => QF.questionType(q, r)))];
+            const phone = types.some(t => !QF.TYPES[t].buzzer), buzz = types.some(t => QF.TYPES[t].buzzer);
+            return `Un peu de tout (${types.map(t => QF.TYPES[t].short).join(', ')}) : ${buzz && phone ? `selon la question, on buzze ou ${w.each} répond sur son téléphone` : buzz ? 'le premier qui buzze répond' : `${w.each} répond sur son téléphone`}.`;
+        }
     }
     return '';
 }
@@ -237,7 +247,7 @@ function roundHowTo(r) {
 function customRulesHtml() {
     const quiz = customGame.quiz;
     const settings = readSettings();
-    const hasBuzzer = quiz.rounds.some(r => QF_().TYPES[r.type].buzzer);
+    const hasBuzzer = quiz.rounds.some(r => r.type === 'mixed' ? r.questions.some(q => QF_().TYPES[QF_().questionType(q, r)].buzzer) : QF_().TYPES[r.type].buzzer);
     const cards = quiz.rounds.map((r, i) => `
         <article class="rule-card">
             <span class="rule-num">${i + 1}</span>
@@ -273,6 +283,7 @@ function toLegacy(q, round) {
         q: plain ? QF.plainText(q.q) : QF.formatText(q.q),   // Texte progressif : texte brut, échappé lettre par lettre
         a: escapeHtml(q.a),
         d: QF.formatText(q.d),
+        notes: q.notes ? QF.formatText(q.notes) : '',
         pts: QF.questionPoints(q),
         img: q.img || null,
         imgAnswer: q.imgAnswer || null,
@@ -288,6 +299,8 @@ function startCustomRound(index) {
     const rounds = customGame.quiz.rounds;
     if (index >= rounds.length) { preparePodiumTransition(); return; }
     customGame.roundIndex = index;
+    customGame.segments = null;
+    customGame.segIndex = 0;
     const r = rounds[index];
     currentScreen = 'c_intro';
     currentPhase = 'c_intro';
@@ -307,6 +320,25 @@ function startCustomRound(index) {
 
 function beginCustomRound() {
     if (!customGame || currentScreen !== 'c_intro') return;
+    const QF = QF_();
+    const base = customGame.quiz.rounds[customGame.roundIndex];
+    if (base && base.type === 'mixed') {
+        // Manche mixte : questions regroupées en segments consécutifs du même type, enchaînés sans transition
+        const segments = [];
+        QF.orderQuestions(base.questions, base).forEach(q => {
+            const type = QF.questionType(q, base);
+            const last = segments[segments.length - 1];
+            if (last && last.type === type) last.questions.push(q);
+            else segments.push(Object.assign(QF.subRound(base, type), { questions: [q], draw: { mode: 'all', count: 1, order: 'fixed' } }));
+        });
+        customGame.segments = segments;
+        customGame.segIndex = 0;
+        if (!segments.length) { customGame.segments = null; roundEndScreen(); return; }
+    }
+    playCurrentRound();
+}
+
+function playCurrentRound() {
     const r = currentRound();
     const QF = QF_();
     if (!QUESTIONS) QUESTIONS = { phase1: [], phase2: {}, phase3: [] };
@@ -339,6 +371,12 @@ function beginCustomRound() {
 
 // Fin d'une manche : écran de transition vers la suivante (ou la fin du jeu)
 function roundEndScreen(lead) {
+    // Manche mixte : on passe au segment suivant sans écran de transition
+    if (customGame.segments && customGame.segIndex < customGame.segments.length - 1) {
+        customGame.segIndex++;
+        playCurrentRound();
+        return;
+    }
     const rounds = customGame.quiz.rounds;
     const r = currentRound();
     const last = customGame.roundIndex >= rounds.length - 1;
@@ -377,7 +415,7 @@ function customThemeBank(cat) {
 // Départage : questions des manches à buzzer pas encore posées
 function customTiebreakPool(used) {
     const pool = [];
-    QF_().forEachQuestion(customGame.quiz, (q, r) => { if (QF_().TYPES[r.type].buzzer) pool.push(toLegacy(q, r)); });
+    QF_().forEachQuestion(customGame.quiz, (q, r) => { if (QF_().TYPES[QF_().questionType(q, r)].buzzer) pool.push(toLegacy(q, QF_().effectiveRound(r, q))); });
     return pool.filter(q => !used.has(q.q));
 }
 
@@ -927,7 +965,8 @@ function simMasterInfo() {
             : null,
         q: QF_().formatText(sim.q.q),
         a: escapeHtml(simAnswerText()) + (sim.results ? '' : ` <small>(${answered} / ${teams.length} réponse${answered > 1 ? 's' : ''}${sim.closed ? ', closes' : ''})</small>`),
-        d: QF_().formatText(sim.q.d)
+        d: QF_().formatText(sim.q.d),
+        notes: sim.q.notes ? QF_().formatText(sim.q.notes) : ''
     };
 }
 

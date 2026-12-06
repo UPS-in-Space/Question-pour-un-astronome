@@ -24,8 +24,22 @@ const Sfx = (() => {
         return ctx;
     }
 
-    // Débloque l'audio au premier geste de l'utilisateur
-    ['pointerdown', 'keydown'].forEach(t => window.addEventListener(t, () => { if (enabled) audio(); }, { capture: true, passive: true }));
+    // Débloque l'audio au premier geste de l'utilisateur. iOS (Safari) exige en plus qu'un son
+    // parte pendant le geste lui-même (touchend) : on joue un son muet d'un échantillon.
+    let unlocked = false;
+    function unlock() {
+        if (!enabled) return;
+        const a = audio();
+        if (!a || unlocked) return;
+        try {
+            const src = a.createBufferSource();
+            src.buffer = a.createBuffer(1, 1, 22050);
+            src.connect(a.destination);
+            src.start(0);
+            if (a.state === 'running') unlocked = true;
+        } catch (e) { }
+    }
+    ['pointerdown', 'touchend', 'keydown', 'click'].forEach(t => window.addEventListener(t, unlock, { capture: true, passive: true }));
 
     // Une note : fréquence (Hz), début (s après maintenant), durée (s), forme, volume, glissando
     function tone(f, start, dur, type = 'sine', gain = 0.25, slideTo = null) {

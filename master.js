@@ -61,20 +61,22 @@ function startMaster(code, pin){
                 client.stop(); client = null;
                 storageRemove(MASTER_SESSION_KEY);
                 showMasterScreen(false);
-                setStatusMsg("Code télécommande incorrect.");
+                setStatusMsg(data.locked ? `Trop d'essais : réessayez dans ${data.locked} s.` : "Code télécommande incorrect.");
             } else if (data.type === 'sync') updateMasterUI(data);
             else if (data.type === 'master_img' && typeof data.key === 'string' && typeof data.data === 'string' && data.data.startsWith('data:image/')) {
                 thumbCache.set(data.key, data.data);
                 if (lastSync) updateMasterUI(lastSync);
             }
         },
-        onStatus: (status) => {
+        onStatus: (status, attempt) => {
             const dot = document.getElementById('conn-status');
             dot.dataset.status = status;
-            const titles = { 'connected': 'Connecté', 'connecting': 'Connexion…', 'reconnecting': 'Reconnexion…', 'waiting-host': 'Salon introuvable', 'error': 'Navigateur non compatible' };
+            const titles = { 'connected': 'Connecté', 'connecting': 'Connexion…', 'reconnecting': 'Reconnexion…', 'waiting-host': 'Salon introuvable', 'offline': 'Pas de réseau', 'error': 'Navigateur non compatible' };
             dot.title = titles[status] || status;
             const labels = { 'connecting': 'Connexion en cours…', 'reconnecting': 'Reconnexion…', 'waiting-host': "Salon introuvable, nouvel essai…", 'error': 'Navigateur non compatible.' };
-            if (labels[status]) setStatusMsg(labels[status]);
+            const help = connectionHelp(status, attempt);
+            if (help) setStatusMsg(help);
+            else if (labels[status]) setStatusMsg(labels[status]);
         }
     });
     client.start();
@@ -100,6 +102,21 @@ function sendScoreCmd(teamName, delta) {
     if(client && client.send({type:'master_cmd', action:'updateScore', teamName: teamName, delta: delta})) {
         if(navigator.vibrate) navigator.vibrate(30);
     }
+}
+
+// Passer une question ratée : deux appuis (le second dans les 4 secondes)
+let discardArmedAt = 0;
+function requestDiscard(){
+    const btn = document.getElementById('btn-discard');
+    if (Date.now() - discardArmedAt < 4000) {
+        discardArmedAt = 0;
+        btn.textContent = 'Passer la question'; btn.classList.remove('arming');
+        sendCmd('discard');
+        return;
+    }
+    discardArmedAt = Date.now();
+    btn.textContent = 'Confirmer : passer ?'; btn.classList.add('arming');
+    setTimeout(() => { if (Date.now() - discardArmedAt >= 3900) { btn.textContent = 'Passer la question'; btn.classList.remove('arming'); } }, 4000);
 }
 
 function requestSkip(){
@@ -274,6 +291,11 @@ function updateMasterUI(data){
         descBox.style.display='none'; descText.innerHTML='';
     }
 
+    // Notes privées de l'animateur (quiz personnalisé), visibles dès l'affichage de la question
+    const notesBox = document.getElementById('host-notes');
+    notesBox.hidden = !data.hostNotes;
+    document.getElementById('host-notes-text').innerHTML = data.hostNotes || '';
+
     // Rafraîchir la liste des scores dans la pop-up
     renderScoreList(data.teamsList);
 
@@ -299,7 +321,9 @@ function updateMasterUI(data){
     document.getElementById('btn-undo-overlay').style.display = data.canUndo ? 'inline-flex' : 'none';
     const showOpenNow = !!data.reading;
     document.getElementById('btn-open-now').style.display = showOpenNow ? 'inline-flex' : 'none';
-    document.getElementById('ctrl-extra').style.display = (showTimerBtn || data.canUndo || showOpenNow) && !transitionAction ? 'flex' : 'none';
+    const showDiscard = !!data.canDiscard && !data.buzzedTeam;
+    document.getElementById('btn-discard').style.display = showDiscard ? 'inline-flex' : 'none';
+    document.getElementById('ctrl-extra').style.display = (showTimerBtn || data.canUndo || showOpenNow || showDiscard) && !transitionAction ? 'flex' : 'none';
 
     if (data.buzzedTeam) {
         document.getElementById('buzz-overlay').style.display='flex';

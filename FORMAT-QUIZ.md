@@ -50,7 +50,7 @@ mon-quiz.quiz.zip
 ```jsonc
 {
   "id": "r8f2k1x",
-  "type": "buzzer",          // buzzer | carte | progressive | reveal | qcm | truefalse | estimate | image | order | match | text
+  "type": "buzzer",          // buzzer | carte | progressive | reveal | qcm | truefalse | estimate | image | order | match | text | mixed
   "title": "Qualifications",
   "intro": "Texte affiché avant la manche",
   "draw": { "mode": "all", "count": 10, "order": "fixed" },
@@ -74,11 +74,28 @@ mon-quiz.quiz.zip
 | `match`       | `duration` (s)                                      | `questions`    |
 | `text`        | `duration` (s)                                      | `questions`    |
 | `reveal`      | `duration` (s, durée du dévoilement), `revealMode` (`blur` par défaut, `zoom`) | `questions` |
+| `mixed`       | `speedBonus`, `shuffleChoices`, `revealMode` (appliqués aux questions du type concerné) | `questions`, chacune avec son `type` |
 
 `QuizFormat.orderQuestions(liste, manche)` donne les questions dans l'ordre de jeu (tirage, puis ordre), et
 `QuizFormat.choiceOrder(question, manche)` l'ordre d'affichage des propositions d'un QCM.
 
 `reveal` (image qui se dévoile) se joue au buzzer comme `buzzer` ; `img` est obligatoire. L'image est nette à la fin de `duration`.
+
+**Manche mixte (`mixed`)** : chaque question porte en plus un champ `"type"` parmi `buzzer`, `reveal`, `qcm`, `truefalse`,
+`estimate`, `image`, `order`, `match`, `text` (`carte` et `progressive` sont exclus ; type absent ou inconnu = `buzzer`).
+Les champs de la question sont ceux de son type. Pendant la partie, les questions consécutives d'un même type forment
+un « segment » joué comme une manche de ce type, sans écran « Manche terminée » entre deux segments.
+`QuizFormat.questionType(question, manche)` donne le type effectif d'une question, et
+`QuizFormat.effectiveRound(manche, question)` la manche équivalente (type et réglages) pour la jouer ou la vérifier.
+Dans les autres manches, un champ `type` sur une question est ignoré et retiré.
+
+```jsonc
+{ "type": "mixed", "title": "Un peu de tout", "settings": { "speedBonus": true, "shuffleChoices": false, "revealMode": "blur" },
+  "questions": [
+    { "type": "qcm", "q": "Planète rouge ?", "choices": [ { "text": "Mars", "correct": true }, { "text": "Vénus", "correct": false } ] },
+    { "type": "buzzer", "q": "Satellite de la Terre ?", "a": "La Lune" }
+  ] }
+```
 
 `speedBonus` : une bonne réponse rapporte de 100 % des points (immédiate) à 50 % (à la fin de `duration`), arrondi, au moins 1.
 La durée d'une question (`duration` de la question) remplace celle de la manche.
@@ -96,6 +113,7 @@ Le **tirage équilibré** fonctionne comme dans le jeu actuel (`QuizFormat.drawQ
   "q": "Quelle est la plus grosse **planète** ?",  // mini-balisage : **gras**, *italique*, retour à la ligne
   "a": "Jupiter",            // réponse attendue (buzzer, carte, progressive ; facultative pour image)
   "d": "Anecdote…",          // affichée avec la réponse
+  "notes": "",               // notes privées de l'animateur : seulement sur la télécommande, jamais à l'écran ni sur les téléphones
   "difficulty": 1,           // 1 facile, 2 moyenne, 3 difficile
   "points": null,            // points libres ; null = points = difficulté
   "img": null,               // image de la question (écran principal)

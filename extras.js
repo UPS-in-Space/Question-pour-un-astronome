@@ -48,7 +48,7 @@ let bonusKey = null;
 
 function questionKey() {
     if (!['p1', 'p2_q', 'p3_q', 'sim_q'].includes(currentScreen)) return null;
-    return [currentScreen, customGame ? customGame.roundIndex : '', activeCategory, currentQuestionIndex].join('|');
+    return [currentScreen, customGame ? customGame.roundIndex + '.' + (customGame.segIndex || 0) : '', activeCategory, currentQuestionIndex].join('|');
 }
 
 function isBonusQuestion() { const k = questionKey(); return !!k && bonusKey === k; }
@@ -499,9 +499,30 @@ function mediaHtml(src) {
 function toggleQuestionMedia() {
     const m = document.querySelector('#main-content video, #main-content audio');
     if (!m) return;
-    if (m.paused) m.play().catch(() => { });
+    if (m.paused) playMediaOrAsk(m);
     else m.pause();
 }
+
+// Lecture refusée par le navigateur (lancée depuis la télécommande, sans clic sur l'écran) :
+// un grand bouton « ▶ Lire » s'affiche sur l'écran de jeu, un clic suffit.
+function playMediaOrAsk(m) {
+    const p = m.play();
+    if (!p || !p.catch) return;
+    p.then(() => removeMediaPlayButton()).catch(err => {
+        if (!err || err.name !== 'NotAllowedError') return;
+        removeMediaPlayButton();
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = 'media-play-btn';
+        btn.className = 'btn btn-primary media-play-btn';
+        btn.innerText = '▶ Lire';
+        btn.onclick = () => { removeMediaPlayButton(); m.play().catch(() => { }); };
+        const host = m.closest('.q-media') || m;
+        host.insertAdjacentElement('afterend', btn);
+        showToast("Le navigateur bloque la lecture : cliquez sur « ▶ Lire » sur l'écran.");
+    });
+}
+function removeMediaPlayButton() { const b = document.getElementById('media-play-btn'); if (b) b.remove(); }
 
 // ---------------------------------------------------------------------------
 // ENTRAÎNEMENT : les équipes fictives choisissent leur thème toutes seules

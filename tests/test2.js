@@ -1,0 +1,33 @@
+const http=require('http'),fs=require('fs'),path=require('path');const {chromium}=require('playwright-core');
+const ROOT=process.argv[2]||path.join(__dirname,'..'),PORT=5598;const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.woff2':'font/woff2'};
+const server=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]);if(p==='/')p='/index.html';const f=path.join(ROOT,p);fs.readFile(f,(e,d)=>{if(e){r.writeHead(404);return r.end()}r.writeHead(200,{'Content-Type':types[path.extname(f)]||'application/octet-stream'});r.end(d)})}).listen(PORT);
+const B=`http://localhost:${PORT}`,sleep=ms=>new Promise(r=>setTimeout(r,ms));let fail=0;const check=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fail++};
+async function waitFor(fn,t=20000){const t0=Date.now();while(Date.now()-t0<t){try{if(await fn())return true}catch(e){}await sleep(250)}return false}
+(async()=>{const br=await chromium.launch({channel:process.env.QPA_BROWSER||'msedge',headless:true});const errs=[];
+const mk=async n=>{const ctx=await br.newContext();const page=await ctx.newPage();page.on('pageerror',e=>errs.push(n+': '+e.message));page.on('dialog',d=>d.accept());return {ctx,page}};
+const h=await mk('host');await h.page.goto(B+'/index.html');await h.page.click('text=Démarrer');
+await waitFor(()=>h.page.evaluate(()=>peer&&peer.open));const code=await h.page.evaluate(()=>roomCode);
+const join=async(l,t)=>{const p=await mk(l);await p.page.goto(`${B}/buzzer.html?code=${code}`);await p.page.fill('#team-input',t);await p.page.click('#btn-connect');await waitFor(()=>p.page.isVisible('#buzzer-screen'));return p};
+const a=await join('A','Alpha'),b=await join('B','Beta');
+await h.page.evaluate(()=>{phase2OrderMode='highestFirst';goToRules();startPhase1();addPoints('Alpha',3);currentQuestionIndex=999;startPhase2Categories();});
+check(await waitFor(async()=>(await b.page.textContent('#status-text')).includes('choisit')),'other phones told who chooses');
+await sleep(1500);
+await h.page.evaluate(()=>selectCategory(Object.keys(QUESTIONS.phase2)[0],phase2Order[0]));
+check(await waitFor(async()=>(await a.page.getAttribute('#big-buzzer','class'))==='buzzer-winner'),'active team (Alpha, 1st) shown PARLEZ');
+check(await waitFor(async()=>(await b.page.textContent('#status-text')).includes('Alpha a la main')),'other team told who answers');
+// reload host mid p2_q
+await h.page.reload();await h.page.click('text=Reprendre la partie');
+check(await waitFor(()=>h.page.evaluate(()=>currentScreen==='p2_q'&&Object.keys(connections).length===2),40000),'resumed in phase 2 question with both phones');
+check(await waitFor(async()=>(await a.page.getAttribute('#big-buzzer','class'))==='buzzer-winner'),'active team state restored after resume');
+await h.page.click('text=Mauvaise réponse');
+check(await waitFor(async()=>(await b.page.getAttribute('#big-buzzer','class'))==='buzzer-ready'),'steal opened for Beta');
+check(await waitFor(async()=>(await a.page.getAttribute('#big-buzzer','class'))==='buzzer-locked'),'Alpha blocked after wrong answer');
+await b.page.dispatchEvent('#big-buzzer','mousedown');
+check(await waitFor(()=>h.page.evaluate(()=>currentBuzzedTeam==='Beta')),'Beta steal buzz registered');
+await h.page.evaluate(()=>resolveBuzz(true));
+check(await h.page.evaluate(()=>getTeam('Beta').score>0),'Beta got steal points');
+await h.page.evaluate(()=>{currentScreen='pre_podium';showPodium();});
+check(await waitFor(()=>a.page.isVisible('#podium-screen')),'podium shown on phone A');
+await a.page.reload();
+check(await waitFor(()=>a.page.isVisible('#podium-screen')),'podium re-shown after phone reload');
+console.log('Page errors:',errs.length?errs:'none');console.log(fail?fail+' FAILURE(S)':'ALL PASSED');await br.close();server.close();process.exit(fail?1:0)})().catch(e=>{console.error(e);process.exit(2)});

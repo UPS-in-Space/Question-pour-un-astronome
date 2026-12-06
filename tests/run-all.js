@@ -1,0 +1,25 @@
+// Lance tous les tests de bout en bout, l'un après l'autre : npm test (depuis le dossier tests/)
+// Quelques fichiers seulement : node run-all.js test13.js test14.js
+// Autre navigateur : QPA_BROWSER=chrome npm test
+// Captures d'écran et fichiers produits : tests/output/ (ignoré par git)
+const { spawnSync } = require('child_process');
+const fs = require('fs'), path = require('path');
+
+const OUT = path.join(__dirname, 'output');
+fs.mkdirSync(OUT, { recursive: true });
+const only = process.argv.slice(2);
+const files = ['test.js', ...Array.from({ length: 13 }, (_, i) => `test${i + 2}.js`), 'fit.js', 'phones.js']
+    .filter(f => !only.length || only.includes(f));
+
+const results = [];
+for (const f of files) {
+    const t0 = Date.now();
+    console.log(`\n=== ${f} ===`);
+    const r = spawnSync(process.execPath, [path.join(__dirname, f), path.join(__dirname, '..')], { cwd: OUT, stdio: 'inherit', timeout: 10 * 60000 });
+    results.push({ f, ok: r.status === 0, s: Math.round((Date.now() - t0) / 1000) });
+}
+console.log('\n=== Résumé ===');
+results.forEach(r => console.log(`${r.ok ? 'OK   ' : 'ÉCHEC'} ${r.f} (${r.s} s)`));
+const failed = results.filter(r => !r.ok).length;
+console.log(failed ? `\n${failed} fichier(s) en échec` : '\nTout est vert.');
+process.exit(failed ? 1 : 0);

@@ -1,7 +1,11 @@
 # Serveurs TURN : configuration sécurisée
 
 Le jeu ne contient plus aucun identifiant TURN en clair. Il récupère les serveurs au
-lancement depuis l'adresse indiquée dans [`../turn-config.js`](../turn-config.js).
+lancement depuis l'adresse indiquée dans [`../config/asso.js`](../config/asso.js) (`turnCredentialsUrl`),
+ou, si elle est vide, dans [`../turn-config.js`](../turn-config.js) (`TURN_CREDENTIALS_URL`).
+Les deux fichiers sont publics : on n'y met qu'une **adresse**, jamais une clé.
+
+Pour vérifier le tout : écran de jeu → **Démarrer** → lien **Tester la connexion**.
 
 ## 1. Supprimer les anciens identifiants (indispensable)
 
@@ -35,7 +39,7 @@ La clé reste chez Cloudflare, jamais dans le dépôt.
    - `ALLOWED_ORIGINS` (Text) : `https://loxuskingstar.github.io` (ajouter
      `,http://localhost:5500` pour tester en local)
 4. Copier l'URL du Worker (`https://astro-turn.<compte>.workers.dev`) dans
-   `TURN_CREDENTIALS_URL` de `turn-config.js`, puis publier le site.
+   `turnCredentialsUrl` de `config/asso.js` (ou `TURN_CREDENTIALS_URL` de `turn-config.js`), puis publier le site.
 
 Vérification : ouvrir l'URL du Worker directement dans le navigateur doit répondre
 `Forbidden` (normal, l'origine n'est pas le site du jeu). Depuis le jeu, la console
@@ -53,7 +57,7 @@ Même principe que le Worker, avec [`turn-credentials.php`](turn-credentials.php
    script) avec le nom de l'application Metered, la clé API et l'adresse du site du jeu.
 3. Indiquer son chemin dans le script (`$secretsFile`) ou dans la variable d'environnement
    `QPA_TURN_SECRETS`.
-4. Mettre l'adresse du script dans `TURN_CREDENTIALS_URL` de `turn-config.js`.
+4. Mettre l'adresse du script dans `turnCredentialsUrl` de `config/asso.js` (ou `TURN_CREDENTIALS_URL` de `turn-config.js`).
 
 Vérification : ouvrir l'adresse du script dans le navigateur doit répondre `Forbidden`.
 La réponse de Metered est gardée 5 minutes en cache sur le serveur.
