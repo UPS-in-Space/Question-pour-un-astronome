@@ -211,6 +211,10 @@ function handleNetworkData(conn, data) {
             // Quiz personnalisé : réponse à une question simultanée (QCM, estimation, image…)
             if (conn._teamName && connections[conn._teamName] === conn && typeof onSimAnswer === 'function') onSimAnswer(conn._teamName, data);
             break;
+        case 'draft':
+            // Sélection pas encore validée : gardée si le temps se termine avant « Valider »
+            if (conn._teamName && connections[conn._teamName] === conn && typeof onSimDraft === 'function') onSimDraft(conn._teamName, data);
+            break;
         case 'joker':
             // Joker utilisé depuis le téléphone (50/50 ou deuxième chance)
             if (conn._teamName && connections[conn._teamName] === conn && typeof onJokerRequest === 'function') onJokerRequest(conn._teamName, data);

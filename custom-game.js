@@ -736,6 +736,24 @@ function onSimAnswer(teamName, data) {
     if (players.length && players.every(t => simAnswerDone(t.name))) closeSimAnswers();
 }
 
+// Sélection en cours sur un téléphone (pas encore validée). À la fin du temps, elle compte comme réponse.
+function onSimDraft(teamName, data) {
+    if (!sim || sim.closed || sim.results || sim.type === 'rafale' || !getTeam(teamName) || !data || data.qid !== sim.qid || sim.answers[teamName]) return;
+    if (!sim.drafts) sim.drafts = {};
+    const value = data.value == null ? undefined : checkSimValue(data.value);
+    if (value === undefined) delete sim.drafts[teamName];
+    else sim.drafts[teamName] = value;
+}
+
+// Fin de la question : les sélections non validées deviennent des réponses (temps compté en entier, sans bonus de rapidité)
+function applySimDrafts() {
+    if (!sim || !sim.drafts) return;
+    Object.entries(sim.drafts).forEach(([t, value]) => {
+        if (!sim.answers[t] && getTeam(t)) sim.answers[t] = { value, elapsed: sim.durationMs, auto: true };
+    });
+    sim.drafts = null;
+}
+
 function checkSimValue(v) {
     const q = sim.q;
     switch (sim.type) {
@@ -776,9 +794,11 @@ function checkSimValue(v) {
 // Fin du temps, ou tout le monde a répondu
 function closeSimAnswers() {
     if (!sim || sim.closed) return;
+    applySimDrafts();
     sim.closed = true;
     isQuestionActive = false;
     if (qTimer.running) stopQuestionTimer();
+    saveGameState();
     updateSimStatus();
     Object.keys(connections).forEach(sendStateTo);
     syncMaster();
@@ -890,7 +910,8 @@ function simMessageFor(teamName) {
         type: 'ask', qid: sim.qid, kind: sim.type,
         question: QF_().plainText(q.q).slice(0, 280),
         closed: sim.closed,
-        answered: mine && simAnswerDone(teamName) ? simValueLabel(mine.value) : null
+        answered: mine && simAnswerDone(teamName) ? simValueLabel(mine.value) : null,
+        auto: !!(mine && mine.auto)
     };
     if (sim.kind !== sim.type) msg.label = SIM_LABELS[sim.kind];
     if (sim.kind === 'timeline') {

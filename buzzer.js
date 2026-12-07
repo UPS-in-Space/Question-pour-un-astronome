@@ -9,7 +9,16 @@ let sendingTimer = null;
 let selectedTheme = null;   // Thème touché, pas encore validé
 let themeSending = false;
 // Quiz personnalisé, écran de réponse (key : ce qui est affiché, pour ne pas tout redessiner à chaque message identique)
-let askState = { key: null, qid: null, kind: null, value: null, sending: false, zoom: 1, sendTimer: null };
+let askState = { key: null, qid: null, kind: null, value: null, sending: false, zoom: 1, sendTimer: null, draftTimer: null };
+
+// Sélection pas encore validée : envoyée à l'écran (sans compter comme réponse), pour être prise en compte
+// si le temps se termine avant « Valider ». null = plus rien de sélectionné.
+function askDraft(value) {
+    if (!client || askState.qid == null || askState.sending) return;
+    clearTimeout(askState.draftTimer);
+    const qid = askState.qid;
+    askState.draftTimer = setTimeout(() => { if (askState.qid === qid && !askState.sending) client.send({ type: 'draft', qid, value }); }, 120);
+}
 
 // Fonctions activées par l'écran de jeu (réactions, jokers)
 let features = { reactions: false, jokers: false };
@@ -619,7 +628,8 @@ function renderAsk(data) {
 
     if (status === 'answered') {
         body.className += ' ask-done';
-        body.append(askEl('div', 'ask-check', '✓'), askEl('strong', null, 'Réponse envoyée'), askEl('span', 'ask-mine', String(data.answered)), askEl('p', 'ask-note', 'Regardez l\'écran pour la suite.'));
+        body.append(askEl('div', 'ask-check', '✓'), askEl('strong', null, data.auto ? 'Réponse prise en compte' : 'Réponse envoyée'), askEl('span', 'ask-mine', String(data.answered)),
+            askEl('p', 'ask-note', data.auto ? 'Temps écoulé : votre sélection a été gardée. Regardez l\'écran pour la suite.' : 'Regardez l\'écran pour la suite.'));
         return;
     }
     if (status === 'closed') {
@@ -688,7 +698,7 @@ function renderAsk(data) {
             const n = t === '' ? NaN : Number(t);
             return Number.isFinite(n) ? n : null;
         };
-        input.addEventListener('input', () => { btn.disabled = parse() === null; });
+        input.addEventListener('input', () => { const n = parse(); btn.disabled = n === null; askDraft(n); });
         const submit = () => { const n = parse(); if (n !== null) sendAskAnswer(n, btn); };
         input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
         btn.addEventListener('click', submit);
@@ -709,6 +719,7 @@ function renderAsk(data) {
                 askState.value = i;
                 grid.querySelectorAll('.ask-cell').forEach(x => x.classList.toggle('selected', x === cell));
                 btn.disabled = false;
+                askDraft(i);
                 feel(15);
             });
             grid.appendChild(cell);
@@ -744,7 +755,7 @@ function renderAsk(data) {
         const btn = askEl('button', 'btn btn-primary btn-block btn-lg', 'Valider');
         btn.type = 'button';
         btn.disabled = true;
-        input.addEventListener('input', () => { btn.disabled = !input.value.trim(); });
+        input.addEventListener('input', () => { btn.disabled = !input.value.trim(); askDraft(input.value.trim() || null); });
         const submit = () => { if (input.value.trim()) confirmThen(btn, () => sendAskAnswer(input.value.trim(), btn)); };
         input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
         btn.addEventListener('click', submit);
@@ -827,6 +838,7 @@ function renderAskOrder(body, items) {
         });
         placed.hidden = !chosen.length;
         btn.disabled = chosen.length !== items.length;
+        askDraft(chosen.length === items.length ? chosen.slice() : null);
         reset.hidden = !chosen.length;
     };
     btn.addEventListener('click', () => { if (askState.value.length === items.length) confirmThen(btn, () => sendAskAnswer(askState.value.slice(), btn)); });
@@ -841,7 +853,7 @@ function renderAskMatch(body, left, right) {
     const list = askEl('div', 'ask-match');
     const btn = askEl('button', 'btn btn-primary btn-block btn-lg', 'Valider');
     btn.type = 'button';
-    const update = () => { btn.disabled = askState.value.some(v => v == null); };
+    const update = () => { const missing = askState.value.some(v => v == null); btn.disabled = missing; askDraft(missing ? null : askState.value.slice()); };
     left.forEach((label, li) => {
         const row = askEl('label', 'ask-match-row');
         row.appendChild(askEl('span', 'ask-match-left', label));
@@ -914,6 +926,7 @@ function renderAskPin(body, src) {
         if (x < 0 || x > 1 || y < 0 || y > 1) return;
         askState.value = { x: Math.round(x * 10000) / 10000, y: Math.round(y * 10000) / 10000 };
         place();
+        askDraft(askState.value);
         feel(15);
     });
     btn.addEventListener('click', () => { if (askState.value) sendAskAnswer(askState.value, btn); });

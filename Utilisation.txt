@@ -169,6 +169,9 @@ Jouer un quiz personnalisé :
   À la carte : si le vol est désactivé dans l'éditeur, une mauvaise réponse révèle directement la réponse.
 - QCM, Vrai ou faux, Estimation, Placer sur l'image : tout le monde répond en même temps sur son téléphone.
   - Les réponses se ferment à la fin du temps ou quand toutes les équipes connectées ont répondu.
+  - Sélection faite mais pas validée à la fin du temps (estimation, frise, case ou épingle sur l'image, ordre complet,
+    association complète, réponse libre) : elle compte quand même, sans bonus de rapidité. Le téléphone affiche
+    « Réponse prise en compte ». Une sélection effacée ou incomplète ne compte pas.
   - « Révéler » (écran ou télécommande) donne la réponse et les points ; chaque téléphone affiche son résultat.
   - QCM et vrai/faux avec bonus de rapidité : de 100 % des points (réponse immédiate) à 50 % (dernière seconde).
   - Estimation « le plus proche » et épingle « le plus proche » : seule(s) la ou les équipes les plus proches marquent.
