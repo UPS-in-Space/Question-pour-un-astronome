@@ -40,7 +40,7 @@ mon-quiz.quiz.zip
     "timer": 20,                       // s pour buzzer (0 = sans limite)
     "stealTimer": 10,                  // s pour voler (0 = sans limite)
     "answerTime": 5,                   // s pour répondre après un buzz (3–30)
-    "falseStart": 0,                   // 0 désactivé, 1 doux, 2 strict
+    "falseStart": 0,                   // 0 désactivé, 1 doux, 2 strict, 3 verrouillé pendant la lecture
     "jokerFifty": 1,                   // facultatif : jokers 50/50 par équipe (0 à 3) ; absent = réglage de l'animateur
     "jokerSecond": 1,                  // facultatif : jokers « deuxième chance » par équipe (0 à 3) ; absent = réglage de l'animateur
     "jokerTime": 1,                    // facultatif : jokers « temps +10 s » (0 à 3)

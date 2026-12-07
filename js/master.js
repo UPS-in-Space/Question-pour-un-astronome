@@ -247,7 +247,7 @@ function requestRemoveTeam(name){
     if (lastSync) renderScoreList(lastSync.teamsList);
 }
 
-const FS_LABELS = ['désactivé', 'doux', 'strict'];
+const FS_LABELS = ['désactivé', 'doux', 'strict', 'verrouillé'];
 
 // Scores et équipes : classement lisible (rang, avatar, score, écart), ±1 d'un appui ;
 // toucher une équipe déplie sa gestion (±5, faux départ, renommer, buzzer pour elle, retirer)
@@ -313,7 +313,7 @@ function renderScoreList(teamsList){
         fd.textContent = 'Faux départ : ' + (t.falseStartMode != null ? FS_LABELS[t.falseStartMode] : 'général (' + FS_LABELS[general] + ')');
         fd.setAttribute('aria-label', 'Changer le mode de faux départ de ' + t.name);
         fd.addEventListener('click', () => {
-            const next = t.falseStartMode == null ? 0 : (t.falseStartMode === 2 ? null : t.falseStartMode + 1);
+            const next = t.falseStartMode == null ? 0 : (t.falseStartMode === 3 ? null : t.falseStartMode + 1);
             if (masterSend({ type: 'master_cmd', action: 'setTeamFalseStart', teamName: t.name, mode: next }) && navigator.vibrate) navigator.vibrate(30);
         });
         const acts = el('div', 'score-acts');

@@ -342,7 +342,7 @@
         s.timer = clampInt(s.timer, 0, 120, 20);
         s.stealTimer = clampInt(s.stealTimer, 0, 120, 10);
         s.answerTime = clampInt(s.answerTime, 3, 30, 5);
-        s.falseStart = clampInt(s.falseStart, 0, 2, 0);
+        s.falseStart = clampInt(s.falseStart, 0, 3, 0);
         // Jokers par équipe : absent = laissé au réglage de l'animateur
         QUIZ_JOKERS.forEach(k => {
             if (s[k] == null || s[k] === '') delete s[k];

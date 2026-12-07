@@ -798,7 +798,7 @@ function showRules() {
             Chaque manche mélange des questions <b>faciles (1 pt)</b>, <b>moyennes (2 pts)</b> et <b>difficiles (3 pts)</b>.<br>
             <span>Une seule tentative par équipe et par question${settings.timer ? `, ${settings.timer} secondes pour buzzer` : ''}.</span><br>
             <span>Après un buzz, <b>${settings.answerTime} secondes</b> pour répondre.</span>
-            ${settings.falseStart ? `<br><span><b>Faux départ :</b> attendez la fin de la lecture pour buzzer, sinon ${settings.falseStart === 2 ? "l'équipe est bloquée pour la question" : 'buzzer impossible pendant 2 secondes'}.</span>` : ''}
+            ${settings.falseStart === 3 ? "<br><span><b>Lecture de la question :</b> les buzzers restent verrouillés jusqu'à la fin de la lecture.</span>" : settings.falseStart ? `<br><span><b>Faux départ :</b> attendez la fin de la lecture pour buzzer, sinon ${settings.falseStart === 2 ? "l'équipe est bloquée pour la question" : 'buzzer impossible pendant 2 secondes'}.</span>` : ''}
         </p>
 
         <div class="rules-grid">
@@ -2199,12 +2199,12 @@ function teamFalseStartMode(team) {
     return team && team.falseStartMode != null ? team.falseStartMode : readSettings().falseStart;
 }
 
-const FALSE_START_LABELS = ['désactivé', 'doux', 'strict'];
+const FALSE_START_LABELS = ['désactivé', 'doux', 'strict', 'verrouillé'];
 
 // Télécommande : change le mode de faux départ d'une seule équipe (null = revenir au réglage général)
 function setTeamFalseStart(teamName, mode) {
     const team = getTeam(teamName);
-    if (!team || !(mode === null || [0, 1, 2].includes(mode))) return;
+    if (!team || !(mode === null || [0, 1, 2, 3].includes(mode))) return;
     team.falseStartMode = mode;
     // Plus en mode strict : l'équipe bloquée par un faux départ peut rebuzzer
     if (teamFalseStartMode(team) !== 2 && team.blocked && team.blockedLabel === 'Faux départ') {
@@ -2222,7 +2222,7 @@ function onFalseStart(teamName) {
     const team = getTeam(teamName);
     if (!team) return;
     const mode = teamFalseStartMode(team);
-    if (mode === 0) return; // Faux départ désactivé pour cette équipe : le buzz est simplement ignoré
+    if (mode === 0 || mode === 3) return; // Désactivé, ou verrouillé pendant la lecture : le buzz est simplement ignoré
     team.falseStart = true;
     if (mode === 2) {
         team.blocked = true;

@@ -60,11 +60,14 @@ Faux départ (option, désactivée par défaut, réglable depuis la télécomman
 - Appuyer pendant la lecture = faux départ (message sur l'écran et le téléphone) :
   - Doux : l'équipe ne peut buzzer que 2 secondes après l'ouverture.
   - Strict : l'équipe est bloquée pour toute la question.
+- Verrouillé : pas de faux départ possible. Le bouton du téléphone est verrouillé pendant la lecture (« 🔒 Écoutez la
+  question… ») : les appuis ne font rien et ne sont jamais pénalisés. Il s'ouvre à la fin de la lecture. Pratique avec
+  des enfants ou des joueurs qui découvrent le jeu.
 - Ouvrir les buzzers plus tôt : bouton « Ouvrir les buzzers » sur la télécommande, ou touche O sur l'écran de jeu.
 - Pas de lecture pour le vol de la manche 2 ni pour le jeu décisif.
 - Réglage par équipe (en cas de souci avec une équipe, ex. téléphone qui buzze tout seul, enfants…) :
   télécommande > Scores > toucher l'équipe > bouton « Faux départ ». Chaque appui passe au mode suivant :
-  général (le réglage de la partie) → désactivé → doux → strict → général. Un mode propre à l'équipe apparaît en jaune.
+  général (le réglage de la partie) → désactivé → doux → strict → verrouillé → général. Un mode propre à l'équipe apparaît en jaune.
   Désactivé : ses appuis pendant la lecture sont simplement ignorés, sans pénalité. Repasser hors strict débloque l'équipe.
   La lecture a lieu dès qu'au moins une équipe a le faux départ actif (même si le réglage général est désactivé).
 
@@ -154,6 +157,9 @@ Charte graphique :
   QCM rapide, Vrai ou faux, Estimation, Placer sur l'image (grille ou épingle), Remettre dans l'ordre, Associer,
   Réponse libre, Image qui se dévoile, Intrus, Ligne du temps, Vrai/faux en rafale, Carte du ciel, Géolocalisation,
   Manche mixte.
+- « Ajouter une manche » : les types sont rangés par famille (au buzzer, tout le monde répond, placer / classer / relier,
+  mélange). Passer la souris sur un type l'affiche en grand à droite (écran de jeu, téléphone, explication) ; un clic
+  crée la manche.
 - Pour commencer : « Partir de zéro », « Ouvrir un .zip » (modifier un quiz déjà exporté, ou glisser le .zip sur la page),
   ou « Importer le quiz de base » (les 3 manches et toutes les questions de js/questions.js).
 - Chaque question : texte (**gras**, *italique*), réponse, anecdote, difficulté (1 à 3, sert au tirage équilibré),

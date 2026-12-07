@@ -475,7 +475,11 @@ function stateMessageFor(teamName) {
         return active ? { type: 'lock', winner: active.name, hand: true } : lock('Écoutez bien...');
     }
     // Lecture de la question (option faux départ) : le bouton reste appuyable… à vos risques
-    if (typeof readingPhase !== 'undefined' && readingPhase) return team.falseStart ? lock('Faux départ !') : { type: 'listen' };
+    // Mode « verrouillé » : le bouton ne réagit pas du tout pendant la lecture (aucune pénalité)
+    if (typeof readingPhase !== 'undefined' && readingPhase) {
+        if (typeof teamFalseStartMode === 'function' && teamFalseStartMode(team) === 3) return lock('🔒 Écoutez la question…');
+        return team.falseStart ? lock('Faux départ !') : { type: 'listen' };
+    }
     if (team.penaltyUntil && team.penaltyUntil > Date.now()) return lock('Faux départ : patientez…');
     if (!isQuestionActive) return lock("Regardez l'écran");
     return { type: 'unlock' };

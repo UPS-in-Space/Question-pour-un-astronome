@@ -415,7 +415,7 @@ function quizViewHtml() {
                     <input class="input" type="number" min="3" max="30" ${bind('quiz', '', 'settings.answerTime', 'int')} value="${s.answerTime}"><small class="hint">après un buzz</small></label>
                 <label class="f"><span class="f-label">Faux départ</span>
                     <select class="input" ${bind('quiz', '', 'settings.falseStart', 'int')}>
-                        ${[[0, 'Désactivé'], [1, 'Doux (2 s de pénalité)'], [2, 'Strict (bloqué)']].map(([v, l]) => `<option value="${v}" ${s.falseStart === v ? 'selected' : ''}>${l}</option>`).join('')}
+                        ${[[0, 'Désactivé'], [1, 'Doux (2 s de pénalité)'], [2, 'Strict (bloqué)'], [3, 'Verrouillé pendant la lecture']].map(([v, l]) => `<option value="${v}" ${s.falseStart === v ? 'selected' : ''}>${l}</option>`).join('')}
                     </select></label>
             </div>
         </section>

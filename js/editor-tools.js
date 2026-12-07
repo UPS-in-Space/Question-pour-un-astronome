@@ -1056,17 +1056,58 @@ window.imageFieldHtml = function (scope, id, path, emptyLabel) {
 const TYPE_SKETCH = {
     buzzer: ['Question lue', 'BUZZ'], carte: ['Thèmes au choix', 'Choisir · BUZZ'], progressive: ['Texte lettre à lettre', 'BUZZ'],
     qcm: ['Question + A B C D', 'A B / C D'], truefalse: ['Affirmation', 'Vrai / Faux'], estimate: ['Question + unité', '123 ▸ Valider'],
-    image: ['Image + grille', 'Case / épingle'], geo: ['Photo ou vidéo à situer', 'Carte · épingle'], order: ['Éléments mélangés', '1 · 2 · 3'], match: ['Deux colonnes', 'A ↔ 1'],
+    image: ['Image + grille', 'Case / épingle'], sky: ['Carte du ciel', 'Épingle sur le ciel'], geo: ['Photo ou vidéo à situer', 'Carte · épingle'], order: ['Éléments mélangés', '1 · 2 · 3'], match: ['Deux colonnes', 'A ↔ 1'],
     text: ['Question', 'Taper la réponse'], reveal: ['Image floue → nette', 'BUZZ'], mixed: ['Tous les types', 'Selon la question'],
     intrus: ['4 éléments, 1 intrus', 'A B / C D'], timeline: ['Frise + dates', '◀ année ▶'], rafale: ['Affirmations en série', 'Vrai / Faux ×10']
 };
-const showTypePickerBase = showTypePicker;
+// Types rangés par famille ; la carte survolée s'affiche en grand à droite (écran + téléphone)
+const TYPE_GROUPS = [
+    { title: 'Au buzzer', sub: "La première équipe qui buzze répond à l'oral", types: ['buzzer', 'progressive', 'reveal', 'carte'] },
+    { title: 'Tout le monde répond', sub: 'Chacun répond sur son téléphone', types: ['qcm', 'truefalse', 'text', 'estimate', 'intrus', 'rafale'] },
+    { title: 'Placer, classer, relier', sub: 'Sur une image, une carte ou une frise', types: ['image', 'sky', 'geo', 'order', 'match', 'timeline'] },
+    { title: 'Mélange', sub: 'Un type différent à chaque question', types: ['mixed'] }
+];
 window.showTypePicker = function () {
-    showTypePickerBase();
-    document.querySelectorAll('.type-card[data-type]').forEach(card => {
-        const s = TYPE_SKETCH[card.dataset.type];
-        if (s) card.insertAdjacentHTML('beforeend', `<span class="type-sketch"><span class="sk-screen">${esc(s[0])}</span><span class="sk-phone">${esc(s[1])}</span></span>`);
-    });
+    const seen = new Set();
+    const groups = TYPE_GROUPS.map(g => ({ ...g, types: g.types.filter(k => TYPES[k] && !seen.has(k) && seen.add(k)) }));
+    const rest = QF.TYPE_KEYS.filter(k => !seen.has(k));
+    if (rest.length) groups.push({ title: 'Autres', sub: '', types: rest });
+    const card = k => {
+        const s = TYPE_SKETCH[k];
+        return `<button type="button" class="type-card${k === 'mixed' ? ' tc-wide' : ''}" data-act="create-round" data-type="${k}">
+            <span class="tc-bar type-${k}" aria-hidden="true"></span>
+            <strong>${esc(TYPES[k].label)}</strong>
+            ${s ? `<span class="type-sketch">${esc(s[0])}<i aria-hidden="true">→</i>${esc(s[1])}</span>` : ''}
+        </button>`;
+    };
+    openModal(`
+        <div class="tp-head"><h2>Nouvelle manche</h2><p class="muted">Survolez un type pour le voir en jeu, cliquez pour créer la manche.</p></div>
+        <div class="tp-layout">
+            <div class="tp-list">${groups.filter(g => g.types.length).map(g => `
+                <section class="tp-group">
+                    <h3>${esc(g.title)}${g.sub ? ` <small>${esc(g.sub)}</small>` : ''}</h3>
+                    <div class="type-grid">${g.types.map(card).join('')}</div>
+                </section>`).join('')}
+            </div>
+            <aside class="tp-preview" aria-live="polite"></aside>
+        </div>
+        <div class="modal-actions"><button class="btn btn-ghost" data-act="modal-close">Annuler</button></div>`, { wide: true });
+    const modal = document.querySelector('#modal-root .modal');
+    modal.classList.add('type-picker');
+    const pane = modal.querySelector('.tp-preview');
+    let shown = null;
+    const show = k => {
+        if (!k || k === shown || !TYPES[k]) return;
+        shown = k;
+        modal.querySelectorAll('.type-card').forEach(c => c.classList.toggle('is-shown', c.dataset.type === k));
+        pane.innerHTML = `<div class="tp-peek">${typePeekHtml(k)}</div>
+            <button type="button" class="btn btn-primary tp-create" data-act="create-round" data-type="${k}">Créer cette manche</button>
+            <button type="button" class="btn btn-ghost tp-cancel" data-act="modal-close">Annuler</button>`;
+    };
+    const pick = e => { const c = e.target.closest && e.target.closest('.tp-list .type-card'); if (c) show(c.dataset.type); };
+    modal.addEventListener('mouseover', pick);
+    modal.addEventListener('focusin', pick);
+    show(groups[0].types[0]);
 };
 
 // =====================================================================
@@ -1624,6 +1665,9 @@ function geoPreviewMiddle(q, reveal) {
 // =====================================================================
 const PEEK_SAMPLES = {
     buzzer: { q: 'Quelle planète possède la Grande Tache rouge ?' },
+    progressive: { q: 'Je suis la plus grosse planète du Système…' },
+    carte: { q: 'Choisissez un thème' },
+    mixed: { q: 'Une manche, plusieurs types de questions' },
     reveal: { q: 'Quel est cet objet ?' },
     qcm: { q: 'Quelle est la plus grande planète ?', choices: ['Jupiter', 'Saturne', 'Neptune', 'Mars'] },
     truefalse: { q: 'La Lune possède une atmosphère épaisse.' },
@@ -1667,6 +1711,9 @@ function peekScreenExtra(type, q) {
         case 'timeline': return '<span class="peek-axis"><b>1950</b><i></i><b>2000</b></span>';
         case 'rafale': return '<span class="peek-list"><i>10 affirmations à enchaîner</i></span>';
         case 'buzzer': return '<span class="peek-list"><i>La première équipe qui buzze répond</i></span>';
+        case 'progressive': return '<span class="peek-list"><i>Le texte apparaît lettre par lettre…</i></span>';
+        case 'carte': return '<span class="peek-choices"><i class="c0">Planètes</i><i class="c1">Étoiles</i><i class="c2">Missions</i><i class="c3">Histoire</i></span>';
+        case 'mixed': return '<span class="peek-choices"><i class="c0">Buzzer</i><i class="c1">QCM</i><i class="c2">Estimation</i><i class="c3">Ordre</i></span>';
         default: return '';
     }
 }

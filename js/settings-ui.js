@@ -29,8 +29,8 @@ const SETTINGS_SCHEMA = [
     {
         id: 'buzz', title: 'Règles du buzzer', short: 'Règles',
         items: [
-            { key: 'falseStart', label: 'Faux départ', type: 'choice', def: 0, options: [[0, 'Désactivé'], [1, 'Doux'], [2, 'Strict']],
-              hint: "Les buzzers s'ouvrent après le temps de lecture de la question. Doux : 2 s de pénalité. Strict : bloqué pour la question." },
+            { key: 'falseStart', label: 'Faux départ', type: 'choice', def: 0, options: [[0, 'Désactivé'], [1, 'Doux'], [2, 'Strict'], [3, 'Verrouillé']],
+              hint: "Les buzzers s'ouvrent après le temps de lecture de la question. Doux : buzzer trop tôt = 2 s de pénalité. Strict : buzzer trop tôt = bloqué pour la question. Verrouillé : le bouton ne réagit pas pendant la lecture, sans pénalité." },
             { key: 'negative', label: 'Mauvaise réponse au buzzer', type: 'choice', def: 0, options: [[0, 'Sans pénalité'], [1, '−1 point'], [2, '− les points']],
               hint: "Points retirés à l'équipe qui se trompe (pas au départage), sans jamais descendre sous 0. Un quiz personnalisé peut le régler manche par manche." },
             { key: 'kids', label: 'Version enfants', type: 'toggle', def: 0,

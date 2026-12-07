@@ -32,7 +32,9 @@ check(await waitFor(()=>h.page.evaluate(()=>getTeam('Beta').blocked&&getTeam('Be
 await a.page.dispatchEvent('#big-buzzer','mousedown');
 await sleep(500);
 check(await h.page.evaluate(()=>!getTeam('Alpha').falseStart&&!getTeam('Alpha').blocked),'Alpha (general: off) not penalised');
-await fd().click(); // strict -> général
+{const before=await fd().textContent();await fd().click();await waitFor(async()=>(await fd().textContent())!==before);} // strict -> verrouillé
+check(await waitFor(()=>h.page.evaluate(()=>getTeam('Beta').falseStartMode===3))&&/verrouillé/.test(await fd().textContent()),'next mode: locked during reading');
+await fd().click(); // verrouillé -> général
 check(await waitFor(()=>h.page.evaluate(()=>getTeam('Beta').falseStartMode===null&&!getTeam('Beta').blocked)),'back to general mode unblocks Beta');
 check(await h.page.evaluate(()=>JSON.parse(localStorage.getItem('qpa_saved_game')).teams.some(t=>'falseStartMode' in t)),'per-team mode saved');
 

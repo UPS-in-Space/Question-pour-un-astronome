@@ -74,5 +74,14 @@ check(await waitFor(()=>p.evaluate(()=>document.querySelectorAll('#joker-bar .jo
 check(await p.evaluate(()=>{const c=document.querySelector('#joker-bar [data-kind=hint]');return !c||(!!c.querySelector('.jk-ico')&&!!c.querySelector('.jk-txt b')&&c.querySelector('.jk-left').textContent==='×2');}),'card: icon, name, number left');
 check(await p.evaluate(()=>{const j=document.getElementById('joker-bar').getBoundingClientRect(),t=document.querySelector('.react-toggle').getBoundingClientRect();return j.right<=t.left+1;}),'jokers do not overlap the reactions button');
 await p.screenshot({path:path.join(OUT,'phone-jokers.png')});
+// ---------- 4. Faux départ « verrouillé » : bouton bloqué pendant la lecture, sans pénalité
+await h.evaluate(()=>{applySettings({falseStart:3});goToNextQuestion();});
+check(await waitFor(()=>h.evaluate(()=>!!readingPhase)),'locked mode: reading phase runs');
+check(await waitFor(()=>p.evaluate(()=>/Écoutez la question/.test(document.body.textContent)&&document.getElementById('big-buzzer').className!=='buzzer-ready')),'phone button locked during reading');
+await p.dispatchEvent('#big-buzzer','mousedown');await sleep(500);
+check(await h.evaluate(()=>!getTeam('Alpha').falseStart&&!getTeam('Alpha').blocked&&!currentBuzzedTeam),'press during reading: ignored, no penalty');
+await h.evaluate(()=>endReadingPhase());
+check(await waitFor(()=>p.evaluate(()=>document.getElementById('big-buzzer').className==='buzzer-ready')),'reading over: button opens');
+check(await h.evaluate(()=>{showRules();return /verrouillés jusqu'à la fin de la lecture/.test(document.querySelector('.rules-intro').textContent);}),'rules screen explains the locked mode');
 console.log('Page errors:',errs.length?errs:'none');check(!errs.length,'no page errors');
 console.log(fail?fail+' FAILURE(S)':'ALL PASSED');await br.close();server.close();process.exit(fail?1:0)})().catch(e=>{console.error(e);process.exit(2)});

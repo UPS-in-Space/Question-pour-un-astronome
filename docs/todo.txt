@@ -109,6 +109,8 @@ L'interface commune de banque est définie (serveur/BANQUE-INTERFACE.md) ; conne
 - [Fait] Mort subite et rattrapage lancés en direct depuis la télécommande, sur une question ou toute la manche.
 - [Fait] Animation verte / rouge sur la fenêtre du buzz selon la réponse ; aperçu des types au survol dans la manche mixte.
 - [Fait] Règles en cartes qui défilent (écran, clavier, télécommande) ; réactions repliées et jokers en cartes sur le téléphone ; scores de la télécommande (classement, gestion dépliable, ±5).
+- [Fait] Faux départ « Verrouillé » : le buzzer est bloqué pendant la lecture, sans pénalité.
+- [Fait] Choix du type d'une nouvelle manche : familles, cartes compactes, aperçu en grand au survol.
 - [Idées] Sons pour la manche « Son mystère » (modèle prêt) : enregistrements libres de droits à trouver (pulsar, décollage, Spoutnik).
 
 
