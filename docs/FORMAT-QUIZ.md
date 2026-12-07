@@ -144,7 +144,7 @@ Le **tirage équilibré** fonctionne comme dans le jeu actuel (`QuizFormat.drawQ
 `meta.rules` et la `rules` d'une manche sont facultatifs (ajoutés en v1.1, `**gras**` et `*italique*` possibles).
 `tags` et `credit` sont facultatifs (ajoutés en v1.1) : un quiz plus ancien reste valide, un lecteur plus ancien les ignore.
 `special`, `duel`, `settings.jokerFifty` et `settings.jokerSecond` sont facultatifs (ajoutés en v1.3). Désactivés par
-l'animateur (Paramètres › Jokers et spéciaux), ils sont ignorés. L'ancien réglage `settings.jokers` (0 ou 1, tout ou rien)
+l'animateur (Paramètres › Jokers, Paramètres › Spéciaux), ils sont ignorés. L'ancien réglage `settings.jokers` (0 ou 1, tout ou rien)
 est encore lu : 1 = un 50/50 et une deuxième chance.
 `special: "allin"`, `hint`, `sudden`, `catchup`, `settings.jokerTime`, `jokerHint`, `jokerSteal`, `jokerShield` et
 `finalBet` sont facultatifs (ajoutés en v1.3, deuxième temps) : un lecteur plus ancien les ignore (`allin` y devient une

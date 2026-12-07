@@ -440,6 +440,7 @@ function renderMasterSettings() {
         values: lastSync.settings,
         isLocked: section => section.lockedInGame && !!lastSync.settingsLocked,
         isHidden: section => section.baseOnly && !!lastSync.custom,
+        nav: document.getElementById('master-settings-nav'),
         onChange: (key, value) => {
             // Le panneau affiche déjà la nouvelle valeur : son retour par l'écran ne le redessine pas
             lastSync.settings = Object.assign({}, lastSync.settings, { [key]: value });

@@ -8,7 +8,7 @@
 
 const SETTINGS_SCHEMA = [
     {
-        id: 'game', title: 'Nombre de questions', baseOnly: true, lockedInGame: true,
+        id: 'game', title: 'Nombre de questions', short: 'Questions', baseOnly: true, lockedInGame: true,
         note: 'Quiz de base uniquement (un quiz personnalisé a ses propres questions). Fixé au lancement de la partie.',
         items: [
             { key: 'p1', label: 'Qualifications', type: 'stepper', min: 1, max: 100, def: 15, unit: 'questions' },
@@ -27,7 +27,7 @@ const SETTINGS_SCHEMA = [
         ]
     },
     {
-        id: 'buzz', title: 'Règles',
+        id: 'buzz', title: 'Règles du buzzer', short: 'Règles',
         items: [
             { key: 'falseStart', label: 'Faux départ', type: 'choice', def: 0, options: [[0, 'Désactivé'], [1, 'Doux'], [2, 'Strict']],
               hint: "Les buzzers s'ouvrent après le temps de lecture de la question. Doux : 2 s de pénalité. Strict : bloqué pour la question." },
@@ -40,21 +40,27 @@ const SETTINGS_SCHEMA = [
         ]
     },
     {
-        id: 'specials', title: 'Jokers et spéciaux',
-        note: "Un à un. Un quiz personnalisé peut les prévoir (éditeur) ; désactiver ici l'emporte sur le quiz.",
+        id: 'jokers', title: 'Jokers', short: 'Jokers',
+        note: "Nombre par équipe, utilisés depuis le téléphone. Un quiz personnalisé peut les prévoir (éditeur) ; le réglage fait ici l'emporte.",
         items: [
-            { key: 'jokerFifty', label: 'Joker 50/50', type: 'stepper', min: 0, max: 3, def: 0, unit: 'par équipe', zero: 'Désactivé',
+            { key: 'jokerFifty', label: 'Joker 50/50', type: 'stepper', min: 0, max: 3, def: 0, unit: '/ équipe', zero: 'Aucun',
               hint: "Sur un QCM, depuis le téléphone : il ne reste que deux propositions dont la bonne." },
-            { key: 'jokerSecond', label: 'Joker deuxième chance', type: 'stepper', min: 0, max: 3, def: 0, unit: 'par équipe', zero: 'Désactivé',
+            { key: 'jokerSecond', label: 'Joker deuxième chance', type: 'stepper', min: 0, max: 3, def: 0, unit: '/ équipe', zero: 'Aucun',
               hint: "Après une erreur au buzzer, depuis le téléphone : l'équipe peut buzzer de nouveau sur la même question." },
-            { key: 'jokerTime', label: 'Joker temps (+10 s)', type: 'stepper', min: 0, max: 3, def: 0, unit: 'par équipe', zero: 'Désactivé',
+            { key: 'jokerTime', label: 'Joker temps (+10 s)', type: 'stepper', min: 0, max: 3, def: 0, unit: '/ équipe', zero: 'Aucun',
               hint: "Question où chacun répond sur son téléphone : 10 secondes de plus pour cette équipe." },
-            { key: 'jokerHint', label: 'Joker indice', type: 'stepper', min: 0, max: 3, def: 0, unit: 'par équipe', zero: 'Désactivé',
+            { key: 'jokerHint', label: 'Joker indice', type: 'stepper', min: 0, max: 3, def: 0, unit: '/ équipe', zero: 'Aucun',
               hint: "Affiche sur le téléphone l'indice prévu dans le quiz (éditeur), contre 1 point." },
-            { key: 'jokerSteal', label: 'Joker vol', type: 'stepper', min: 0, max: 3, def: 0, unit: 'par équipe', zero: 'Désactivé',
+            { key: 'jokerSteal', label: 'Joker vol', type: 'stepper', min: 0, max: 3, def: 0, unit: '/ équipe', zero: 'Aucun',
               hint: "Après l'erreur d'une autre équipe au buzzer : l'équipe prend la main sans attendre de buzzer." },
-            { key: 'jokerShield', label: 'Joker bouclier', type: 'stepper', min: 0, max: 3, def: 0, unit: 'par équipe', zero: 'Désactivé',
-              hint: "Juste après une erreur qui coûte des points : l'équipe les récupère." },
+            { key: 'jokerShield', label: 'Joker bouclier', type: 'stepper', min: 0, max: 3, def: 0, unit: '/ équipe', zero: 'Aucun',
+              hint: "Juste après une erreur qui coûte des points : l'équipe les récupère." }
+        ]
+    },
+    {
+        id: 'specials', title: 'Spéciaux', short: 'Spéciaux',
+        note: "Déclenchés par l'animateur (touches, télécommande › ✦ Spéciaux) ou prévus dans le quiz. Désactivé ici : ignoré.",
+        items: [
             { key: 'specialBonus', label: 'Question bonus ×2', type: 'toggle', def: 1,
               hint: "L'animateur double les points d'une question (touche B, télécommande › Spéciaux)." },
             { key: 'specialBets', label: 'Paris', type: 'toggle', def: 1,
@@ -62,7 +68,7 @@ const SETTINGS_SCHEMA = [
             { key: 'specialDuel', label: 'Duel', type: 'toggle', def: 1,
               hint: "Seules deux équipes jouent, les autres regardent (touche D, télécommande › Spéciaux)." },
             { key: 'specialAllin', label: 'Tout ou rien ×3', type: 'toggle', def: 1,
-              hint: "Points triplés, mais une erreur coûte autant (touche T, télécommande › Spéciaux, ou prévu dans le quiz)." },
+              hint: "Points triplés, mais une erreur coûte autant (touche X, télécommande › Spéciaux, ou prévu dans le quiz)." },
             { key: 'specialSudden', label: 'Mort subite', type: 'toggle', def: 1,
               hint: "Manche prévue dans le quiz : une erreur et l'équipe ne joue plus jusqu'à la fin de la manche." },
             { key: 'specialCatchup', label: 'Rattrapage', type: 'toggle', def: 1,
@@ -79,14 +85,14 @@ const SETTINGS_SCHEMA = [
             { key: 'reactions', label: 'Réactions des joueurs', type: 'toggle', def: 1,
               hint: "Les téléphones peuvent envoyer des emojis qui s'affichent un instant sur l'écran." },
             { key: 'reactionDelay', label: 'Délai entre deux réactions', type: 'choice', def: 500, dependsOn: 'reactions',
-              options: [[0, 'Aucun (rafales)'], [500, '0,5 s'], [1000, '1 s'], [2000, '2 s'], [5000, '5 s']],
-              hint: "Par équipe. Plus court = plus d'ambiance, plus long = écran plus calme." },
+              options: [[0, 'Aucun'], [500, '0,5 s'], [1000, '1 s'], [2000, '2 s'], [5000, '5 s']],
+              hint: "Par équipe. Aucun : rafales permises. Plus court = plus d'ambiance, plus long = écran plus calme." },
             { key: 'music', label: "Musique d'ambiance", type: 'stepper', min: 0, max: 100, def: 0, step: 10, unit: '%', zero: 'Coupée',
               hint: "Pendant l'inscription, les règles, la pause et entre les manches (générée par l'ordinateur, aucun fichier)." }
         ]
     },
     {
-        id: 'stand', title: 'Mode stand',
+        id: 'stand', title: 'Mode stand', short: 'Stand',
         items: [
             { key: 'stand', label: 'Partie automatique', type: 'toggle', def: 0, confirm: true,
               hint: "Sans animateur (stand, exposition) : tout s'enchaîne seul et la partie recommence à la fin. Seules les questions auxquelles on répond sur le téléphone donnent des points." },
@@ -124,10 +130,14 @@ function settingValueText(it, v) {
 
 // ---------------------------------------------------------------------------
 // Panneau
-// opts : { values, onChange(key, value), isLocked(section) → bool, isHidden(section) → bool, footer: Node }
+// opts : { values, onChange(key, value), isLocked(section) → bool, isHidden(section) → bool, footer: Node,
+//          nav: élément qui reçoit la barre des sections (sinon en haut du panneau) }
+// Chaque ligne : nom et commande côte à côte, l'explication dessous sur toute la largeur. Sur un panneau étroit
+// (téléphone), les choix passent sur leur propre ligne et les explications se replient derrière « i ».
 // ---------------------------------------------------------------------------
 function renderSettingsPanel(container, opts) {
     const values = Object.assign(settingDefaults(), opts.values || {});
+    const openHints = new Set([...container.querySelectorAll('.set-row.show-hint')].map(r => r.dataset.key));
     container.innerHTML = '';
     container.classList.add('settings-panel');
 
@@ -138,8 +148,25 @@ function renderSettingsPanel(container, opts) {
         return e;
     };
 
-    SETTINGS_SCHEMA.forEach(section => {
-        if (opts.isHidden && opts.isHidden(section)) return;
+    // Barre des sections : un appui fait défiler jusqu'à la section
+    const nav = el('nav', 'set-nav');
+    nav.setAttribute('aria-label', 'Sections des paramètres');
+    const sections = SETTINGS_SCHEMA.filter(s => !(opts.isHidden && opts.isHidden(s)));
+    sections.forEach(section => {
+        const b = el('button', 'set-nav-btn', section.short || section.title);
+        b.type = 'button';
+        b.dataset.target = section.id;
+        b.addEventListener('click', () => {
+            const box = container.querySelector(`.set-section[data-section="${section.id}"]`);
+            if (box) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            nav.querySelectorAll('.set-nav-btn').forEach(x => x.classList.toggle('active', x === b));
+        });
+        nav.append(b);
+    });
+    if (opts.nav) { opts.nav.innerHTML = ''; opts.nav.append(nav); }
+    else container.append(nav);
+
+    sections.forEach(section => {
         const locked = !!(opts.isLocked && opts.isLocked(section));
         const box = el('section', 'set-section' + (locked ? ' locked' : ''));
         box.dataset.section = section.id;
@@ -151,11 +178,24 @@ function renderSettingsPanel(container, opts) {
         section.items.forEach(it => {
             const v = values[it.key];
             const off = it.dependsOn && !values[it.dependsOn];
-            const row = el('div', 'set-row' + (off ? ' dim' : ''));
+            const row = el('div', 'set-row type-' + it.type + (off ? ' dim' : '') + (openHints.has(it.key) ? ' show-hint' : ''));
             row.dataset.key = it.key;
             const label = el('div', 'set-label');
             label.append(el('span', 'set-name', it.label));
-            if (it.hint) label.append(el('span', 'set-hint', it.hint));
+            let hint = null;
+            if (it.hint) {
+                // « i » : montre ou cache l'explication (visible seulement quand le panneau est étroit)
+                const info = el('button', 'set-info', 'i');
+                info.type = 'button';
+                info.setAttribute('aria-label', 'Explication : ' + it.label);
+                info.setAttribute('aria-expanded', openHints.has(it.key) ? 'true' : 'false');
+                info.addEventListener('click', () => {
+                    const on = row.classList.toggle('show-hint');
+                    info.setAttribute('aria-expanded', on ? 'true' : 'false');
+                });
+                label.append(info);
+                hint = el('p', 'set-hint', it.hint);
+            }
             row.append(label);
 
             const disabled = locked || off;
@@ -276,6 +316,7 @@ function renderSettingsPanel(container, opts) {
                 });
                 row.append(sw);
             }
+            if (hint) row.append(hint);
             box.append(row);
         });
         if (section.note) box.append(el('p', 'set-note', section.note));

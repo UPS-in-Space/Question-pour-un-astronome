@@ -2547,6 +2547,7 @@ function renderSettingsPopup() {
         values: settingsValues,
         isLocked: section => section.lockedInGame && settingsLockedForGame(),
         isHidden: section => section.baseOnly && !!customGame,
+        nav: document.getElementById('settings-nav'),
         onChange: (key, value) => {
             settingsValues[key] = value;
             storageSet(PREFS_KEY, { sound: settingsValues.sound, volume: settingsValues.volume });

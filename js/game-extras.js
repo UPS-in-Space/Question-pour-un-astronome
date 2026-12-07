@@ -73,7 +73,7 @@ function betsAvailable() { return !!teams.length && specialOn('bets'); }
 // planned : ouverts par le quiz (question pariée prévue dans l'éditeur)
 function openBets(planned) {
     if (bets) return false;
-    if (!betsAvailable()) { showToast('Paris désactivés (Paramètres › Jokers et spéciaux).'); return false; }
+    if (!betsAvailable()) { showToast('Paris désactivés (Paramètres › Spéciaux).'); return false; }
     bets = { open: true, key: null, stakes: {}, settled: new Set(), planned: !!planned };
     teams.forEach(t => sendToTeam(t.name, betMessageFor(t.name)));
     renderBetBanner();
@@ -157,7 +157,7 @@ let duelPick = false;        // Manche en duel « au choix de l'animateur » : c
 
 function startDuel(a, b) {
     if (!getTeam(a) || !getTeam(b) || a === b) return false;
-    if (!specialOn('duel')) { showToast('Duel désactivé (Paramètres › Jokers et spéciaux).'); return false; }
+    if (!specialOn('duel')) { showToast('Duel désactivé (Paramètres › Spéciaux).'); return false; }
     duel = [a, b];
     duelPick = false;
     renderDuelBanner();
@@ -578,7 +578,7 @@ function extrasPlaying() {
     return !['home', 'teams', 'rules', ''].includes(typeof currentScreen !== 'undefined' ? currentScreen || '' : '') && teams.length > 1 && !standActive();
 }
 function toggleBetsHost() {
-    if (!bets && !specialOn('bets')) { showToast('Paris désactivés (Paramètres › Jokers et spéciaux).'); return; }
+    if (!bets && !specialOn('bets')) { showToast('Paris désactivés (Paramètres › Spéciaux).'); return; }
     if (!bets) {
         if (!extrasPlaying()) { showToast('Paris : pendant une partie, avec au moins deux équipes.'); return; }
         openBets();
@@ -587,7 +587,7 @@ function toggleBetsHost() {
 }
 function toggleDuelHost() {
     if (duel) { stopDuel(); showToast('Fin du duel.'); return; }
-    if (!specialOn('duel')) { showToast('Duel désactivé (Paramètres › Jokers et spéciaux).'); return; }
+    if (!specialOn('duel')) { showToast('Duel désactivé (Paramètres › Spéciaux).'); return; }
     if (!extrasPlaying()) { showToast('Duel : pendant une partie, avec au moins deux équipes.'); return; }
     if (document.getElementById('duel-overlay')) { document.getElementById('duel-overlay').remove(); return; }
     const box = document.createElement('div');
@@ -695,7 +695,7 @@ controlsWake();
 
 // =====================================================================
 // SPÉCIAUX PRÉVUS DANS LE QUIZ (éditeur) : question bonus ×2, question pariée, manche en duel.
-// Les réglages de l'animateur (Paramètres › Jokers et spéciaux) l'emportent : désactivé = ignoré.
+// Les réglages de l'animateur (Paramètres › Spéciaux) l'emportent : désactivé = ignoré.
 // =====================================================================
 let plannedAppliedKey = null;
 function applyPlannedSpecials() {

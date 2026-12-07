@@ -566,8 +566,16 @@ body.practice { padding-top: 2.6rem; }
     animation: sheet-in 0.22s ease-out;
 }
 @keyframes sheet-in { from { opacity: 0; transform: translateY(12px) scale(0.98); } }
-.settings-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; position: sticky; top: -1.4rem; background: var(--navy); padding: 0.4rem 0; z-index: 1; }
+.settings-sticky { position: sticky; top: -1.4rem; z-index: 2; background: var(--navy); margin: -1.4rem -1.6rem 0.8rem; padding: 1.4rem 1.6rem 0; box-shadow: 0 1px 0 var(--line); }
+.settings-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0 0 0.5rem; }
 .settings-top h2 { font-size: 2rem; }
+/* Téléphone ou petite fenêtre : la fenêtre des paramètres prend tout l'écran */
+@media (max-width: 640px) {
+    .settings-modal { padding: 0; align-items: stretch; }
+    .settings-sheet { width: 100%; max-height: none; height: 100%; height: 100dvh; border-radius: 0; padding: 1rem 1rem 1.4rem; }
+    .settings-sticky { top: -1rem; margin: -1rem -1rem 0.8rem; padding: 1rem 1rem 0; }
+    .settings-top h2 { font-size: 1.6rem; }
+}
 #master-pin-value { cursor: pointer; font-weight: 700; letter-spacing: 0.2em; }
 
 /* --- Pause / entracte --- */

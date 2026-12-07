@@ -73,7 +73,7 @@ function toggleBonus() { setBonus(!isBonusQuestion()); }
 function setBonus(on) {
     const k = questionKey();
     if (!k || isAnswerRevealed || on === isBonusQuestion()) return;
-    if (on && !specialOn('bonus')) { showToast('Question bonus désactivée (Paramètres › Jokers et spéciaux).'); return; }
+    if (on && !specialOn('bonus')) { showToast('Question bonus désactivée (Paramètres › Spéciaux).'); return; }
     bonusKey = on ? k : null;
     updateBonusBadge();
     if (bonusKey) { Sfx.play('bonus'); showToast('Question bonus : points doublés !'); }

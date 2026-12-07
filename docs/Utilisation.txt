@@ -211,7 +211,11 @@ Jouer un quiz personnalisé :
 - « Exporter les résultats » à la fin liste les questions des manches jouées.
 
 Paramètres (bouton « Paramètres » à l'inscription, touche S pendant la partie, ou télécommande > Paramètres) :
-- Regroupés par thème : Nombre de questions, Temps, Règles, Ambiance, Mode stand.
+- Regroupés par thème : Nombre de questions, Temps, Règles du buzzer, Jokers, Spéciaux, Ambiance, Mode stand.
+  Les boutons en haut (Questions, Temps, Règles…) mènent directement à une section ; ils restent visibles en défilant.
+- Chaque réglage : son nom et sa commande sur une ligne, l'explication dessous. Sur un téléphone (télécommande, ou
+  écran de jeu sur un petit écran), les explications sont repliées : toucher le « i » à côté du nom pour la lire, et
+  les choix (ex. Faux départ) prennent toute la largeur. La fenêtre occupe tout l'écran d'un téléphone.
 - Les nombres se règlent avec − / + (appui maintenu pour aller vite) : impossible de taper une valeur aberrante.
 - « Nombre de questions » se fige au lancement de la partie (cadenas « Partie lancée ») ; le reste reste modifiable.
 - Les réglages sensibles demandent deux appuis : le premier les fait clignoter en jaune (« Confirmer ? »),
@@ -234,11 +238,11 @@ Pause / entracte (touche E ou télécommande « Pause ») :
 - Grand écran avec le classement, le QR code et le code du salon (pour les retardataires). Le minuteur s'arrête,
   les téléphones affichent « Pause » et les buzz sont ignorés. Touche E ou « Reprendre la partie » pour continuer.
 
-Jokers et spéciaux (Paramètres > « Jokers et spéciaux », sur l'écran ou la télécommande) :
+Jokers et spéciaux (Paramètres > sections « Jokers » et « Spéciaux », sur l'écran ou la télécommande) :
 - Chacun se règle à part :
-  - Joker 50/50 : de « Désactivé » à 3 par équipe. Sur un QCM, bouton sur le téléphone : il ne reste que deux
+  - Joker 50/50 : de « Aucun » à 3 par équipe. Sur un QCM, bouton sur le téléphone : il ne reste que deux
     propositions dont la bonne.
-  - Joker deuxième chance : de « Désactivé » à 3 par équipe. Après une mauvaise réponse au buzzer (qualifications,
+  - Joker deuxième chance : de « Aucun » à 3 par équipe. Après une mauvaise réponse au buzzer (qualifications,
     jeu décisif), le téléphone propose « Deuxième chance » : l'équipe peut buzzer de nouveau sur la même question.
   - Joker temps (+10 s) : sur une question où chacun répond sur son téléphone, avant la fin du temps. À la fin du
     minuteur, la question reste ouverte 10 s de plus pour cette équipe seulement (les autres sont closes).

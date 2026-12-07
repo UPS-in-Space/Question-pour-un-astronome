@@ -2,7 +2,7 @@
 // SPÉCIAUX EN PLUS (chargé après js/game-extras.js)
 //   Jokers depuis le téléphone : temps (+10 s), indice, vol, bouclier
 //   Question « tout ou rien » ×3, manches en mort subite et de rattrapage, grand pari final
-// Chaque spécial se règle un à un (Paramètres › Jokers et spéciaux) ; un quiz peut les prévoir (éditeur).
+// Chaque spécial se règle un à un (Paramètres › Spéciaux) ; un quiz peut les prévoir (éditeur).
 // Rien ici n'a besoin d'un serveur : tout passe par les connexions de la partie.
 // =====================================================================
 'use strict';
@@ -67,7 +67,7 @@ function isAllinQuestion() { const k = questionKey(); return !!k && allinKey ===
 function setAllin(on) {
     const k = questionKey();
     if (!k || isAnswerRevealed || on === isAllinQuestion()) return false;
-    if (on && !specialOn('allin')) { showToast('Tout ou rien désactivé (Paramètres › Jokers et spéciaux).'); return false; }
+    if (on && !specialOn('allin')) { showToast('Tout ou rien désactivé (Paramètres › Spéciaux).'); return false; }
     if (on && isBonusQuestion()) bonusKey = null;   // Pas de cumul avec le bonus ×2
     allinKey = on ? k : null;
     updateBonusBadge();

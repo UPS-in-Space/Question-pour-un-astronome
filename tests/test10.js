@@ -58,7 +58,7 @@ check(await h.page.evaluate(()=>!isSettingsOpen()),'Escape closes settings');
 
 // Verrou après le lancement
 await h.page.evaluate(()=>{applySettings({timer:0});goToRules();toggleSettings(true);});
-check(await h.page.evaluate(()=>{const s=document.querySelector('#settings-body .set-section[data-section=game]');return s.classList.contains('locked')&&[...s.querySelectorAll('button')].every(b=>b.disabled)}),'question counts locked once the game started');
+check(await h.page.evaluate(()=>{const s=document.querySelector('#settings-body .set-section[data-section=game]');return s.classList.contains('locked')&&[...s.querySelectorAll('button:not(.set-info)')].every(b=>b.disabled)}),'question counts locked once the game started');
 const p1Before=await h.page.evaluate(()=>readSettings().p1);
 await m.page.evaluate(()=>client.send({type:'master_cmd',action:'updateSettings',p1:3}));
 await sleep(500);
