@@ -24,6 +24,7 @@ Critères de sortie (tous nécessaires)
 Ordre des chantiers (un point en bloque un autre)
 1. HTTPS sur le serveur AVANT les essais réels sur téléphone (écran qui reste allumé, sons, appareil photo du QR code, copie hors ligne).
 2. Lancer `npm test` (dossier tests/) avant chaque mise en ligne et avant les gros chantiers.
+3. Avant une soirée : « Répétition automatique » sur l'accueil avec le quiz de la soirée (rapport sans erreur ni écran bloqué).
 
 
 1. Corrections de bugs
@@ -91,11 +92,12 @@ L'interface commune de banque est définie (serveur/BANQUE-INTERFACE.md) ; conne
 
 5. Technique
 ------------
-- [v1.0] Passage à turnix.io : mettre serveur/turn-worker/worker.js dans le Worker Cloudflare, ajouter le secret TURNIX_TOKEN
-  (serveur/turn-worker/README.md, section 3a), vérifier avec installation.html et un téléphone en 4G, puis supprimer l'identifiant Metered.
+- [v1.0] Passage à turnix.io : recopier la dernière version de serveur/turn-worker/worker.js dans le Worker Cloudflare (elle demande
+  un relais en Europe), garder le secret TURNIX_TOKEN, vérifier avec installation.html (pas d'alerte « Région du relais ») et un téléphone en 4G.
+  Facultatif : remettre METERED_APP et METERED_API_KEY pour un relais de secours.
 - [Idées] Soirées en extérieur sans Internet : la copie hors ligne charge les pages, mais la mise en relation des téléphones (PeerJS) demande Internet ;
   un serveur PeerJS sur un ordinateur du point d'accès local serait à étudier.
-- [v1.1] Vérifier que GitHub Actions passe au vert (premier envoi du workflow .github/workflows/tests.yml).
+- [v1.1] Vérifier que GitHub Actions passe au vert (premier envoi du workflow .github/workflows/tests.yml) ; il compte maintenant un job Firefox (tests/firefox.js).
 
 
 6. Éditeur

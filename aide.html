@@ -6,8 +6,8 @@
     <title>Aide - Questions pour un Astronome</title>
     <link rel="icon" type="image/png" href="assets/logo.png">
     <link rel="manifest" href="manifest.webmanifest">
-    <link href="vendor/fonts/fonts.css?v=2026.12.07-0801" rel="stylesheet">
-    <link rel="stylesheet" href="css/theme.css?v=2026.12.07-0801">
+    <link href="vendor/fonts/fonts.css?v=2026.12.07-0838" rel="stylesheet">
+    <link rel="stylesheet" href="css/theme.css?v=2026.12.07-0838">
     <style>
         body { margin: 0; background: var(--navy, #191631); color: var(--white, #fff); font-family: var(--font-body, "Josefin Sans", sans-serif); line-height: 1.55; }
         .wrap { max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
@@ -55,7 +55,7 @@
             <li>Chaque équipe scanne le QR code (ou ouvre <code>buzzer.html</code>), entre le code puis le nom de son équipe.</li>
             <li>Facultatif : l'animateur ouvre <a href="master.html">la télécommande</a> sur son téléphone (touche <kbd>P</kbd> sur l'écran pour voir son code).</li>
         </ol>
-        <p class="muted">Un mémo d'une page à imprimer : <a href="docs/MEMO-ANIMATEUR.md">docs/MEMO-ANIMATEUR.md</a>. Pour s'entraîner sans public : « Mode entraînement » sur l'accueil.</p>
+        <p class="muted">Un mémo d'une page à imprimer : <a href="docs/MEMO-ANIMATEUR.md">docs/MEMO-ANIMATEUR.md</a>. Pour s'entraîner sans public : « Mode entraînement » sur l'accueil. Pour vérifier un quiz : « Répétition automatique », qui le joue en entier tout seul et donne un rapport (durée, écran bloqué, erreurs).</p>
     </div>
 
     <h2 id="hors-ligne">Jouer sans serveur</h2>
@@ -110,9 +110,9 @@
     <div class="card">
         <p>Toutes se règlent dans « Paramètres » (écran de jeu ou télécommande).</p>
         <h3>Paris</h3>
-        <p>Depuis la télécommande (🎲 Paris) : chaque équipe mise une partie de ses points sur la question suivante. Bonne réponse : + la mise ; mauvaise réponse : − la mise ; pas de réponse : rien.</p>
+        <p>Depuis la télécommande (🎲 Paris) ou la touche <kbd>J</kbd> : chaque équipe mise une partie de ses points sur la question suivante. Bonne réponse : + la mise ; mauvaise réponse : − la mise ; pas de réponse : rien.</p>
         <h3>Duel</h3>
-        <p>Depuis la télécommande (⚔ Duel) : seules les deux équipes choisies peuvent buzzer ou répondre, les autres regardent.</p>
+        <p>Depuis la télécommande (⚔ Duel) ou la touche <kbd>D</kbd> : seules les deux équipes choisies peuvent buzzer ou répondre, les autres regardent.</p>
         <h3>Version enfants</h3>
         <p>Minuteurs 50 % plus longs, jamais de points négatifs, textes plus gros sur les téléphones.</p>
         <h3>Éviter les questions déjà jouées</h3>
@@ -132,8 +132,8 @@
         <ul>
             <li><a href="editor.html">L'éditeur</a> fonctionne dans le navigateur ; votre travail est enregistré automatiquement dans ce navigateur (avec des versions à restaurer).</li>
             <li>Partez d'un modèle, ou collez vos questions depuis un tableur (« Coller des questions »).</li>
-            <li>Réponses sur le téléphone : une sélection faite mais pas validée à la fin du temps compte quand même (sans bonus de rapidité).</li>
-            <li>Règles : « Règles du jeu » dans le panneau du quiz, et « Règle de la manche » dans chaque manche (sinon l'explication est automatique). Elles s'affichent sur l'écran des règles.</li>
+            <li>Réponses sur le téléphone : une sélection faite mais pas validée à la fin du temps compte quand même (sans bonus de rapidité). La télécommande la signale par ✎.</li>
+            <li>Règles : « Règles du jeu » dans le panneau du quiz, et « Règle de la manche » dans chaque manche (sinon l'explication est automatique). Elles s'affichent sur l'écran des règles ; « Voir l'écran des règles » l'ouvre tel qu'il sera projeté.</li>
             <li>Pour tester le jeu à la main : le quiz « Banc d'essai (test du jeu) » de l'accueil joue une manche de chaque type, réponses écrites dans les questions.</li>
             <li>« Exporter » crée le fichier <b>.quiz.zip</b> à ouvrir sur l'écran de jeu.</li>
             <li>Question selon la date : <kbd>Ctrl</kbd>+<kbd>K</kbd> › « phase de la Lune » crée une question « Quelle était la phase de la Lune le … ? » avec la réponse calculée (soirée d'observation, date historique, anniversaire du club).</li>
@@ -157,6 +157,8 @@
             <tr><td><kbd>M</kbd></td><td>Couper / remettre le son</td></tr>
             <tr><td><kbd>S</kbd></td><td>Paramètres</td></tr>
             <tr><td><kbd>Espace</kbd> (maintenir)</td><td>Dévoiler le texte (jeu décisif)</td></tr>
+            <tr><td><kbd>J</kbd></td><td>Paris : ouvrir, clore, puis annuler</td></tr>
+            <tr><td><kbd>D</kbd></td><td>Duel : choisir deux équipes / fin du duel</td></tr>
             <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>Annuler la dernière décision</td></tr>
             <tr><td><kbd>?</kbd></td><td>Aide des raccourcis</td></tr>
         </table>
@@ -165,7 +167,7 @@
     <h2 id="depannage">Dépannage</h2>
     <div class="card">
         <ul>
-            <li><b>Un téléphone ne se connecte pas</b> : vérifier le code, essayer en 4G ou sur le Wi-Fi, utiliser « Tester la connexion » sous le QR code. Sur un Wi-Fi public, un relais TURN est recommandé (voir le README).</li>
+            <li><b>Un téléphone ne se connecte pas</b> : vérifier le code, essayer en 4G ou sur le Wi-Fi, utiliser « Tester la connexion » sous le QR code. Sur un Wi-Fi public, un relais TURN est recommandé (voir le README). Après deux essais ratés, le téléphone affiche la cause probable sous le buzzer (extension VPN ou anti-pistage qui bloque WebRTC, réseau fermé, relais injoignable).</li>
             <li><b>L'écran de jeu a été rechargé</b> : « Reprendre la partie » sur l'accueil (scores et équipes conservés, les téléphones reviennent seuls).</li>
             <li><b>Une équipe n'a plus de téléphone</b> : touches <kbd>1</kbd> à <kbd>9</kbd> sur l'écran ou 🔔 dans les scores de la télécommande.</li>
             <li><b>Un souci à signaler</b> : dans « Historique », téléchargez le journal technique et joignez-le à votre message.</li>

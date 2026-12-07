@@ -296,6 +296,8 @@ body.read-only .m-phase::after { content: 'Lecture seule'; margin-left: 0.5rem; 
 .team-chip.buzzed { box-shadow: inset 0 0 0 2px var(--sun); }
 .team-chip.answered { box-shadow: inset 0 0 0 2px var(--ok); }
 .team-chip.answered i { color: var(--ok); font-weight: 700; }
+.team-chip.drafting { outline: 2px dashed var(--ok); outline-offset: -2px; }
+.team-chip.drafting i { color: var(--ok); }
 .team-chip.offline { opacity: 0.5; }
 .team-chip.out { opacity: 0.35; }
 @media (min-width: 760px), (orientation: landscape) and (min-width: 600px) {

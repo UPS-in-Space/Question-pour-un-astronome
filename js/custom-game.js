@@ -152,7 +152,7 @@ function readEditorDraft() {
     });
 }
 
-async function startPreviewFromEditor(roundId, questionId) {
+async function startPreviewFromEditor(roundId, questionId, rulesScreen) {
     let draft = null;
     try { draft = await readEditorDraft(); } catch (e) { }
     if (!draft || !draft.quiz) {
@@ -180,6 +180,8 @@ async function startPreviewFromEditor(roundId, questionId) {
     setCustomQuiz(quiz, images, 'preview');
     document.title = 'Aperçu · ' + (quiz.meta.title || 'Quiz');
     startPractice();
+    // « Voir l'écran des règles » : on y va directement
+    if (rulesScreen) { goToRules(); return; }
     const errors = QF_().validateQuiz(quiz, p => images.has(p)).filter(i => i.level === 'error');
     if (errors.length) showToast(`Attention : ${errors.length} erreur(s) dans le quiz, certaines questions peuvent mal s'afficher.`);
     const index = roundId ? quiz.rounds.findIndex(r => r.id === roundId) : -1;
@@ -740,9 +742,12 @@ function onSimAnswer(teamName, data) {
 function onSimDraft(teamName, data) {
     if (!sim || sim.closed || sim.results || sim.type === 'rafale' || !getTeam(teamName) || !data || data.qid !== sim.qid || sim.answers[teamName]) return;
     if (!sim.drafts) sim.drafts = {};
+    const had = teamName in sim.drafts;
     const value = data.value == null ? undefined : checkSimValue(data.value);
     if (value === undefined) delete sim.drafts[teamName];
     else sim.drafts[teamName] = value;
+    // La télécommande montre qui a choisi sans valider (seulement quand ça change, pas à chaque retouche)
+    if (had !== (teamName in sim.drafts)) syncMaster();
 }
 
 // Fin de la question : les sélections non validées deviennent des réponses (temps compté en entier, sans bonus de rapidité)

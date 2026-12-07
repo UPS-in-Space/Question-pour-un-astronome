@@ -53,7 +53,7 @@ Aucune application, aucun compte : les téléphones rejoignent la partie avec un
 - 📚 Trois quiz prêts à jouer (Système solaire, missions spatiales, constellations).
 - 🎛️ Une télécommande pour animer debout, loin de l'ordinateur, avec ses notes d'animateur sous les yeux.
 - 🎉 De l'ambiance : effets sonores, musique d'ambiance, réactions emoji, avatars, jokers, paris, duels, question bonus ×2, classement animé, podium, statistiques, diplômes et carte souvenir.
-- 🧑‍🤝‍🧑 Un mode « chacun pour soi », une version enfants, un mode entraînement, un mode stand (la partie tourne toute seule, avec écran de veille), un historique des parties et des tournois sur plusieurs soirées.
+- 🧑‍🤝‍🧑 Un mode « chacun pour soi », une version enfants, un mode entraînement, une répétition automatique (le quiz se joue tout seul, avec un rapport), un mode stand (la partie tourne toute seule, avec écran de veille), un historique des parties et des tournois sur plusieurs soirées.
 - 🔁 De la robustesse : reprise de la partie après un rechargement, reconnexion automatique des téléphones, annulation de la dernière décision, question ratée que l'on peut passer, nouvelle partie sans recharger, test de la connexion avant la soirée.
 
 ---
@@ -251,6 +251,7 @@ js/                                    Scripts du site
   network.js, common.js, teams.js      connexions entre appareils, équipes
   settings-ui.js, sounds.js, extras.js paramètres, effets sonores, options de jeu
   host-tools.js, game-extras.js        outils de l'animateur ; paris, duel, historique, souvenirs, veille…
+  rehearsal.js                         répétition automatique (quiz joué seul, rapport de fin)
   editor-tools.js                      éditeur : annuler, versions, recherche, CSV, modèles…
   phone-prefs.js, bank.js              réglages des téléphones ; banque de quiz (facultative)
   about.js, compat.js, questions.js    « À propos », vérification du navigateur, quiz de base
@@ -301,6 +302,7 @@ node test14.js     # un seul fichier
 ```
 
 `QPA_BROWSER=chrome npm test` pour utiliser Chrome. Les captures d'écran sont écrites dans `tests/output/`.
+Test rapide sous Firefox : `npx playwright-core install firefox` (une fois), puis `npm run test:firefox`.
 Les tests se lancent aussi à chaque envoi sur GitHub ([.github/workflows/tests.yml](.github/workflows/tests.yml)).
 La banque de quiz est testée avec un faux connecteur (`tests/mock-banque.js`).
 

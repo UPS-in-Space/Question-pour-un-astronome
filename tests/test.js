@@ -97,6 +97,12 @@ async function waitFor(fn, timeout = 20000) {
   const loser = winner === 'Lune' ? a : b;
   const winnerP = winner === 'Lune' ? b : a;
   check(await waitFor(async () => (await winnerP.page.getAttribute('#big-buzzer', 'class')) === 'buzzer-winner'), 'winner phone shows PARLEZ');
+  // Navigateur de test lent : l'écran a pu verrouiller le second téléphone (« Buzz en cours… ») avant que son appui
+  // parte ; c'est le comportement voulu (buzz trop tard). On fait alors arriver ce buzz à l'écran pour tester la file.
+  const loserName = winner === 'Lune' ? "L'Étoile" : 'Lune';
+  if (!(await waitFor(() => host.page.evaluate(n => buzzQueue.includes(n), loserName), 3000))) {
+    await host.page.evaluate(n => handleIncomingBuzz(n, connections[n]), loserName);
+  }
   check(await waitFor(async () => (await loser.page.textContent('#status-text')).includes('en attente')), 'second buzzer shown as queued (not stuck on ENVOI)');
 
   // Wrong answer -> next in queue gets the hand

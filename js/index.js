@@ -18,7 +18,7 @@ window.onload = function() {
 
     // Aperçu ouvert depuis l'éditeur de quiz (index.html?preview=1[&round=…])
     const params = new URLSearchParams(window.location.search);
-    if (params.has('preview')) { startPreviewFromEditor(params.get('round'), params.get('question')); return; }
+    if (params.has('preview')) { startPreviewFromEditor(params.get('round'), params.get('question'), params.has('rules')); return; }
 
     // On affiche l'accueil directement (QUESTIONS sera généré au clic sur "Lancer")
     showHome();
@@ -479,6 +479,7 @@ function showHome() {
             ${customHomeHtml()}
             <div class="home-links">
                 <button class="btn btn-ghost" onclick="startPractice()">Mode entraînement</button>
+                <button class="btn btn-ghost" onclick="startRehearsal()" title="Le quiz chargé est joué tout seul par des équipes fictives, avec un rapport à la fin">Répétition automatique</button>
                 <a class="btn btn-ghost" href="editor.html" target="_blank" rel="noopener">Éditeur de quiz</a>
                 <button class="btn btn-ghost" onclick="document.getElementById('save-file-input').click()" title="Fichier .qpa.json créé avec « Sauvegarder la partie » (Paramètres)">Reprendre depuis un fichier</button>
                 <button class="btn btn-ghost" onclick="showHistory()" title="Parties terminées sur cet ordinateur, tournoi, questions déjà jouées">Historique</button>
@@ -623,8 +624,8 @@ function renderPracticeBanner() {
     if (!practiceMode) return;
     const keys = teams.slice(0, 9).map((t, i) => `<span><kbd>${i + 1}</kbd> ${escapeHtml(t.name)}</span>`).join('');
     el.innerHTML = `
-        <strong>${customGame && customGame.source === 'preview' ? 'Aperçu' : 'Entraînement'}</strong>
-        <span class="pb-keys">${keys ? 'Simuler un buzz : ' + keys : ''}</span>
+        <strong>${typeof rehearsal !== 'undefined' && rehearsal ? 'Répétition automatique' : customGame && customGame.source === 'preview' ? 'Aperçu' : 'Entraînement'}</strong>
+        <span class="pb-keys">${typeof rehearsal !== 'undefined' && rehearsal ? 'Le jeu avance tout seul, rapport à la fin' : keys ? 'Simuler un buzz : ' + keys : ''}</span>
         <button class="btn btn-ghost" onclick="quitPractice()">Quitter</button>`;
 }
 

@@ -529,3 +529,6 @@ body.kids { font-size: 112%; }
 body.kids .ask-choice { font-size: 1.25rem; min-height: 68px; }
 body.kids .ask-q, body.kids .rafale-text { font-size: 1.35rem; }
 body.kids .buzzer-btn, body.kids #buzzer-btn { transform: scale(1.05); }
+
+/* Conseil de connexion (diagnostic quand la reconnexion traîne) */
+.conn-hint { max-width: 26rem; margin: 0.4rem auto 0; padding: 0.6rem 0.9rem; border-radius: 12px; background: rgba(242, 163, 154, 0.15); color: #F2C4BD; font-size: 0.9rem; line-height: 1.4; text-align: center; }

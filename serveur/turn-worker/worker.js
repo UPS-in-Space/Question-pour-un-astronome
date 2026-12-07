@@ -1,5 +1,6 @@
 // Cloudflare Worker : distribue les serveurs TURN sans exposer la clé dans le dépôt.
-// Fournisseurs : turnix.io (recommandé) ou Metered. Si TURNIX_TOKEN est défini, turnix.io est utilisé.
+// Fournisseurs : turnix.io (recommandé) et/ou Metered. Si les deux sont configurés, turnix.io est essayé
+// d'abord et Metered sert de relais de secours (panne, quota épuisé). Un seul suffit.
 //
 // Variables à définir dans Cloudflare (Settings → Variables and Secrets) :
 //   TURNIX_TOKEN     (SECRET) : jeton d'API turnix.io (tableau de bord turnix.io → API)
@@ -62,12 +63,19 @@ export default {
         if (!originOk) return new Response('Forbidden', { status: 403 });
         if (request.method !== 'GET') return new Response('Method not allowed', { status: 405, headers: cors });
 
-        const provider = env.TURNIX_TOKEN ? turnix : (env.METERED_APP && env.METERED_API_KEY ? metered : null);
-        if (!provider) return new Response('Worker non configuré', { status: 500, headers: cors });
+        const providers = [];
+        if (env.TURNIX_TOKEN) providers.push(turnix);
+        if (env.METERED_APP && env.METERED_API_KEY) providers.push(metered);
+        if (!providers.length) return new Response('Worker non configuré', { status: 500, headers: cors });
 
-        let servers;
-        try { servers = await provider(env); }
-        catch (e) { return new Response(e.message, { status: 502, headers: cors }); }
+        // Premier fournisseur qui répond ; les erreurs sont gardées pour le message final
+        let servers = null;
+        const errors = [];
+        for (const provider of providers) {
+            try { servers = await provider(env); break; }
+            catch (e) { errors.push(e.message); }
+        }
+        if (!servers) return new Response(errors.join(' ; '), { status: 502, headers: cors });
 
         return new Response(JSON.stringify(servers), {
             status: 200,

@@ -37,6 +37,7 @@ python -m http.server 8000      # ou : npx serve
 - Les images des quiz ne vont que sur l'écran de jeu ; les téléphones ne reçoivent que des images allégées.
 - Nouvelle fonctionnalité : mettre à jour `docs/Utilisation.txt`, `aide.html` et, si le format change, `docs/FORMAT-QUIZ.md`.
 - Les fichiers `.js` et `.css` sont appelés avec un numéro `?v=` : après modification, `node outils/maj-version.js`.
+- Ajouter un comportement avant ou après une fonction du jeu : `gameHooks.before('nom', fn)` / `gameHooks.after('nom', fn)` (js/common.js) plutôt que de réenrober la fonction à la main. Une accroche qui plante est notée dans le journal sans bloquer le jeu ; une accroche « avant » qui renvoie `false` annule l'appel. Un nouveau fichier de script : l'ajouter aussi à la liste de `sw.js`.
 
 ### Tests
 
@@ -48,6 +49,7 @@ npm install
 npm test                      # tout
 node run-all.js test18.js     # un seul fichier
 QPA_BROWSER=chrome npm test   # avec Chrome
+npm run test:firefox          # test rapide sous Firefox (après npx playwright-core install firefox)
 ```
 
 Les tests se lancent aussi automatiquement sur GitHub à chaque envoi (`.github/workflows/tests.yml`). Une nouvelle fonctionnalité vient avec son test (`tests/testN.js`, un port par fichier).

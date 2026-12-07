@@ -740,3 +740,14 @@ body.ui-idle { cursor: none; }
     .btn { min-height: 48px; }
     .btn-discard, .about-link { min-height: 44px; }
 }
+
+/* Duel lancé depuis l'écran de jeu (touche D) */
+.duel-pick-host { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
+.duel-pick-host .btn.active { background: var(--sun); color: var(--navy); }
+
+/* Répétition automatique : rapport de fin */
+.rehearsal-list { list-style: none; padding: 0; margin: 14px 0; display: grid; gap: 8px; }
+.rehearsal-list .good::before { content: '✓ '; color: var(--success, #7FD1A8); font-weight: 700; }
+.rehearsal-list .bad::before { content: '✗ '; color: var(--danger, #F2A39A); font-weight: 700; }
+.rehearsal-errors { max-height: 220px; overflow: auto; padding: 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.3); font-size: 0.8rem; white-space: pre-wrap; }
+.rehearsal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; }

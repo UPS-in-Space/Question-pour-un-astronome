@@ -49,15 +49,13 @@ window.startQuestionTimer = function (seconds) {
     if (kidsMode() && seconds) seconds = Math.round(seconds * 1.5);
     startQuestionTimerBase(seconds);
 };
-const startAnswerTimerBase = startAnswerTimer;
-window.startAnswerTimer = function (teamName) {
-    startAnswerTimerBase(teamName);
+gameHooks.after('startAnswerTimer', function () {
     if (kidsMode()) {
         aTimer.total = Math.round(aTimer.total * 1.5);
         aTimer.deadline = performance.now() + aTimer.total * 1000;
         answerTimerChanged();
     }
-};
+});
 const wrongPenaltyBase = wrongAnswerPenaltyMode;
 window.wrongAnswerPenaltyMode = function () { return kidsMode() ? 0 : wrongPenaltyBase(); };
 
@@ -123,9 +121,7 @@ function renderBetBanner() {
 }
 
 // Le résultat d'une équipe sur la question pariée règle sa mise
-const recordOutcomeBase = recordOutcome;
-window.recordOutcome = function (teamName, ok, points = 0) {
-    recordOutcomeBase(teamName, ok, points);
+gameHooks.after('recordOutcome', function (teamName, ok) {
     if (!bets || bets.open) return;
     const k = outcomeKey();
     if (!k) return;
@@ -138,13 +134,11 @@ window.recordOutcome = function (teamName, ok, points = 0) {
     showToast(`🎲 ${teamName} : ${ok ? '+' : '−'}${stake} (pari)`);
     updateScoreboard();
     notifyPhonesScores();
-};
+});
 // Question suivante : la mise est réglée (ou perdue de vue), le pari s'arrête
-const goToNextQuestionBase = goToNextQuestion;
-window.goToNextQuestion = function () {
+gameHooks.before('goToNextQuestion', function () {
     if (bets && !bets.open && bets.key) { bets = null; renderBetBanner(); teams.forEach(t => sendToTeam(t.name, { type: 'bet', open: false, stake: 0 })); }
-    return goToNextQuestionBase.apply(this, arguments);
-};
+});
 
 // =====================================================================
 // DUEL : deux équipes s'affrontent, les autres regardent
@@ -168,18 +162,14 @@ function renderDuelBanner() {
     const t = duel.map(getTeam);
     el.innerHTML = `⚔ <b>Duel</b> ${t[0] ? t[0].emoji : ''} ${escapeHtml(duel[0])} <span>contre</span> ${t[1] ? t[1].emoji : ''} ${escapeHtml(duel[1])}`;
 }
-const handleIncomingBuzzBase = handleIncomingBuzz;
-window.handleIncomingBuzz = function (teamName, conn) {
-    if (!inDuel(teamName)) { if (conn) sendStateTo(teamName); return; }
-    return handleIncomingBuzzBase(teamName, conn);
-};
-const onSimAnswerBase = onSimAnswer;
-window.onSimAnswer = function (teamName, data) {
-    if (!inDuel(teamName)) { sendStateTo(teamName); return; }
-    const r = onSimAnswerBase(teamName, data);
-    syncMaster();   // La télécommande coche l'équipe qui a répondu
-    return r;
-};
+// Hors duel : buzz et réponses refusés (le téléphone reçoit l'état réel)
+gameHooks.before('handleIncomingBuzz', function (teamName, conn) {
+    if (!inDuel(teamName)) { if (conn) sendStateTo(teamName); return false; }
+});
+gameHooks.before('onSimAnswer', function (teamName) {
+    if (!inDuel(teamName)) { sendStateTo(teamName); return false; }
+});
+gameHooks.after('onSimAnswer', () => syncMaster());   // La télécommande coche l'équipe qui a répondu
 // Pendant un duel, la question se clôt quand les deux duellistes ont répondu
 const closeCheckTeams = () => duel ? teams.filter(t => duel.includes(t.name)) : null;
 
@@ -253,9 +243,7 @@ setInterval(musicUpdate, 1000);
 // =====================================================================
 // ÉCRAN D'ATTENTE : titre de la soirée et nombre d'équipes
 // =====================================================================
-const showTeamSetupBase = showTeamSetup;
-window.showTeamSetup = function () {
-    showTeamSetupBase();
+gameHooks.after('showTeamSetup', function () {
     const head = document.querySelector('.screen-head');
     if (head && !head.querySelector('.lobby-title')) {
         const title = customGame ? customGame.quiz.meta.title : (window.QPA && QPA.config.association.name ? 'Soirée ' + QPA.config.association.name : '');
@@ -263,9 +251,8 @@ window.showTeamSetup = function () {
         head.insertAdjacentHTML('beforeend', `<span class="lobby-count" id="lobby-count"></span>`);
     }
     renderLobbyCount();
-};
-const renderTeamListBase = renderTeamList;
-window.renderTeamList = function () { renderTeamListBase(); renderLobbyCount(); screensaverWake(); };
+});
+gameHooks.after('renderTeamList', () => { renderLobbyCount(); screensaverWake(); });
 function renderLobbyCount() {
     const el = document.getElementById('lobby-count');
     if (!el) return;
@@ -277,14 +264,8 @@ function renderLobbyCount() {
 // REMONTÉE DU CLASSEMENT ENTRE DEUX MANCHES (quiz personnalisé)
 // =====================================================================
 let climbBefore = null;
-const startCustomRoundBase = startCustomRound;
-window.startCustomRound = function (index) {
-    climbBefore = computeRanks().map(r => r.name);
-    return startCustomRoundBase(index);
-};
-const roundEndScreenBase = roundEndScreen;
-window.roundEndScreen = function (lead) {
-    roundEndScreenBase(lead);
+gameHooks.before('startCustomRound', () => { climbBefore = computeRanks().map(r => r.name); });
+gameHooks.after('roundEndScreen', function () {
     if (currentScreen !== 'c_end' || !teams.length) return;
     const box = document.querySelector('.transition-screen');
     if (!box || box.querySelector('.climb')) return;
@@ -304,7 +285,7 @@ window.roundEndScreen = function (lead) {
     box.insertBefore(ol, btn);
     requestAnimationFrame(() => requestAnimationFrame(() => ol.classList.add('go')));
     if (typeof scheduleFit === 'function') scheduleFit();
-};
+});
 
 // =====================================================================
 // HISTORIQUE DES PARTIES, TOURNOI, QUESTIONS DÉJÀ JOUÉES
@@ -317,9 +298,7 @@ function gameHistory() { const h = storageGet(HISTORY_KEY); return Array.isArray
 function currentTournament() { return String(storageGet(TOURNAMENT_KEY) || ''); }
 
 let historySavedFor = null;
-const showPodiumBase = showPodium;
-window.showPodium = function () {
-    showPodiumBase.apply(this, arguments);
+gameHooks.after('showPodium', function () {
     addSouvenirButtons();
     // Une seule entrée par partie (le podium peut être réaffiché depuis les statistiques)
     const sig = roomCode + '|' + teams.map(t => t.name + t.score).join(',');
@@ -333,7 +312,7 @@ window.showPodium = function () {
         teams: computeRanks().map(r => ({ name: r.name, score: r.score, rank: r.rank }))
     });
     storageSet(HISTORY_KEY, list.slice(-200));
-};
+});
 
 function tournamentTotals(name) {
     const tot = {};
@@ -428,15 +407,10 @@ if (window.QuizFormat) {
     };
 }
 // Une question est « jouée » dès que sa réponse est révélée
-const revealAnswerBase = revealAnswer;
-window.revealAnswer = function () {
-    const r = revealAnswerBase.apply(this, arguments);
-    try {
-        if (currentPhase === 'sim' && sim) markPlayed(sim.q.q);
-        else { const q = currentQuestionObject(); if (q && q.q) markPlayed(q.q); }
-    } catch (e) { }
-    return r;
-};
+gameHooks.after('revealAnswer', function () {
+    if (currentPhase === 'sim' && sim) markPlayed(sim.q.q);
+    else { const q = currentQuestionObject(); if (q && q.q) markPlayed(q.q); }
+});
 
 // =====================================================================
 // DIPLÔMES ET CARTE SOUVENIR
@@ -562,6 +536,8 @@ const HOST_KEYS = [
     ['M', 'Couper / remettre le son'],
     ['S', 'Paramètres'],
     ['Espace (maintenir)', 'Dévoiler le texte (jeu décisif)'],
+    ['J', 'Paris : ouvrir, clore, puis annuler'],
+    ['D', 'Duel : choisir deux équipes / fin du duel'],
     ['Ctrl + Z', 'Annuler la dernière décision'],
     ['?', 'Cette aide']
 ];
@@ -581,7 +557,44 @@ document.addEventListener('keydown', e => {
     if (tag === 'INPUT' || tag === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === '?') { e.preventDefault(); showHostShortcuts(); }
     if (e.key === 'Escape') document.querySelectorAll('.gx-overlay').forEach(x => x.remove());
+    if (e.code === 'KeyJ' && !e.repeat) { e.preventDefault(); toggleBetsHost(); }
+    if (e.code === 'KeyD' && !e.repeat) { e.preventDefault(); toggleDuelHost(); }
 });
+
+// Paris et duel depuis l'écran de jeu (mêmes étapes que les boutons de la télécommande)
+function extrasPlaying() {
+    return !['home', 'teams', 'rules', ''].includes(typeof currentScreen !== 'undefined' ? currentScreen || '' : '') && teams.length > 1 && !standActive();
+}
+function toggleBetsHost() {
+    if (!bets) {
+        if (!extrasPlaying()) { showToast('Paris : pendant une partie, avec au moins deux équipes.'); return; }
+        openBets();
+    } else if (bets.open) closeBets();
+    else closeBets(true);
+}
+function toggleDuelHost() {
+    if (duel) { stopDuel(); showToast('Fin du duel.'); return; }
+    if (!extrasPlaying()) { showToast('Duel : pendant une partie, avec au moins deux équipes.'); return; }
+    if (document.getElementById('duel-overlay')) { document.getElementById('duel-overlay').remove(); return; }
+    const box = document.createElement('div');
+    box.id = 'duel-overlay';
+    box.className = 'gx-overlay';
+    box.innerHTML = `<div class="gx-sheet gx-small"><div class="gx-head"><h2>Duel : choisissez deux équipes</h2><button class="btn btn-ghost" data-close>Annuler</button></div>
+        <div class="duel-pick-host">${teams.map((t, i) => `<button class="btn btn-ghost" data-i="${i}">${escapeHtml(t.emoji + ' ' + t.name)}</button>`).join('')}</div>
+        <p class="muted">Seules ces deux équipes pourront buzzer ou répondre. Touche D pour finir le duel.</p></div>`;
+    const picked = [];
+    box.addEventListener('click', e => {
+        if (e.target === box || e.target.closest('[data-close]')) { box.remove(); return; }
+        const b = e.target.closest('[data-i]');
+        if (!b) return;
+        const name = teams[Number(b.dataset.i)] && teams[Number(b.dataset.i)].name;
+        if (!name) return;
+        const at = picked.indexOf(name);
+        if (at >= 0) { picked.splice(at, 1); b.classList.remove('active'); } else { picked.push(name); b.classList.add('active'); }
+        if (picked.length === 2) { box.remove(); startDuel(picked[0], picked[1]); }
+    });
+    document.body.appendChild(box);
+}
 
 // =====================================================================
 // TÉLÉCOMMANDE : commandes en plus (paris, duel) et données consommées
@@ -603,6 +616,8 @@ function extrasMasterInfo() {
         net: n ? { total: n.totalBytes || 0, relay: n.relayBytes || 0, relayed: n.relayed || 0, connections: n.connections || 0 } : null,
         bets: bets ? { open: bets.open, count: Object.keys(bets.stakes).length, stakes: bets.stakes } : null,
         answered: currentPhase === 'sim' && typeof sim !== 'undefined' && sim && !sim.closed ? teams.map(t => t.name).filter(n => simAnswerDone(n)) : [],
+        // Sélection faite sur le téléphone mais pas validée (elle comptera à la fin du temps)
+        drafting: currentPhase === 'sim' && typeof sim !== 'undefined' && sim && !sim.closed && sim.drafts ? Object.keys(sim.drafts).filter(n => !sim.answers[n]) : [],
         duel
     };
 }
@@ -616,8 +631,7 @@ window.extraStateMessagesFor = function (teamName) {
 };
 
 // Un téléphone se connecte ou se déconnecte : le compteur de l'écran d'attente suit
-const refreshPresenceBase = refreshPresenceIndicators;
-window.refreshPresenceIndicators = function () { refreshPresenceBase(); renderLobbyCount(); };
+gameHooks.after('refreshPresenceIndicators', () => renderLobbyCount());
 
 // Données consommées : la télécommande est tenue à jour même quand rien d'autre ne bouge (un message identique n'est pas renvoyé)
 setInterval(() => { if (typeof masterConns !== 'undefined' && masterConns.size) syncMaster(); }, 5000);
@@ -631,10 +645,8 @@ function roundQuestionCount(r) {
     const total = (r.questions || []).length;
     return r.draw && r.draw.mode === 'random' && r.draw.count ? Math.min(r.draw.count, total) : total;
 }
-const startCustomRoundForIntro = window.startCustomRound;
-window.startCustomRound = function (index) {
-    const out = startCustomRoundForIntro(index);
-    if (currentScreen !== 'c_intro' || !customGame) return out;
+gameHooks.after('startCustomRound', function (index) {
+    if (currentScreen !== 'c_intro' || !customGame) return;
     const r = customGame.quiz.rounds[index];
     const n = r && roundQuestionCount(r);
     const box = document.querySelector('.transition-screen');
@@ -645,8 +657,7 @@ window.startCustomRound = function (index) {
         box.insertBefore(p, box.querySelector('.btn'));
         if (typeof scheduleFit === 'function') scheduleFit();
     }
-    return out;
-};
+});
 
 // Pendant une question, les commandes secondaires (paramètres, annuler, passer) s'effacent après 4 s sans
 // mouvement de la souris ; elles reviennent au moindre mouvement, appui ou touche.

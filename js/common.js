@@ -7,7 +7,7 @@
 // À changer à chaque mise en ligne (commande : node outils/maj-version.js), en même temps que
 // les « ?v=… » des fichiers .html : un téléphone ou une télécommande restés ouverts avec une
 // ancienne version le voient en se connectant à l'écran, et se rechargent tout seuls.
-const APP_VERSION = '2026.12.07-0801';
+const APP_VERSION = '2026.12.07-0838';
 
 // Appelé par les téléphones et la télécommande avec la version annoncée par l'écran de jeu.
 // Recharge la page une seule fois par version (pas de boucle si l'écran est lui-même en retard).
@@ -65,6 +65,74 @@ function turnCredentialsUrl() {
 }
 function isTurnConfigured() { return turnCredentialsUrl() !== ''; }
 
+// Types de chemins réseau que ce navigateur obtient avec ces serveurs : host (réseau local),
+// srflx (direct via STUN), relay (relais TURN). Ensemble vide = WebRTC bloqué (extension, réglage).
+async function gatherIceTypes(servers, ms) {
+    const types = new Set();
+    try {
+        const pc = new RTCPeerConnection({ iceServers: servers });
+        pc.createDataChannel('test');
+        const done = new Promise(resolve => {
+            const t = setTimeout(resolve, ms || 6000);
+            pc.onicecandidate = e => {
+                if (!e.candidate) { clearTimeout(t); resolve(); return; }
+                const m = / typ (\w+)/.exec(e.candidate.candidate || '');
+                if (m) types.add(m[1]);
+                if (types.has('relay') && types.has('srflx')) { clearTimeout(t); resolve(); }
+            };
+        });
+        await pc.setLocalDescription(await pc.createOffer());
+        await done;
+        pc.close();
+    } catch (e) { /* WebRTC indisponible */ }
+    return types;
+}
+
+// Région d'un relais turnix (ex. « us-west ») d'après ses adresses ; null si inconnue
+function turnRegion(servers) {
+    for (const s of servers || []) for (const u of [].concat(s.urls || [])) {
+        const m = /^turns?:([a-z]+-[a-z]+)\.turnix\.io/i.exec(u);
+        if (m) return m[1].toLowerCase();
+    }
+    return null;
+}
+
+// ---------------------------------------------------------------------------
+// ACCROCHES : ajouter un comportement avant ou après une fonction du jeu (js/game-extras.js…)
+// sans empiler les enrobages à la main. Une accroche qui plante est notée dans le journal mais
+// n'empêche jamais la fonction du jeu de s'exécuter. Une accroche « avant » qui renvoie false annule l'appel.
+//   gameHooks.before('handleIncomingBuzz', (team, conn) => { ... });
+//   gameHooks.after('showPodium', () => { ... });
+// ---------------------------------------------------------------------------
+const gameHooks = (() => {
+    const table = new Map();
+    function install(name) {
+        let h = table.get(name);
+        if (h) return h;
+        const original = window[name];
+        if (typeof original !== 'function') throw new Error('Accroche impossible, fonction absente : ' + name);
+        h = { before: [], after: [] };
+        table.set(name, h);
+        window[name] = function (...args) {
+            for (const fn of h.before) {
+                try { if (fn.apply(this, args) === false) return undefined; }
+                catch (e) { console.error(`Accroche avant ${name} :`, e); }
+            }
+            const out = original.apply(this, args);
+            for (const fn of h.after) {
+                try { fn.apply(this, args); }
+                catch (e) { console.error(`Accroche après ${name} :`, e); }
+            }
+            return out;
+        };
+        return h;
+    }
+    return {
+        before(name, fn) { install(name).before.push(fn); },
+        after(name, fn) { install(name).after.push(fn); }
+    };
+})();
+
 // ---------------------------------------------------------------------------
 // TEST DE CONNEXION (avant la soirée) : relais TURN, STUN et serveur de mise en relation
 // ---------------------------------------------------------------------------
@@ -104,24 +172,18 @@ async function runConnectionTest(peerOpen) {
         }
     }
     out.push({ id: 'turnCreds', label: 'Identifiants du relais TURN', ok: turnOk, detail: turnDetail });
+    // Région du relais : loin de l'Europe, les identifiants peuvent ne pas fonctionner (et la latence monte)
+    const region = turnOk ? turnRegion(servers) : null;
+    if (region && !/^eu-/.test(region)) {
+        out.push({ id: 'turnRegion', label: 'Région du relais', ok: false,
+            detail: `Le relais fourni est en « ${region} », loin de la France. Mettez à jour le Worker (serveur/turn-worker/worker.js, qui demande l'Europe), ou ajoutez la variable TURN_REGION = eu-central.` });
+    }
     // Candidats ICE : direct (STUN) et relais (TURN)
-    const types = new Set();
-    try {
-        const pc = new RTCPeerConnection({ iceServers: servers });
-        pc.createDataChannel('test');
-        const done = new Promise(resolve => {
-            const t = setTimeout(resolve, 6000);
-            pc.onicecandidate = e => {
-                if (!e.candidate) { clearTimeout(t); resolve(); return; }
-                const m = / typ (\w+)/.exec(e.candidate.candidate || '');
-                if (m) types.add(m[1]);
-                if (types.has('relay') && types.has('srflx')) { clearTimeout(t); resolve(); }
-            };
-        });
-        await pc.setLocalDescription(await pc.createOffer());
-        await done;
-        pc.close();
-    } catch (e) { /* WebRTC indisponible : signalé ci-dessous */ }
+    const types = await gatherIceTypes(servers, 6000);
+    if (!types.size) {
+        out.push({ id: 'webrtc', label: 'Connexions WebRTC', ok: false,
+            detail: "Ce navigateur ne crée aucune connexion : une extension (VPN, anti-pistage) ou un réglage de confidentialité bloque WebRTC. Désactivez cette protection pour ce site, ou utilisez un autre navigateur." });
+    }
     out.push({ id: 'stun', label: 'Connexion directe (STUN)', ok: types.has('srflx'),
         detail: types.has('srflx') ? '' : "Le réseau bloque la connexion directe : seuls les appareils du même Wi-Fi, ou passant par le relais, pourront jouer." });
     out.push({ id: 'relay', label: 'Relais TURN joignable', ok: turnOk ? types.has('relay') : null,
@@ -208,8 +270,13 @@ document.addEventListener('visibilitychange', () => {
 // onStatus reçoit : 'connecting' | 'connected' | 'reconnecting' | 'waiting-host' | 'error'
 // Conseil à afficher selon l'état de la connexion (téléphones et télécommande).
 // attempt = nombre de tentatives ratées d'affilée : les conseils deviennent plus précis avec le temps.
-function connectionHelp(status, attempt) {
+function connectionHelp(status, attempt, diag) {
     attempt = attempt || 0;
+    if (diag && status !== 'connected' && status !== 'waiting-host') {
+        if (!diag.host && !diag.srflx && !diag.relay) return "Ce navigateur bloque les connexions du jeu (WebRTC) : une extension VPN ou anti-pistage, ou un réglage de confidentialité. Désactivez cette protection pour ce site, ou ouvrez la page dans un autre navigateur.";
+        if (!diag.relay && !diag.srflx) return "Le réseau bloque les connexions et le relais ne répond pas. Passez en 4G/5G (ou sur le Wi-Fi de la salle), et prévenez l'animateur (« Tester la connexion »).";
+        if (!diag.relay) return "Le relais de connexion ne répond pas depuis ce réseau. Essayez le Wi-Fi de la salle (ou l'inverse : la 4G/5G), et prévenez l'animateur.";
+    }
     if (status === 'error') return "Ce navigateur ne permet pas de jouer. Ouvrez la page dans Chrome, Safari, Firefox ou Edge à jour.";
     if (status === 'offline') return "Pas d'accès à Internet. Vérifiez le Wi-Fi ou les données mobiles, le jeu réessaie tout seul.";
     if (status === 'waiting-host') return attempt >= 3
@@ -224,8 +291,19 @@ function createReconnectingClient({ code, onOpen, onData, onStatus }) {
     let stopped = false, creatingPeer = false;
     let retryTimer = null, connectTimer = null;
     let attempt = 0, lastMessageAt = 0;
+    let iceFails = 0, diag = null, diagRunning = false;
 
-    const status = (s) => { if (onStatus) onStatus(s, attempt); };
+    const status = (s) => { if (onStatus) onStatus(s, attempt, diag); };
+    // Deux tentatives qui n'aboutissent pas : on cherche pourquoi (WebRTC bloqué ? relais injoignable ?)
+    function diagnose() {
+        if (diagRunning || diag) return;
+        diagRunning = true;
+        getIceServers().then(servers => gatherIceTypes(servers, 5000)).then(types => {
+            diagRunning = false;
+            diag = { host: types.has('host'), srflx: types.has('srflx'), relay: types.has('relay') };
+            if (!stopped && !(conn && conn.open)) status('reconnecting');
+        }).catch(() => { diagRunning = false; });
+    }
 
     async function ensurePeer() {
         if (peer && !peer.destroyed) {
@@ -268,13 +346,17 @@ function createReconnectingClient({ code, onOpen, onData, onStatus }) {
         conn = c;
         clearTimeout(connectTimer);
         connectTimer = setTimeout(() => {
-            if (conn === c && !c.open) { conn = null; try { c.close(); } catch (e) { } status('reconnecting'); scheduleRetry(); }
+            if (conn === c && !c.open) {
+                conn = null; try { c.close(); } catch (e) { }
+                if (++iceFails >= 2) diagnose();
+                status('reconnecting'); scheduleRetry();
+            }
         }, 8000);
 
         c.on('open', () => {
             if (conn !== c) return;
             clearTimeout(connectTimer);
-            attempt = 0;
+            attempt = 0; iceFails = 0; diag = null;
             lastMessageAt = Date.now();
             status('connected');
             if (onOpen) onOpen();

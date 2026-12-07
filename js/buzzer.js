@@ -249,7 +249,7 @@ const STATUS_LABELS = {
     'error': ['', 'Navigateur non compatible']
 };
 
-function updateConnectionBadge(status, attempt) {
+function updateConnectionBadge(status, attempt, diag) {
     const label = (STATUS_LABELS[status] || ['', ''])[1];
     const badge = document.getElementById('conn-badge');
     badge.innerText = label;
@@ -259,7 +259,7 @@ function updateConnectionBadge(status, attempt) {
     if (!joined && status === 'waiting-host') btn.innerText = "Salon introuvable, nouvel essai…";
     // Conseil concret tant qu'on n'a pas rejoint (sinon le badge suffit)
     if (!joined && document.getElementById('login-screen').style.display !== 'none') {
-        const help = status === 'connected' ? '' : connectionHelp(status, attempt);
+        const help = status === 'connected' ? '' : connectionHelp(status, attempt, diag);
         if (help) showLoginError(help);
     }
     if (status !== 'connected' && joined) {
@@ -267,6 +267,13 @@ function updateConnectionBadge(status, attempt) {
         setBuzzerLocked('Hors ligne', 'Reconnexion');
         document.getElementById('status-text').innerText = 'Reconnexion…';
     }
+    // Conseil sous le buzzer quand la reconnexion traîne (cause trouvée par le diagnostic)
+    let hint = document.getElementById('conn-hint');
+    const text = status === 'connected' || !joined ? '' : connectionHelp(status, attempt, diag);
+    if (text) {
+        if (!hint) { hint = document.createElement('p'); hint.id = 'conn-hint'; hint.className = 'conn-hint'; document.querySelector('#buzzer-screen .status-container').after(hint); }
+        hint.textContent = text;
+    } else if (hint) hint.remove();
 }
 
 function handleData(data) {

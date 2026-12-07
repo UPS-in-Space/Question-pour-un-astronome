@@ -76,29 +76,35 @@ if (is_readable($cacheFile) && time() - filemtime($cacheFile) < $cacheSeconds) {
     exit;
 }
 
+// Fournisseurs essayés dans l'ordre : turnix.io, puis Metered en secours (si les deux sont configurés)
+$attempts = [];
 if ($token !== '') {
     // turnix.io : POST avec le jeton ; la réponse { iceServers: [...], expiresAt } est réduite à la liste
-    $provider = 'turnix.io';
-    $url = 'https://turnix.io/api/v1/credentials/ice';
-    $ctx = stream_context_create(['http' => [
+    $attempts[] = ['turnix.io', 'https://turnix.io/api/v1/credentials/ice', stream_context_create(['http' => [
         'method' => 'POST',
         'header' => "Authorization: Bearer " . $token . "\r\nContent-Type: application/json\r\n",
         'content' => json_encode(['ttl' => $ttl, 'preferred_region' => $region]),
-        'timeout' => 8, 'ignore_errors' => true]]);
-} else {
-    $provider = 'Metered';
-    $url = 'https://' . $app . '.metered.live/api/v1/turn/credentials?apiKey=' . rawurlencode($key);
-    $ctx = stream_context_create(['http' => ['timeout' => 8, 'ignore_errors' => true]]);
+        'timeout' => 8, 'ignore_errors' => true]])];
 }
-$body = @file_get_contents($url, false, $ctx);
-$status = 0;
-if (isset($http_response_header[0]) && preg_match('/\s(\d{3})\s/', $http_response_header[0], $m)) $status = (int)$m[1];
-
-$data = $body === false ? null : json_decode($body, true);
-if (is_array($data) && isset($data['iceServers'])) $data = $data['iceServers'];
-if ($status !== 200 || !is_array($data) || !$data || array_keys($data) !== range(0, count($data) - 1)) {
+if ($app !== '' && $key !== '' && preg_match('/^[a-z0-9-]+$/i', $app)) {
+    $attempts[] = ['Metered', 'https://' . $app . '.metered.live/api/v1/turn/credentials?apiKey=' . rawurlencode($key),
+        stream_context_create(['http' => ['timeout' => 8, 'ignore_errors' => true]])];
+}
+$data = null;
+$errors = [];
+foreach ($attempts as [$provider, $url, $ctx]) {
+    $http_response_header = null;
+    $body = @file_get_contents($url, false, $ctx);
+    $status = 0;
+    if (isset($http_response_header[0]) && preg_match('/\s(\d{3})\s/', $http_response_header[0], $m)) $status = (int)$m[1];
+    $try = $body === false ? null : json_decode($body, true);
+    if (is_array($try) && isset($try['iceServers'])) $try = $try['iceServers'];
+    if ($status === 200 && is_array($try) && $try && array_keys($try) === range(0, count($try) - 1)) { $data = $try; break; }
+    $errors[] = 'Erreur ' . $provider . ' (' . $status . ')';
+}
+if ($data === null) {
     http_response_code(502);
-    exit('Erreur ' . $provider . ' (' . $status . ')');
+    exit(implode(' ; ', $errors));
 }
 $body = json_encode($data, JSON_UNESCAPED_SLASHES);
 @file_put_contents($cacheFile, $body, LOCK_EX);

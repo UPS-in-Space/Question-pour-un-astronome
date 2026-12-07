@@ -165,10 +165,10 @@ function scheduleSave() {
 
 // Aperçu : le jeu s'ouvre dans un nouvel onglet en mode entraînement et lit le brouillon enregistré
 // (tout le quiz, une manche, ou une seule question)
-async function testQuiz(roundId, questionId) {
+async function testQuiz(roundId, questionId, rulesScreen) {
     if (!QF.countQuestions(state.quiz)) { alert('Ajoutez au moins une question avant de tester.'); return; }
     const url = 'index.html?preview=1' + (roundId ? '&round=' + encodeURIComponent(roundId) : '')
-        + (questionId ? '&question=' + encodeURIComponent(questionId) : '');
+        + (questionId ? '&question=' + encodeURIComponent(questionId) : '') + (rulesScreen ? '&rules=1' : '');
     const win = window.open('about:blank', '_blank');   // Ouvert tout de suite (sinon bloqué comme pop-up)
     await saveDraft();
     if ($('#save-status').dataset.kind === 'error') {
@@ -397,6 +397,7 @@ function quizViewHtml() {
                 <label class="f f-wide"><span class="f-label">Règles du jeu <span class="muted">(affichées sur l'écran des règles avant la partie, facultatif)</span></span>
                     <textarea class="input" rows="3" ${bind('quiz', '', 'meta.rules')} placeholder="ex. Pas de téléphone pour chercher les réponses ! L'équipe gagnante choisit la question bonus." maxlength="1500">${esc(m.rules || '')}</textarea>
                     <small class="hint">La règle de chaque manche se change dans la manche. **gras** et *italique* possibles.</small></label>
+                <div class="f f-wide"><button type="button" class="btn btn-ghost btn-xs" data-act="rules-preview" title="Ouvre l'écran des règles tel qu'il sera projeté (nouvel onglet)">${ICON.eye} Voir l'écran des règles</button></div>
                 <div class="f f-wide"><span class="f-label">Image de couverture <span class="muted">(facultatif, affichée sur l'écran d'accueil)</span></span>
                     ${imageFieldHtml('quiz', '', 'meta.cover', 'Ajouter une couverture')}</div>
             </div>
@@ -1227,6 +1228,7 @@ const ACTIONS = {
         if (moveItem(list, list.findIndex(r => r.id === el.dataset.id), Number(el.dataset.delta))) { touch(); renderAll(); }
     },
     'round-test': el => { testQuiz(el.dataset.id); },
+    'rules-preview': () => { testQuiz(null, null, true); },
     'round-dup': el => {
         const src = findRound(el.dataset.id);
         const copy = QF.clone(src);

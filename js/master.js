@@ -69,13 +69,13 @@ function startMaster(code, pin){
                 if (lastSync) updateMasterUI(lastSync);
             }
         },
-        onStatus: (status, attempt) => {
+        onStatus: (status, attempt, diag) => {
             const dot = document.getElementById('conn-status');
             dot.dataset.status = status;
             const titles = { 'connected': 'Connecté', 'connecting': 'Connexion…', 'reconnecting': 'Reconnexion…', 'waiting-host': 'Salon introuvable', 'offline': 'Pas de réseau', 'error': 'Navigateur non compatible' };
             dot.title = titles[status] || status;
             const labels = { 'connecting': 'Connexion en cours…', 'reconnecting': 'Reconnexion…', 'waiting-host': "Salon introuvable, nouvel essai…", 'error': 'Navigateur non compatible.' };
-            const help = connectionHelp(status, attempt);
+            const help = connectionHelp(status, attempt, diag);
             if (help) setStatusMsg(help);
             else if (labels[status]) setStatusMsg(labels[status]);
         }
@@ -552,18 +552,19 @@ function renderTeamStrip(data) {
     box.hidden = !list.length;
     if (!list.length) return;
     const answered = new Set((data.extras && data.extras.answered) || []);
+    const drafting = new Set((data.extras && data.extras.drafting) || []);
     const duel = (data.extras && data.extras.duel) || null;
     box.innerHTML = '';
     [...list].sort((a, b) => b.score - a.score).forEach(t => {
         const chip = document.createElement('button');
         chip.type = 'button';
-        const st = !t.online ? 'offline' : data.buzzedTeam === t.name ? 'buzzed' : answered.has(t.name) ? 'answered' : '';
+        const st = !t.online ? 'offline' : data.buzzedTeam === t.name ? 'buzzed' : answered.has(t.name) ? 'answered' : drafting.has(t.name) ? 'drafting' : '';
         chip.className = 'team-chip' + (st ? ' ' + st : '') + (duel && !duel.includes(t.name) ? ' out' : '');
-        const mark = { offline: '📵', buzzed: '🔔', answered: '✓' }[st] || '';
+        const mark = { offline: '📵', buzzed: '🔔', answered: '✓', drafting: '✎' }[st] || '';
         chip.innerHTML = `<span class="tc-name"></span><b></b>${mark ? `<i aria-hidden="true">${mark}</i>` : ''}`;
         chip.querySelector('.tc-name').textContent = `${t.emoji || ''} ${t.name}`;
         chip.querySelector('b').textContent = t.score;
-        chip.title = { offline: 'Hors ligne', buzzed: 'A buzzé', answered: 'A répondu' }[st] || '';
+        chip.title = { offline: 'Hors ligne', buzzed: 'A buzzé', answered: 'A répondu', drafting: 'A choisi sans valider (comptera à la fin du temps)' }[st] || '';
         chip.onclick = () => openOverlay('score-overlay');
         box.appendChild(chip);
     });

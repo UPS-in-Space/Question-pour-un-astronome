@@ -77,6 +77,11 @@ Animateur :
 - Les téléphones affichent le score et le rang de l'équipe pendant la partie.
 - Mode entraînement (bouton sur l'accueil) : partie courte avec 4 équipes fictives, les touches 1 à 9 simulent leurs buzz.
   Rien n'est sauvegardé : une vraie partie en cours n'est pas effacée. « Quitter » dans le bandeau jaune pour sortir.
+- Répétition automatique (bouton sur l'accueil) : le quiz chargé (ou le quiz de base) est joué de bout en bout, sans
+  personne au clavier, par les équipes fictives : buzz jugés au hasard, réponses sur téléphone simulées, manches
+  enchaînées. À la fin, un rapport : durée, manches et questions jouées, écran bloqué éventuel, erreurs relevées
+  (avec « Télécharger le journal »). À lancer après chaque modification d'un quiz, par exemple avec le quiz
+  « Banc d'essai » de la liste (une manche de chaque type).
 - Passer la question (question ratée, mal formulée, image qui ne s'affiche pas) : bouton « Passer la question » à côté de
   « Révéler la réponse », ou bouton « Passer » sur la télécommande. Deux appuis dans les 4 secondes. Aucun point n'est donné
   et la question n'apparaît pas dans les statistiques. Pas pendant une question de départage.
@@ -95,7 +100,13 @@ Réseau et connexion :
 - Tester la connexion : lien sous le QR code de l'écran d'inscription. Vérifie Internet, le serveur de mise en relation,
   les identifiants TURN et les relais, en quelques secondes. Compléter en faisant rejoindre un téléphone en 4G (Wi-Fi coupé).
 - Téléphone qui n'arrive pas à se connecter : il affiche un conseil (pas de réseau, code du salon à vérifier après
-  plusieurs essais, essayer la 4G…) et réessaie tout seul.
+  plusieurs essais, essayer la 4G…) et réessaie tout seul. Après deux tentatives ratées, il cherche la cause et
+  l'affiche sous le buzzer : navigateur qui bloque WebRTC (extension VPN ou anti-pistage, réglage de confidentialité),
+  réseau qui bloque tout, ou relais injoignable depuis ce réseau.
+- « Tester la connexion » signale aussi un relais situé loin de l'Europe (identifiants qui peuvent ne pas fonctionner)
+  et un navigateur qui ne crée aucune connexion WebRTC.
+- Relais de secours : le Worker (serveur/turn-worker/) peut utiliser Metered si turnix.io ne répond pas (panne, quota
+  épuisé) ; il suffit d'ajouter les variables METERED_APP et METERED_API_KEY. Facultatif.
 - Télécommande : il faut le code du salon ET le code télécommande (4 chiffres, clavier numérique sur le téléphone).
   Après 5 codes faux, la télécommande est bloquée 30 s (puis 1, 2, 4 min…), même avec le bon code ; un message s'affiche
   sur l'écran de jeu.
@@ -161,6 +172,8 @@ Jouer un quiz personnalisé :
 - Puis « Démarrer » comme d'habitude : équipes, règles (générées d'après les manches du quiz), puis les manches dans l'ordre.
   Les règles se modifient dans l'éditeur : « Règles du jeu » (panneau du quiz, bloc affiché sur l'écran des règles) et
   « Règle de la manche » (dans chaque manche : remplace l'explication automatique, sur l'écran des règles et au début de la manche).
+  « Voir l'écran des règles » (sous « Règles du jeu ») l'ouvre tel qu'il sera projeté. Une règle de manche trop longue
+  est signalée (plus de 220 caractères, ou 120 au-delà de 6 manches : les cartes deviennent petites).
 - Quiz « Banc d'essai (test du jeu) » (accueil > Quiz de l'association) : une manche par type de question, avec la réponse
   écrite dans chaque question, un son et une image ; pour vérifier le jeu à la main avant une soirée.
   Les réglages du quiz (minuteurs, faux départ) sont appliqués au démarrage ; ils restent modifiables comme d'habitude.
@@ -171,7 +184,8 @@ Jouer un quiz personnalisé :
   - Les réponses se ferment à la fin du temps ou quand toutes les équipes connectées ont répondu.
   - Sélection faite mais pas validée à la fin du temps (estimation, frise, case ou épingle sur l'image, ordre complet,
     association complète, réponse libre) : elle compte quand même, sans bonus de rapidité. Le téléphone affiche
-    « Réponse prise en compte ». Une sélection effacée ou incomplète ne compte pas.
+    « Réponse prise en compte ». Une sélection effacée ou incomplète ne compte pas. Sur la télécommande, l'équipe
+    qui a choisi sans valider a un cadre en pointillés et ✎ (✓ quand elle a validé).
   - « Révéler » (écran ou télécommande) donne la réponse et les points ; chaque téléphone affiche son résultat.
   - QCM et vrai/faux avec bonus de rapidité : de 100 % des points (réponse immédiate) à 50 % (dernière seconde).
   - Estimation « le plus proche » et épingle « le plus proche » : seule(s) la ou les équipes les plus proches marquent.
@@ -199,6 +213,7 @@ Effets sonores :
 Raccourcis clavier de l'écran de jeu :
 - S paramètres · M son · E pause / entracte · B question bonus · L lire le son / la vidéo · T pause du minuteur
 - O ouvrir les buzzers · P code télécommande · Ctrl + Z annuler la décision · Espace (jeu décisif) dévoiler le texte
+- J paris (ouvrir, clore, puis annuler) · D duel (choisir deux équipes ; de nouveau D pour finir)
 
 Pause / entracte (touche E ou télécommande « Pause ») :
 - Grand écran avec le classement, le QR code et le code du salon (pour les retardataires). Le minuteur s'arrête,
@@ -329,9 +344,11 @@ Options de jeu (Paramètres) :
 - Musique d'ambiance (Ambiance) : musique douce générée par l'ordinateur pendant l'inscription, les règles, la pause et
   entre les manches.
 - Écran de veille (Mode stand) : après 3 minutes sans activité à l'accueil ou à l'inscription, ciel étoilé et QR code.
-- Paris (télécommande > 🎲 Paris) : chaque équipe mise une partie de ses points sur la question suivante, depuis son
-  téléphone. Bonne réponse : + la mise ; mauvaise : - la mise ; pas de réponse : rien.
-- Duel (télécommande > ⚔ Duel) : choisir deux équipes ; elles seules peuvent buzzer ou répondre.
+- Paris (télécommande > 🎲 Paris, ou touche J) : chaque équipe mise une partie de ses points sur la question suivante,
+  depuis son téléphone. Bonne réponse : + la mise ; mauvaise : - la mise ; pas de réponse : rien.
+  Touche J : une fois pour ouvrir les mises, une fois pour les clore, une troisième fois pour annuler le pari.
+- Duel (télécommande > ⚔ Duel, ou touche D) : choisir deux équipes ; elles seules peuvent buzzer ou répondre.
+  Touche D pendant un duel : fin du duel.
 - Écran d'inscription : titre de la soirée et nombre d'équipes connectées.
 - Fin de manche : le classement s'anime (flèches ▲ ▼ pour les équipes qui montent ou descendent).
 - Sous le podium : carte souvenir (image du classement) et diplômes à imprimer (un par équipe).

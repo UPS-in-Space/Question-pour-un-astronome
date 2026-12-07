@@ -707,6 +707,9 @@
             const name = `Manche ${ri + 1}`;
             const questions = roundQuestions(round);
             if (!round.title.trim()) add('warning', `${name} : pas de titre.`, where);
+            // Règle trop longue : la carte de la manche devient illisible sur l'écran des règles (plus encore avec beaucoup de manches)
+            const ruleMax = quiz.rounds.length > 6 ? 120 : 220;
+            if (round.rules && round.rules.trim().length > ruleMax) add('warning', `${name} : règle longue (${round.rules.trim().length} caractères) ; au-delà de ${ruleMax}, elle risque d'être illisible sur l'écran des règles.`, where);
 
             if (round.themes) {
                 if (!round.themes.length) add('error', `${name} : aucun thème.`, where);

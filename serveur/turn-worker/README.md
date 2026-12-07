@@ -48,8 +48,9 @@ Un jeton refusé donne `Erreur turnix.io (401)`.
 **Changer de jeton plus tard** : en créer un nouveau dans turnix.io, remplacer le secret
 `TURNIX_TOKEN` dans Cloudflare, supprimer l'ancien jeton. Rien à republier.
 
-**Avec Metered à la place** : ne pas définir `TURNIX_TOKEN`, et définir `METERED_APP` (Text, le `xxx`
-de `https://xxx.metered.live`) et `METERED_API_KEY` (**Secret**, l'API Key d'un identifiant TURN Metered).
+**Relais de secours (facultatif)** : définir aussi `METERED_APP` (Text, le `xxx` de `https://xxx.metered.live`) et
+`METERED_API_KEY` (**Secret**, l'API Key d'un identifiant TURN Metered). Le Worker essaie turnix.io, puis Metered si
+turnix ne répond pas (panne, quota épuisé). Sans `TURNIX_TOKEN`, Metered est utilisé seul.
 
 ## 3c. Sur le serveur de l'association (PHP)
 

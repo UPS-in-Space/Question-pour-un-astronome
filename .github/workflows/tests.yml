@@ -1,6 +1,7 @@
 # Vérifications automatiques à chaque envoi sur GitHub (et à la demande, onglet « Actions »).
 # 1. Syntaxe de tous les fichiers JavaScript et JSON du site
 # 2. Tests de bout en bout (Playwright + Google Chrome, déjà installé sur les machines GitHub)
+# 3. Test rapide sous Firefox (écran, téléphone, télécommande, éditeur)
 # Les tests utilisent le serveur public de mise en relation PeerJS : un échec isolé peut venir de lui.
 name: Tests
 
@@ -54,3 +55,24 @@ jobs:
           name: captures
           path: tests/output/
           retention-days: 7
+
+  firefox:
+    needs: syntaxe
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+      - name: Dépendances des tests
+        working-directory: tests
+        run: npm ci
+      - name: Firefox de Playwright
+        working-directory: tests
+        run: npx playwright-core install --with-deps firefox
+      - name: Test sous Firefox
+        working-directory: tests
+        run: node firefox.js

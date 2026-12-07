@@ -34,6 +34,7 @@ await c.page.fill('.ask-estimate input','42');
 await d.page.fill('.ask-estimate input','39');await d.page.click('#ask-body .btn-primary');
 check(await waitFor(()=>h.page.evaluate(()=>!!sim.answers.Delta)),'validated answer received');
 check(await h.page.evaluate(()=>!sim.answers.Gamma&&!sim.closed),'unvalidated selection is not an answer while time runs');
+check(await waitFor(()=>h.page.evaluate(()=>extrasMasterInfo().drafting.join()==='Gamma'),3000),'remote info lists the team that selected without validating');
 check(await closed(),'question closes at the end of the timer');
 let a=await answers();
 check(a.Gamma&&a.Gamma.value===42&&a.Gamma.auto===true,'unvalidated estimate kept at the end ('+JSON.stringify(a.Gamma)+')');
