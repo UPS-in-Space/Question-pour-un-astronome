@@ -386,3 +386,45 @@ body.read-only .specials-strip { pointer-events: none; }
 .score-acts .btn-tiny.remove.confirm { background: var(--ko); color: #3A1310; }
 body.read-only .score-more { display: none !important; }
 .score-row.open .btn-tiny.minus, .score-row.open .btn-tiny.plus { background: var(--ink); }
+
+/* Écran d'attente (inscription) */
+.lobby-m-row { display: flex; flex-direction: column; gap: 0.4rem; }
+.lobby-m-row[hidden] { display: none; }
+.lobby-m-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.lobby-m-chips .btn-tiny { flex: 1; min-width: 3.6rem; }
+
+/* Guide de l'animateur */
+.card-guide { display: flex; flex-direction: column; gap: 0.55rem; }
+.card-guide[hidden], .guide-show[hidden] { display: none; }
+.guide-top { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.guide-steps { display: flex; gap: 0.3rem; margin: 0; padding: 0 0 2px; list-style: none; overflow-x: auto; scrollbar-width: none; }
+.guide-steps::-webkit-scrollbar { display: none; }
+.guide-steps li { flex: none; padding: 0.25em 0.7em; border-radius: 999px; font-size: 0.78rem; font-weight: 700; color: var(--muted); background: var(--ink); white-space: nowrap; }
+.guide-steps li.done { color: var(--ok); }
+.guide-steps li.done::before { content: '✓ '; }
+.guide-steps li.now { background: var(--cream); color: var(--navy); }
+.guide-say { margin: 0; padding: 0.6rem 0.8rem; border-left: 3px solid var(--sun); background: rgba(255, 222, 59, 0.07); border-radius: 0 10px 10px 0; font-style: italic; line-height: 1.4; }
+.guide-say[hidden] { display: none; }
+.guide-todo { margin: 0; color: var(--slate-light); line-height: 1.4; font-size: 0.92rem; }
+.guide-show { align-self: center; background: none; border: 0; color: var(--muted); font: inherit; font-size: 0.85rem; text-decoration: underline; padding: 0.3rem; }
+.guide-hide { flex: none; background: none; border: 0; color: var(--muted); font: inherit; font-size: 0.8rem; text-decoration: underline; padding: 0.2rem; cursor: pointer; }
+
+/* Public : vote en cours, questions proposées */
+.card-public { display: flex; flex-direction: column; gap: 0.6rem; }
+.card-public[hidden] { display: none; }
+.public-vote { display: flex; flex-direction: column; gap: 0.3rem; }
+.public-vote:empty { display: none; }
+.public-vote small { color: var(--muted); }
+.pv-row { display: grid; grid-template-columns: minmax(0, 1fr) 5rem 2.8rem; gap: 0.5rem; align-items: center; font-size: 0.88rem; }
+.pv-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-row i { height: 8px; border-radius: 4px; background: var(--ink); overflow: hidden; }
+.pv-row i b { display: block; height: 100%; background: var(--sun); }
+.pv-row em { font-style: normal; text-align: right; color: var(--slate-light); }
+.public-qs { display: flex; flex-direction: column; gap: 0.5rem; }
+.pq-item { padding: 0.6rem 0.7rem; border-radius: 12px; background: var(--ink); display: flex; flex-direction: column; gap: 0.5rem; box-shadow: inset 0 0 0 1px var(--line); }
+.pq-item.showing { box-shadow: inset 0 0 0 2px var(--sun); }
+.pq-text { display: flex; flex-direction: column; gap: 0.15rem; }
+.pq-text small { color: var(--ok); }
+.pq-text span { color: var(--muted); font-size: 0.8rem; }
+.pq-acts { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.pq-acts .btn-tiny { flex: 1; }

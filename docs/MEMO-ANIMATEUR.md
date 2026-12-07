@@ -11,6 +11,12 @@
 - [ ] Quiz personnalisé : le fichier `.quiz.zip` est sur l'ordinateur (et une copie sur clé USB).
 - [ ] Télécommande : `master.html` ouvert sur votre téléphone, code télécommande avec la touche **P**.
 
+## Accueil du public
+
+- **Écran d'attente** (bouton sur l'inscription, touche **A**, ou télécommande) : grand QR code et équipes qui arrivent ; compte à rebours possible.
+- Les spectateurs sans équipe touchent **« Je suis dans le public »** : ils votent à chaque question et peuvent vous proposer des questions (carte **Public** de la télécommande).
+- Débutant ? La carte **Déroulé** de la télécommande dit où on en est, quoi dire et quoi faire ensuite.
+
 ## Pendant la partie
 
 | Situation | Que faire |
@@ -31,8 +37,10 @@
 | Paris, duel | Touches **J** / **D**, ou télécommande **✦ Spéciaux** (les actions qui annulent demandent un second appui) |
 | Mort subite, rattrapage en direct | Télécommande **✦ Spéciaux** › « Cette question » ou « Toute la manche » (deux appuis), « Arrêter » |
 | Jokers temps, indice, vol, bouclier | Rien à faire : les équipes les prennent sur leur téléphone (bouton jaune quand il sert) |
+| « 🦊 Vol possible : 2 s… » après une erreur | Normal : les buzzers rouvrent après ce court temps laissé au joker vol (réglable dans Paramètres › Jokers) |
+| Question proposée par le public | Télécommande, carte **Public** : « Afficher à l'écran », puis « Montrer la réponse » et « Terminé » |
 
-**Raccourcis :** `S` paramètres · `T` pause du minuteur · `O` ouvrir les buzzers · `M` son · `P` code télécommande · `Espace` dévoiler (jeu décisif).
+**Raccourcis :** `A` écran d'attente · `E` pause · `S` paramètres · `T` pause du minuteur · `O` ouvrir les buzzers · `M` son · `P` code télécommande · `Espace` dévoiler (jeu décisif).
 
 ## Un téléphone n'arrive pas à se connecter
 

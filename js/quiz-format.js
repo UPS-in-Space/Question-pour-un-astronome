@@ -76,6 +76,16 @@
             desc: "Une carte du ciel : chacun place l'objet demandé (étoile, constellation, galaxie…) sur son téléphone. Carte libre ou champ fixe.",
             perQuestionTime: true
         },
+        skyid: {
+            label: 'Quelle est cette étoile ?', short: 'Quel astre ?',
+            desc: "Un astre est entouré sur la carte du ciel de l'écran : chacun le reconnaît sur son téléphone (QCM ou réponse libre).",
+            perQuestionTime: true
+        },
+        trace: {
+            label: 'Tracer la constellation', short: 'Tracer',
+            desc: "Les étoiles sans les traits : chacun relie les étoiles de la constellation demandée sur son téléphone, des points pour chaque bon trait.",
+            perQuestionTime: true
+        },
         geo: {
             label: 'Géolocalisation', short: 'Géo',
             desc: "Une photo ou une vidéo (prise sur la Lune, sur Mars, depuis l'espace…) : chacun place sur la carte de son téléphone l'endroit où elle a été faite.",
@@ -123,10 +133,13 @@
         }
     };
     // Types de question possibles dans une manche mixte (pas « À la carte » ni « Texte progressif »)
-    const MIX_TYPES = ['buzzer', 'reveal', 'qcm', 'truefalse', 'estimate', 'image', 'sky', 'geo', 'order', 'match', 'text', 'intrus', 'timeline', 'rafale'];
+    const MIX_TYPES = ['buzzer', 'reveal', 'qcm', 'truefalse', 'estimate', 'image', 'sky', 'skyid', 'trace', 'geo', 'order', 'match', 'text', 'intrus', 'timeline', 'rafale'];
     // Carte du ciel : vue libre (le joueur se déplace et zoome) ou champ fixe ; ce qui est dessiné ; points
-    const SKY_VIEWS = { free: 'Carte libre', fixed: 'Champ fixe' };
-    const SKY_SHOW = { lines: 'Tracés des constellations', conNames: 'Noms des constellations', starNames: 'Noms des étoiles', grid: 'Quadrillage', milkyway: 'Voie lactée', messier: 'Catalogue Messier', ngc: 'Catalogue NGC / IC' };
+    // Oculaire : petit champ rond d'un télescope, le joueur pointe (glisser) puis valide le centre du champ
+    const SKY_VIEWS = { free: 'Carte libre', fixed: 'Champ fixe', eyepiece: 'Oculaire (télescope)' };
+    const SKY_SHOW = { lines: 'Tracés des constellations', conNames: 'Noms des constellations', starNames: 'Noms des étoiles', grid: 'Quadrillage', milkyway: 'Voie lactée', messier: 'Catalogue Messier', ngc: 'Catalogue NGC / IC', planets: 'Planètes, Lune et Soleil (date choisie)' };
+    // Astres du Système solaire qu'on peut choisir comme objet (positions calculées à la date : js/sky-astro.js)
+    const SKY_BODIES = { sun: 'Soleil', moon: 'Lune', mercury: 'Mercure', venus: 'Vénus', mars: 'Mars', jupiter: 'Jupiter', saturn: 'Saturne', uranus: 'Uranus', neptune: 'Neptune' };
     const SKY_MAGS = [3, 4, 5, 6];
     // « Où est-ce ? » : cartes intégrées (js/geo-maps.js) ou carte importée dans le quiz
     const GEO_MAP_KEYS = ['lune', 'mars', 'terre', 'systeme-solaire', 'custom'];
@@ -198,6 +211,8 @@
             case 'rafale': return { duration: 30 };
             case 'image': return { duration: 30 };
             case 'sky': return { duration: 40 };
+            case 'skyid': return { duration: 25, speedBonus: true, shuffleChoices: true };
+            case 'trace': return { duration: 60 };
             case 'geo': return { duration: 45 };
             case 'order': return { duration: 30 };
             case 'match': return { duration: 40 };
@@ -284,11 +299,38 @@
                 q.duration = null;
                 break;
             case 'sky':
-                // Position en degrés (ascension droite 0–360, déclinaison −90–90) ; `name` : objet choisi dans le catalogue
-                q.target = { ra: null, dec: null, name: '' };
+                // Position en degrés (ascension droite 0–360, déclinaison −90–90) ; `name` : objet choisi dans le catalogue ;
+                // `body` : planète, Lune ou Soleil (position calculée à la date de `site`)
+                q.target = { ra: null, dec: null, name: '', body: '' };
                 q.view = { mode: 'free', ra: 90, dec: 20, fov: 100 };
-                q.show = { lines: true, conNames: true, starNames: false, grid: false, milkyway: true, messier: false, ngc: false, mag: 5 };
+                q.show = { lines: true, conNames: true, starNames: false, grid: false, milkyway: true, messier: false, ngc: false, planets: false, mag: 5 };
+                q.site = newSite();
                 q.scoring = { mode: 'gradient', radius: 4, outer: 25 };
+                q.duration = null;
+                break;
+            case 'skyid':
+                // L'astre entouré sur la carte (target), reconnu en QCM (choices) ou en réponse libre (a + accept)
+                q.answerMode = 'qcm';
+                q.choices = [
+                    { text: '', correct: true }, { text: '', correct: false },
+                    { text: '', correct: false }, { text: '', correct: false }
+                ];
+                q.accept = [];
+                q.target = { ra: null, dec: null, name: '', body: '' };
+                q.view = { mode: 'fixed', ra: 90, dec: 20, fov: 40 };
+                q.show = { lines: false, conNames: false, starNames: false, grid: false, milkyway: true, messier: false, ngc: false, planets: false, mag: 5 };
+                q.site = newSite();
+                q.duration = null;
+                break;
+            case 'trace':
+                // Constellation à tracer : `con` (abréviation), `lines` : les bons traits [ra1, dec1, ra2, dec2] (copiés du catalogue)
+                q.con = '';
+                q.conName = '';
+                q.lines = [];
+                q.view = { mode: 'free', ra: 90, dec: 20, fov: 60 };
+                q.show = { lines: false, conNames: false, starNames: false, grid: false, milkyway: true, messier: false, ngc: false, planets: false, mag: 5 };
+                q.site = newSite();
+                q.scoring = { mode: 'partial' };
                 q.duration = null;
                 break;
             case 'geo':
@@ -319,6 +361,47 @@
                 break;
         }
         return q;
+    }
+
+    // Ciel d'une date et d'un lieu (désactivé par défaut) : planètes à leur place, et vue horizon (le ciel vu de ce lieu)
+    // `date` : ISO en temps universel ; `az`, `alt` : direction du regard en vue horizon (180 = sud)
+    function newSite() {
+        return { on: false, date: '', lat: 43.6, lon: 1.44, place: 'Toulouse', horizon: false, az: 180, alt: 30 };
+    }
+    function normalizeSite(raw) {
+        const b = newSite();
+        if (!isPlainObject(raw)) return b;
+        const num = (v, lo, hi, def) => { const n = Number(v); return v !== null && v !== '' && Number.isFinite(n) ? round2(Math.max(lo, Math.min(hi, n))) : def; };
+        const d = str(raw.date);
+        return {
+            on: raw.on === true,
+            date: d && !isNaN(new Date(d)) ? new Date(d).toISOString().slice(0, 16) + 'Z' : '',
+            lat: num(raw.lat, -90, 90, b.lat),
+            lon: num(raw.lon, -180, 180, b.lon),
+            place: str(raw.place).slice(0, 60),
+            horizon: raw.horizon === true,
+            az: num(raw.az, 0, 360, 180),
+            alt: num(raw.alt, -20, 90, 30)
+        };
+    }
+    // Objet, vue, affichage et date des questions sur carte du ciel (sky, skyid, trace)
+    function normalizeSkyCommon(q, raw, base) {
+        const t = isPlainObject(raw.target) ? raw.target : {};
+        const ra = Number(t.ra), dec = Number(t.dec);
+        const ok = t.ra != null && t.dec != null && t.ra !== '' && t.dec !== '' && Number.isFinite(ra) && Number.isFinite(dec);
+        if (base.target) q.target = { ra: ok ? round2(((ra % 360) + 360) % 360) : null, dec: ok ? round2(Math.max(-90, Math.min(90, dec))) : null, name: str(t.name).slice(0, 80), body: SKY_BODIES[t.body] ? t.body : '' };
+        const v = Object.assign({}, base.view, isPlainObject(raw.view) ? raw.view : {});
+        v.mode = SKY_VIEWS[v.mode] ? v.mode : base.view.mode;
+        v.ra = Number.isFinite(Number(v.ra)) ? round2(((Number(v.ra) % 360) + 360) % 360) : 90;
+        v.dec = Number.isFinite(Number(v.dec)) ? round2(Math.max(-90, Math.min(90, Number(v.dec)))) : 20;
+        v.fov = v.mode === 'eyepiece' ? clampInt(v.fov, 1, 30, 5) : clampInt(v.fov, 10, 180, base.view.fov);
+        q.view = { mode: v.mode, ra: v.ra, dec: v.dec, fov: v.fov };
+        const sh = Object.assign({}, base.show, isPlainObject(raw.show) ? raw.show : {});
+        Object.keys(SKY_SHOW).forEach(k => { sh[k] = sh[k] === true; });
+        sh.mag = SKY_MAGS.includes(Number(sh.mag)) ? Number(sh.mag) : 5;
+        Object.keys(sh).forEach(k => { if (!(k in SKY_SHOW) && k !== 'mag') delete sh[k]; });
+        q.show = sh;
+        q.site = normalizeSite(raw.site);
     }
 
     // --------------------------------------------------------------- normalisation
@@ -502,26 +585,35 @@
                 break;
             }
             case 'sky': {
-                const t = isPlainObject(raw.target) ? raw.target : {};
-                const ra = Number(t.ra), dec = Number(t.dec);
-                const ok = t.ra != null && t.dec != null && t.ra !== '' && t.dec !== '' && Number.isFinite(ra) && Number.isFinite(dec);
-                q.target = { ra: ok ? round2(((ra % 360) + 360) % 360) : null, dec: ok ? round2(Math.max(-90, Math.min(90, dec))) : null, name: str(t.name).slice(0, 80) };
-                const v = Object.assign(base.view, isPlainObject(raw.view) ? raw.view : {});
-                v.mode = SKY_VIEWS[v.mode] ? v.mode : 'free';
-                v.ra = Number.isFinite(Number(v.ra)) ? round2(((Number(v.ra) % 360) + 360) % 360) : 90;
-                v.dec = Number.isFinite(Number(v.dec)) ? round2(Math.max(-90, Math.min(90, Number(v.dec)))) : 20;
-                v.fov = clampInt(v.fov, 10, 180, 100);
-                q.view = v;
-                const sh = Object.assign(base.show, isPlainObject(raw.show) ? raw.show : {});
-                Object.keys(SKY_SHOW).forEach(k => { sh[k] = sh[k] === true; });
-                sh.mag = SKY_MAGS.includes(Number(sh.mag)) ? Number(sh.mag) : 5;
-                Object.keys(sh).forEach(k => { if (!(k in SKY_SHOW) && k !== 'mag') delete sh[k]; });
-                q.show = sh;
+                normalizeSkyCommon(q, raw, base);
                 const sc = Object.assign(base.scoring, isPlainObject(raw.scoring) ? raw.scoring : {});
                 sc.mode = ['zone', 'closest'].includes(sc.mode) ? sc.mode : 'gradient';
                 sc.radius = clampInt(sc.radius, 1, 60, 4);
                 sc.outer = clampInt(sc.outer, 2, 120, 25);
                 q.scoring = { mode: sc.mode, radius: sc.radius, outer: sc.outer };
+                break;
+            }
+            case 'skyid': {
+                normalizeSkyCommon(q, raw, base);
+                if (q.view.mode === 'free') q.view.mode = 'fixed';
+                q.answerMode = raw.answerMode === 'text' ? 'text' : 'qcm';
+                q.choices = (Array.isArray(raw.choices) ? raw.choices : base.choices)
+                    .filter(c => c != null).slice(0, 4)
+                    .map(c => isPlainObject(c) ? { text: str(c.text), correct: !!c.correct } : { text: str(c), correct: false });
+                while (q.choices.length < 2) q.choices.push({ text: '', correct: false });
+                q.accept = (Array.isArray(raw.accept) ? raw.accept : []).map(str).map(s => s.trim()).filter(Boolean).slice(0, 30);
+                break;
+            }
+            case 'trace': {
+                normalizeSkyCommon(q, raw, base);
+                if (q.view.mode === 'eyepiece') q.view.mode = 'free';
+                q.con = str(raw.con).slice(0, 8);
+                q.conName = str(raw.conName).slice(0, 60);
+                const okNum = x => Number.isFinite(Number(x));
+                q.lines = (Array.isArray(raw.lines) ? raw.lines : [])
+                    .filter(l => Array.isArray(l) && l.length === 4 && l.every(okNum))
+                    .map(l => l.map(Number).map(round2)).slice(0, 80);
+                q.scoring = { mode: isPlainObject(raw.scoring) && raw.scoring.mode === 'exact' ? 'exact' : 'partial' };
                 break;
             }
             case 'geo': {
@@ -720,6 +812,23 @@
         return { distance, points };
     }
 
+    // Tracer la constellation : traits du joueur comparés aux bons traits (extrémités à moins de 0,4°, dans un sens
+    // ou dans l'autre). ratio = F1 (justesse × complétude) : tracer n'importe quoi ne rapporte pas plus.
+    function traceScore(q, segs) {
+        const good = q.lines || [];
+        const near = (a, b, c, d) => skyDistance({ ra: a, dec: b }, { ra: c, dec: d }) < 0.4;
+        const same = (s, g) => (near(s[0], s[1], g[0], g[1]) && near(s[2], s[3], g[2], g[3])) || (near(s[0], s[1], g[2], g[3]) && near(s[2], s[3], g[0], g[1]));
+        const used = new Set();
+        let matched = 0;
+        (Array.isArray(segs) ? segs : []).forEach(s => {
+            const i = good.findIndex((g, k) => !used.has(k) && same(s, g));
+            if (i >= 0) { used.add(i); matched++; }
+        });
+        const n = Array.isArray(segs) ? segs.length : 0;
+        const ratio = good.length && n ? 2 * matched / (good.length + n) : 0;
+        return { matched, total: good.length, drawn: n, ratio };
+    }
+
     // Tirage équilibré : 1/3 de chaque difficulté, complété au hasard, puis mélangé
     function drawQuestions(list, count) {
         count = Math.min(count, list.length);
@@ -749,6 +858,11 @@
         return str(s).replace(/\*\*(\S(?:[\s\S]*?\S)?)\*\*/g, '$1').replace(/\*(\S(?:[\s\S]*?\S)?)\*/g, '$1').replace(/\s*\r?\n\s*/g, ' ');
     }
 
+    // Clé d'une question pour les statistiques gardées sur l'ordinateur (même texte = même question)
+    function statKey(s) {
+        return plainText(s).replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 120);
+    }
+
     function hasMarkup(s) { return /\*|\n/.test(str(s)); }
 
     // Réponse affichée au tableau pour les types où elle se déduit des données
@@ -763,6 +877,8 @@
             case 'order': return (q.items || []).filter(s => s.trim()).join(' → ');
             case 'match': return (q.pairs || []).filter(p => p.left.trim() && p.right.trim()).map(p => p.left + ' = ' + p.right).join(' · ');
             case 'sky': return [q.target && q.target.name, q.a].filter(Boolean).join(' · ');
+            case 'skyid': return q.answerMode === 'text' ? (q.a || (q.target && q.target.name) || '') : q.choices.filter(c => c.correct).map(c => c.text).join(' / ');
+            case 'trace': return q.conName || q.a || '';
             case 'geo': return [q.place, q.a].filter(Boolean).join(' · ');
             default: return q.a;
         }
@@ -939,10 +1055,30 @@
             case 'sky':
                 if (q.target.ra == null || q.target.dec == null) err("l'objet à placer n'est pas choisi (catalogue ou clic sur la carte).", 'target');
                 else if (q.view.mode === 'fixed' && skyDistance(q.view, q.target) > q.view.fov / 2) warn("l'objet à placer est hors du champ affiché : les joueurs ne pourront pas le trouver.");
+                if (q.view.mode === 'eyepiece' && q.scoring.mode !== 'closest' && q.scoring.radius > q.view.fov) warn("la zone juste est plus grande que le champ de l'oculaire : pointer à peu près suffit.");
+                if (q.site.on && q.site.horizon && !q.site.date) err('choisissez la date pour la vue horizon.');
+                else if (q.site.on && q.site.horizon && q.target.ra != null && typeof SkyAstro !== 'undefined'
+                    && SkyAstro.observer(q.site.date, q.site.lat, q.site.lon).toHor(q.target.ra, q.target.dec).alt < 0) warn("l'objet est sous l'horizon à cette date : les joueurs ne le verront pas.");
                 if (q.scoring.mode === 'gradient') {
                     if (q.scoring.outer <= q.scoring.radius) err('le cercle du dégradé doit être plus grand que la zone juste.');
                     if (questionPoints(q) < 2) warn('avec 1 point, le dégradé ne donne que 1 ou 0 : mettez des points libres (ex. 10).');
                 }
+                break;
+            case 'skyid': {
+                if (q.target.ra == null || q.target.dec == null) err("l'astre à entourer n'est pas choisi (catalogue ou clic sur la carte).", 'target');
+                if (q.answerMode === 'text') {
+                    if (!q.a.trim() && !(q.target.name || '').trim()) err('la réponse attendue est vide.', 'a');
+                } else {
+                    const filled = q.choices.filter(c => c.text.trim());
+                    if (filled.length < 2) err('il faut au moins 2 propositions remplies.', 'choices');
+                    if (!q.choices.some(c => c.correct && c.text.trim())) err("aucune proposition n'est marquée comme bonne réponse.", 'choices');
+                }
+                if (q.show.starNames || q.show.planets) warn("les noms affichés sur la carte risquent de donner la réponse.");
+                break;
+            }
+            case 'trace':
+                if (!q.con || !q.lines.length) err('la constellation à tracer n\'est pas choisie.', 'con');
+                if (q.show.lines) warn('les tracés des constellations sont affichés : la réponse est sur la carte.');
                 break;
             case 'geo':
                 if (q.map === 'custom' && !q.mapImg) err('il faut importer la carte (ou choisir une carte intégrée).', 'mapImg');
@@ -1167,13 +1303,13 @@
     }
 
     window.QuizFormat = {
-        FORMAT, VERSION, TYPES, TYPE_KEYS, MIX_TYPES, DIFFICULTY_LABELS, ORDER_MODES, PHONE_QUALITY, IMAGE_TYPES, MEDIA_TYPES, REVEAL_MODES, QUESTION_SPECIALS, DUEL_MODES, QUIZ_JOKERS,
+        statKey, FORMAT, VERSION, TYPES, TYPE_KEYS, MIX_TYPES, DIFFICULTY_LABELS, ORDER_MODES, PHONE_QUALITY, IMAGE_TYPES, MEDIA_TYPES, REVEAL_MODES, QUESTION_SPECIALS, DUEL_MODES, QUIZ_JOKERS,
         uid, clone, extOf, cleanPath, cleanMediaPath, isMediaPath,
         normalizeAnswer, textAnswerMatches, sequenceScore,
         newQuiz, newRound, newTheme, newQuestion,
         normalizeQuiz, normalizeRound, normalizeQuestion,
         forEachQuestion, roundQuestions, countQuestions, collectImagePaths,
-        questionPoints, playedCount, drawQuestions, orderQuestions, choiceOrder, pinScore, skyScore, skyDistance, SKY_VIEWS, SKY_SHOW, SKY_MAGS, GEO_MAP_KEYS,
+        questionPoints, playedCount, drawQuestions, orderQuestions, choiceOrder, pinScore, skyScore, skyDistance, traceScore, newSite, normalizeSite, SKY_VIEWS, SKY_SHOW, SKY_MAGS, SKY_BODIES, GEO_MAP_KEYS,
         questionType, subRound, effectiveRound,
         escapeHtml, formatText, plainText, hasMarkup, answerText, formatNumber, formatBytes,
         validateQuiz, validateQuestion,

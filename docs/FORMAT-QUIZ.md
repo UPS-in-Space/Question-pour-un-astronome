@@ -58,7 +58,7 @@ mon-quiz.quiz.zip
 ```jsonc
 {
   "id": "r8f2k1x",
-  "type": "buzzer",          // buzzer | carte | progressive | reveal | qcm | truefalse | estimate | image | sky | geo | order | match | text | intrus | timeline | rafale | mixed
+  "type": "buzzer",          // buzzer | carte | progressive | reveal | qcm | truefalse | estimate | image | sky | skyid | trace | geo | order | match | text | intrus | timeline | rafale | mixed
   "title": "Qualifications",
   "intro": "Texte affiché avant la manche",
   "rules": "",               // règle de la manche (400 caractères au plus) ; vide = explication automatique selon le type
@@ -83,6 +83,8 @@ mon-quiz.quiz.zip
 | `estimate`    | `duration` (s)                                      | `questions`    |
 | `image`       | `duration` (s)                                      | `questions`    |
 | `sky`         | `duration` (s)                                      | `questions`    |
+| `skyid`       | `duration` (s), `speedBonus`, `shuffleChoices`      | `questions`    |
+| `trace`       | `duration` (s)                                      | `questions`    |
 | `geo`         | `duration` (s)                                      | `questions`    |
 | `order`       | `duration` (s)                                      | `questions`    |
 | `match`       | `duration` (s)                                      | `questions`    |
@@ -99,7 +101,7 @@ mon-quiz.quiz.zip
 `reveal` (image qui se dévoile) se joue au buzzer comme `buzzer` ; `img` est obligatoire. L'image est nette à la fin de `duration`.
 
 **Manche mixte (`mixed`)** : chaque question porte en plus un champ `"type"` parmi `buzzer`, `reveal`, `qcm`, `truefalse`,
-`estimate`, `image`, `sky`, `geo`, `order`, `match`, `text`, `intrus`, `timeline`, `rafale` (`carte` et `progressive` sont exclus ; type absent ou inconnu = `buzzer`).
+`estimate`, `image`, `sky`, `skyid`, `trace`, `geo`, `order`, `match`, `text`, `intrus`, `timeline`, `rafale` (`carte` et `progressive` sont exclus ; type absent ou inconnu = `buzzer`).
 Les champs de la question sont ceux de son type. Pendant la partie, les questions consécutives d'un même type forment
 un « segment » joué comme une manche de ce type, sans écran « Manche terminée » entre deux segments.
 `QuizFormat.questionType(question, manche)` donne le type effectif d'une question, et
@@ -209,10 +211,11 @@ question normale).
 
 **`sky`** (carte du ciel : placer un objet du ciel)
 ```jsonc
-"target": { "ra": 279.23, "dec": 38.78, "name": "Véga" },   // position juste, en degrés (ascension droite 0-360, déclinaison -90..90)
-"view": { "mode": "fixed", "ra": 275, "dec": 35, "fov": 40 }, // "free" | "fixed" ; fov = champ en degrés (10 à 180)
+"target": { "ra": 279.23, "dec": 38.78, "name": "Véga", "body": "" }, // position juste, en degrés (ascension droite 0-360, déclinaison -90..90)
+"view": { "mode": "fixed", "ra": 275, "dec": 35, "fov": 40 }, // "free" | "fixed" | "eyepiece" ; fov = champ en degrés (10 à 180, oculaire 1 à 30)
 "show": { "lines": true, "conNames": true, "starNames": false, "grid": false,
-          "milkyway": true, "messier": false, "ngc": false, "mag": 5 },
+          "milkyway": true, "messier": false, "ngc": false, "planets": false, "mag": 5 },
+"site": { "on": false, "date": "", "lat": 43.6, "lon": 1.44, "place": "Toulouse", "horizon": false, "az": 180, "alt": 30 },
 "scoring": { "mode": "gradient", "radius": 4, "outer": 25 },  // "closest" | "zone" | "gradient", rayons en degrés
 "duration": null
 ```
@@ -221,12 +224,49 @@ question normale).
 - `view.mode` :
   - `fixed` : le téléphone montre seulement le champ `fov` centré sur `view.ra` / `view.dec`, sans déplacement
     (plus facile) ; l'objet doit être dans ce champ (sinon l'éditeur prévient) ;
-  - `free` : le joueur part de cette vue et peut se déplacer et zoomer sur tout le ciel (plus difficile).
+  - `free` : le joueur part de cette vue et peut se déplacer et zoomer sur tout le ciel (plus difficile) ;
+  - `eyepiece` : oculaire de télescope (champ rond de `fov` 1 à 30°, réticule) qui part de `view.ra` / `view.dec` ;
+    le joueur glisse pour pointer (pas de zoom, un « chercheur » 6 fois plus large) et la réponse est le centre du champ.
 - `show` : ce qui est dessiné chez les joueurs (tracés et noms des constellations, noms des étoiles, quadrillage,
-  Voie lactée, objets Messier, catalogue NGC / IC) ; `mag` : étoiles jusqu'à cette magnitude (3 à 6).
+  Voie lactée, objets Messier, catalogue NGC / IC, et avec `site` le Soleil, la Lune et les planètes : `planets`) ;
+  `mag` : étoiles jusqu'à cette magnitude (3 à 6).
+- `site` (facultatif, `on: false` par défaut) : le ciel d'une date (`date` ISO en temps universel, ex.
+  `"2026-12-07T21:00Z"`) et d'un lieu (`lat`, `lon` en degrés, est positif ; `place` : nom affiché). Les positions du
+  Soleil, de la Lune et des planètes sont calculées par `js/sky-astro.js` (éléments képlériens approchés du JPL,
+  sans Internet). `horizon: true` : vue depuis ce lieu (sol, horizon, points cardinaux), le regard tourné vers
+  l'azimut `az` (0 = nord, 90 = est, 180 = sud) à la hauteur `alt` (-20 à 90°).
+- `target.body` (facultatif) : `sun`, `moon`, `mercury`, `venus`, `mars`, `jupiter`, `saturn`, `uranus`, `neptune` ;
+  `ra` / `dec` sont alors la position de l'astre à `site.date` (recalculée par l'éditeur quand la date change).
 - La distance est l'angle sur la sphère céleste entre la réponse et `target`
   (`QuizFormat.skyScore(question, {ra, dec})` la renvoie avec les points gagnés).
 - `closest`, `zone`, `gradient` : comme l'épingle, avec `radius` et `outer` en degrés.
+
+**`skyid`** (quel astre ? : un astre entouré sur la carte, à reconnaître)
+```jsonc
+"target": { "ra": 88.79, "dec": 7.41, "name": "Bételgeuse", "body": "" }, // l'astre entouré (carte centrée dessus)
+"view": { "mode": "fixed", "ra": 88.79, "dec": 7.41, "fov": 40 },        // "fixed" (carte) | "eyepiece" (oculaire)
+"show": { … }, "site": { … },                                            // comme sky
+"answerMode": "qcm",                                                     // "qcm" | "text"
+"choices": [{ "text": "Bételgeuse", "correct": true }, { "text": "Rigel", "correct": false }],
+"a": "", "accept": [],                                                   // "text" : réponse attendue (vide = target.name), variantes
+"duration": null
+```
+- Se joue comme un QCM (`answerMode: "qcm"`, bonus de rapidité et mélange des propositions comme `qcm`) ou comme une
+  réponse libre (`"text"`, petites fautes pardonnées, correction à la main possible).
+
+**`trace`** (tracer la constellation : relier les étoiles)
+```jsonc
+"con": "Ori", "conName": "Orion",                // abréviation et nom (montré avec la réponse)
+"lines": [[88.79, 7.41, 81.28, 6.35], …],        // les bons traits : [ra1, dec1, ra2, dec2] en degrés, extrémités sur les étoiles du catalogue
+"view": { "mode": "fixed", "ra": 83, "dec": 3, "fov": 45 }, // "fixed" | "free"
+"show": { … }, "site": { … },                    // comme sky (les tracés des constellations ne sont jamais montrés aux joueurs)
+"scoring": { "mode": "partial" },                // "partial" (part de bons traits) | "exact" (tout ou rien)
+"duration": null
+```
+- Le joueur envoie ses traits (`[[ra1, dec1, ra2, dec2], …]`, 80 au plus). Un trait est bon si ses deux extrémités sont à
+  moins de 0,4° de celles d'un bon trait, dans un sens ou dans l'autre (`QuizFormat.traceScore`).
+- `partial` : points × F1 = 2 × bons / (nombre de bons traits + nombre de traits tracés) : les traits en trop comptent
+  contre. `exact` : tous les points seulement si le tracé est parfait.
 
 **`geo`** (géolocalisation : situer une photo ou une vidéo sur une carte)
 ```jsonc

@@ -88,7 +88,7 @@ await e.page.click('.ed-sidebar >> text=Ajouter une manche');
 check(await e.page.isVisible('.type-card[data-type="timeline"] .type-sketch'),'type picker shows the new types with a sketch');
 await e.page.hover('.type-card[data-type="geo"]');
 check(await waitFor(()=>e.page.evaluate(()=>/Géolocalisation/.test(document.querySelector('.tp-preview .peek-head').textContent)&&!!document.querySelector('.tp-preview .peek-phone'))),'type picker: hovered type shown large with screen and phone');
-check(await e.page.evaluate(()=>document.querySelectorAll('.tp-group').length===4),'type picker: types sorted into families');
+check(await e.page.evaluate(()=>document.querySelectorAll('.tp-group').length===5),'type picker: types sorted into families');
 await e.page.click('.type-card[data-type="rafale"]');
 await e.page.click('[data-act="add-question"]');
 await e.page.fill('.q-card.open .rafale-row >> nth=0 >> input','Le Soleil est une étoile');

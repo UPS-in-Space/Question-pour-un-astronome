@@ -28,7 +28,7 @@ check(JSON.stringify(fmt.types)==='["qcm","qcm","buzzer","truefalse"]','mixed qu
 check(fmt.issues===0,'mixed quiz validates without errors');
 // Éditeur : boutons d'ajout par type
 await e.page.evaluate(async b=>{const quiz=await eval(b);loadQuiz(quiz,new Map());navigate(quiz.rounds[0].id);},BUILD);
-check(await e.page.locator('.add-q-types .type-chip').count()===14,'mixed round offers one add button per type');
+check(await e.page.locator('.add-q-types .type-chip').count()===16,'mixed round offers one add button per type');
 await e.page.click('.add-q-types .type-estimate');
 check(await e.page.evaluate(()=>{const r=state.quiz.rounds[0];const q=r.questions[r.questions.length-1];return q.type==='estimate'&&'value' in q;}),'adding an estimate question to a mixed round');
 await e.page.evaluate(()=>document.querySelectorAll('.q-card.open details.more-opts').forEach(d=>d.open=true));

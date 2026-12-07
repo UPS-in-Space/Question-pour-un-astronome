@@ -6,8 +6,8 @@
     <title>Aide - Questions pour un Astronome</title>
     <link rel="icon" type="image/png" href="assets/logo.png">
     <link rel="manifest" href="manifest.webmanifest">
-    <link href="vendor/fonts/fonts.css?v=2026.12.07-1618" rel="stylesheet">
-    <link rel="stylesheet" href="css/theme.css?v=2026.12.07-1618">
+    <link href="vendor/fonts/fonts.css?v=2026.12.07-1937" rel="stylesheet">
+    <link rel="stylesheet" href="css/theme.css?v=2026.12.07-1937">
     <style>
         body { margin: 0; background: var(--navy, #191631); color: var(--white, #fff); font-family: var(--font-body, "Josefin Sans", sans-serif); line-height: 1.55; }
         .wrap { max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
@@ -76,6 +76,7 @@
             <li>En cas de coupure (veille, changement de réseau), le téléphone se reconnecte seul et retrouve son équipe.</li>
             <li>Réglages du téléphone (⚙) : vibrations, sons, gros texte, contraste.</li>
             <li>À la fin, chaque équipe retrouve le récapitulatif de ses réponses.</li>
+            <li><b>Je suis dans le public</b> (sur l'écran de connexion) : sans équipe ni points, on vote à chaque question (sa réponse, ou l'équipe qui va trouver), on voit si on avait vu juste et on peut proposer une question à l'animateur.</li>
         </ul>
     </div>
 
@@ -87,6 +88,9 @@
             <li>Outils : pause, son, scores (classement, ±1 sur chaque ligne ; toucher une équipe pour ±5, faux départ, renommer, buzzer pour elle, retirer).</li>
             <li>Écran des règles : « Toutes » ou « Une par une » (cartes qui défilent, ‹ ›), aussi depuis l'écran de jeu (flèches ← →).</li>
             <li><b>✦ Spéciaux</b> : bonus ×2, tout ou rien ×3, paris, duel, manche spéciale en cours et jokers restants, dans un panneau à part. Annuler un pari ou finir un duel demande un second appui ; une bande au-dessus des commandes montre ce qui est en cours.</li>
+            <li><b>Déroulé</b> (en haut) : les étapes de la soirée, l'étape en cours, ce qu'il faut dire et ce qu'il faut faire ensuite. Idéal pour une première animation ; « Masquer » le replie.</li>
+            <li><b>Écran d'attente</b> (à l'inscription) : grand QR code plein écran, équipes qui arrivent, compte à rebours de 2 à 15 min.</li>
+            <li><b>Public</b> : nombre de spectateurs, votes de la question en cours, et questions proposées (« Afficher à l'écran », « Montrer la réponse », « Terminé », « Rejeter »).</li>
             <li>En bas : la quantité de données échangées et le nombre de téléphones passant par le relais.</li>
         </ul>
     </div>
@@ -102,7 +106,9 @@
             <tr><td><b>Vrai/faux en rafale</b></td><td>Une série d'affirmations à enchaîner avant la fin du temps : 1 point par bonne réponse.</td></tr>
             <tr><td><b>Placer sur l'image</b></td><td>Toucher le bon endroit sur l'image.</td></tr>
             <tr><td><b>Géolocalisation</b></td><td>Une photo ou une vidéo s'affiche : chacun place sur la carte de son téléphone (Lune, Mars, Terre, Système solaire ou carte importée) l'endroit où elle a été faite. Plus on est près, plus on gagne.</td></tr>
-            <tr><td><b>Carte du ciel</b></td><td>Placer une étoile, une constellation ou une nébuleuse sur la carte du ciel. Selon la question : un champ fixe, ou tout le ciel à parcourir (glisser pour se déplacer, pincer pour zoomer). Plus on est près, plus on gagne.</td></tr>
+            <tr><td><b>Carte du ciel</b></td><td>Placer une étoile, une constellation, une nébuleuse ou une planète sur la carte du ciel. Selon la question : un champ fixe, tout le ciel à parcourir (glisser pour se déplacer, pincer pour zoomer), ou un <b>oculaire</b> de télescope à pointer (glisser, bouton « Chercheur » pour un champ plus large, valider quand l'objet est au centre). Le ciel peut être celui d'une date et d'un lieu, vu depuis l'horizon. Plus on est près, plus on gagne.</td></tr>
+            <tr><td><b>Quel astre ?</b></td><td>Un astre est entouré sur la carte du ciel de l'écran : le reconnaître sur son téléphone (QCM ou réponse libre).</td></tr>
+            <tr><td><b>Tracer la constellation</b></td><td>Les étoiles sans les traits : toucher une étoile, puis la suivante, pour relier la constellation demandée (✎ lève le crayon, ↶ efface). Des points pour chaque bon trait.</td></tr>
             <tr><td><b>Remettre dans l'ordre</b> / <b>Associer</b></td><td>Classer des éléments ou former des paires.</td></tr>
             <tr><td><b>Réponse libre</b></td><td>Taper la réponse ; l'animateur valide les réponses approchantes.</td></tr>
             <tr><td><b>Dévoilement</b></td><td>Une image floue qui devient nette : buzzer dès que vous l'avez reconnue.</td></tr>
@@ -124,7 +130,7 @@
         <ul>
             <li><b>⏱ Temps +10 s</b> : question où chacun répond sur son téléphone ; elle reste ouverte 10 s de plus pour l'équipe.</li>
             <li><b>💡 Indice</b> : l'indice écrit dans le quiz (éditeur) s'affiche sur le téléphone, contre 1 point.</li>
-            <li><b>🦊 Vol</b> : une autre équipe vient de se tromper au buzzer ; l'équipe prend la main sans course au buzzer.</li>
+            <li><b>🦊 Vol</b> : une autre équipe vient de se tromper au buzzer ; l'équipe prend la main sans course au buzzer. Les buzzers restent fermés 2 s (« Vol possible ») pour lui en laisser le temps (Paramètres › Jokers › Attente du vol).</li>
             <li><b>🛡 Bouclier</b> : juste après une erreur qui a coûté des points, l'équipe les récupère.</li>
         </ul>
         <h3>Tout ou rien ×3</h3>
@@ -159,6 +165,8 @@
             <li>Réponses sur le téléphone : une sélection faite mais pas validée à la fin du temps compte quand même (sans bonus de rapidité). La télécommande la signale par ✎.</li>
             <li>Règles : « Règles du jeu » dans le panneau du quiz, et « Règle de la manche » dans chaque manche (sinon l'explication est automatique). Elles s'affichent sur l'écran des règles ; « Voir l'écran des règles » l'ouvre tel qu'il sera projeté.</li>
             <li>Jokers et spéciaux : nombre de jokers par équipe et grand pari final dans le panneau du quiz ; question « Bonus ×2 », « Pariée » ou « Tout ou rien ×3 » et « Indice » dans « Plus d'options » ; « Manche en duel », « Mort subite » et « Rattrapage » dans chaque manche.</li>
+            <li>Le ciel : « Ajouter une manche » › famille « Le ciel » (carte du ciel, quel astre ?, tracer la constellation). « Date et lieu » place le Soleil, la Lune et les planètes au jour choisi, avec une vue horizon ; <b>✨ Le ciel de ce soir</b> fabrique toute une manche pour une date et un lieu (phase de la Lune, planètes visibles, étoile brillante, constellation à tracer).</li>
+            <li>La réussite de chaque question déjà jouée s'affiche sur sa fiche (✓ 72 %) ; le détail est dans l'accueil › Historique › « Statistiques des questions » (trop facile, trop dure, export CSV).</li>
             <li>Pour tester le jeu à la main : le quiz « Banc d'essai (test du jeu) » de l'accueil joue une manche de chaque type, réponses écrites dans les questions.</li>
             <li>« Exporter » crée le fichier <b>.quiz.zip</b> à ouvrir sur l'écran de jeu.</li>
             <li>Question selon la date : <kbd>Ctrl</kbd>+<kbd>K</kbd> › « phase de la Lune » crée une question « Quelle était la phase de la Lune le … ? » avec la réponse calculée (soirée d'observation, date historique, anniversaire du club).</li>
@@ -172,6 +180,7 @@
     <div class="card">
         <table>
             <tr><td><kbd>P</kbd></td><td>Code de la télécommande</td></tr>
+            <tr><td><kbd>A</kbd></td><td>Écran d'attente (inscription des équipes)</td></tr>
             <tr><td><kbd>T</kbd></td><td>Pause / reprise du minuteur</td></tr>
             <tr><td><kbd>+</kbd> <kbd>-</kbd></td><td>Minuteur : 10 secondes de plus / de moins</td></tr>
             <tr><td><kbd>O</kbd></td><td>Ouvrir les buzzers sans attendre la fin de la lecture</td></tr>

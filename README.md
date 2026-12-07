@@ -49,11 +49,13 @@ Aucune application, aucun compte : les téléphones rejoignent la partie avec un
 **Ce qu'on y trouve :**
 
 - 🏆 Un quiz d'astronomie prêt à jouer en 3 manches (qualifications, thèmes « à la carte », jeu décisif).
-- ✏️ Un éditeur pour créer ses quiz, avec 14 types de manches (buzzer, QCM, vrai ou faux, estimation, ligne du temps, intrus, vrai/faux en rafale, placer sur une image, remettre dans l'ordre, associer, réponse libre, image qui se dévoile…), des manches mixtes, des sons ou vidéos, des modèles de soirée, l'import depuis un tableur, annuler / refaire et des versions.
-- 📚 Trois quiz prêts à jouer (Système solaire, missions spatiales, constellations).
-- 🎛️ Une télécommande pour animer debout, loin de l'ordinateur, avec ses notes d'animateur sous les yeux.
+- ✏️ Un éditeur pour créer ses quiz, avec 18 types de manches (buzzer, QCM, vrai ou faux, estimation, ligne du temps, intrus, vrai/faux en rafale, placer sur une image, remettre dans l'ordre, associer, réponse libre, image qui se dévoile, géolocalisation…), des manches mixtes, des sons ou vidéos, des modèles de soirée, l'import depuis un tableur, annuler / refaire et des versions.
+- 🔭 Le ciel en vrai, sans Internet : carte du ciel interactive, oculaire de télescope à pointer, « Quel astre ? », constellations à tracer du doigt, positions du Soleil, de la Lune et des planètes à n'importe quelle date, vue depuis l'horizon d'un lieu, et une manche « Le ciel de ce soir » fabriquée en un clic.
+- 📚 Quatre quiz prêts à jouer (Système solaire, missions spatiales, constellations, sons de l'espace avec de vrais enregistrements de la NASA).
+- 🎛️ Une télécommande pour animer debout, loin de l'ordinateur, avec ses notes d'animateur sous les yeux et un déroulé guidé (quoi dire, quoi faire ensuite) pour une première animation.
+- 👥 Le public aussi joue : écran d'attente avec grand QR code, vote des spectateurs à chaque question (comparé aux équipes), questions proposées par la salle.
 - 🎉 De l'ambiance : effets sonores, musique d'ambiance, réactions emoji (grandes animations quand un emoji arrive en rafale), animations réglables une par une, avatars, six jokers (50/50, deuxième chance, temps, indice, vol, bouclier), paris et grand pari final, duels, question bonus ×2 ou tout ou rien ×3, manches en mort subite ou de rattrapage, classement animé, podium, statistiques, diplômes et carte souvenir.
-- 🧑‍🤝‍🧑 Un mode « chacun pour soi », une version enfants, un mode entraînement, une répétition automatique (le quiz se joue tout seul, avec un rapport), un mode stand (la partie tourne toute seule, avec écran de veille), un historique des parties et des tournois sur plusieurs soirées.
+- 🧑‍🤝‍🧑 Un mode « chacun pour soi », une version enfants, un mode entraînement, une répétition automatique (le quiz se joue tout seul, avec un rapport), un mode stand (la partie tourne toute seule, avec écran de veille), un historique des parties et des tournois sur plusieurs soirées, et les statistiques de chaque question (trop facile, trop dure).
 - 🔁 De la robustesse : reprise de la partie après un rechargement, reconnexion automatique des téléphones, annulation de la dernière décision, question ratée que l'on peut passer, nouvelle partie sans recharger, test de la connexion avant la soirée.
 
 ---
@@ -254,8 +256,13 @@ js/                                    Scripts du site
   settings-ui.js, sounds.js, extras.js paramètres, effets sonores, options de jeu
   host-tools.js, game-extras.js        outils de l'animateur ; paris, duel, historique, souvenirs, veille…
   specials.js                          jokers temps / indice / vol / bouclier, tout ou rien, mort subite, rattrapage, grand pari final
+  lobby.js, host-guide.js              écran d'attente ; déroulé guidé de la télécommande
+  public.js, public-phone.js           vote et questions du public (écran ; téléphone d'un spectateur)
+  question-stats.js                    statistiques des questions (réussite, trop facile / trop dure)
+  sky-map.js, sky-astro.js             carte du ciel (dessin) ; Soleil, Lune, planètes, vue horizon (calculs)
   rehearsal.js                         répétition automatique (quiz joué seul, rapport de fin)
   editor-tools.js                      éditeur : annuler, versions, recherche, CSV, modèles…
+  editor-sky.js                        éditeur : date et lieu, quel astre ?, tracer, le ciel de ce soir
   phone-prefs.js, bank.js              réglages des téléphones ; banque de quiz (facultative)
   about.js, compat.js, questions.js    « À propos », vérification du navigateur, quiz de base
 css/                                   Feuilles de style (theme.css : charte commune)
@@ -263,13 +270,13 @@ assets/                                Logos, icônes, décors
 config/                                Personnalisation : asso.js (association, logo, couleurs, banque…), turn-config.js (relais TURN)
 quizzes/                               Quiz proposés sur l'accueil
 docs/                                  Utilisation.txt, FORMAT-QUIZ.md, MEMO-ANIMATEUR.md, FICHE-RETOUR.md, todo.txt
-outils/                                maj-version.js, liste-quiz.js, quiz-prets.js (Node.js)
+outils/                                maj-version.js, liste-quiz.js, quiz-prets.js (Node.js) ; sons/ (sons du quiz « Sons de l'espace »)
 serveur/                               Installation serveur : banque.php, PeerJS, Docker, en-têtes, turn-worker/ (relais TURN)
 tests/                                 Tests de bout en bout (npm test)
 vendor/                                Bibliothèques et polices embarquées (aucun CDN)
 ```
 
-Bibliothèques utilisées : [PeerJS](https://peerjs.com/) (connexions), [fflate](https://github.com/101arrowz/fflate) (fichiers zip), [qrcode](https://github.com/davidshimjs/qrcodejs) (QR code), [canvas-confetti](https://github.com/catdad/canvas-confetti) (podium). Carte du ciel : données de [d3-celestial](https://github.com/ofrohn/d3-celestial) (Olaf Frohn, BSD 3-Clause : étoiles jusqu'à la magnitude 6, constellations, Voie lactée, Messier, NGC / IC), converties par `outils/sky-data.js`. Géolocalisation : cartes de la Lune (NASA LRO / SVS), de Mars (USGS, mosaïque Viking MDIM 2.1) et de la Terre (NASA Blue Marble), domaine public, dans `assets/maps/`.
+Bibliothèques utilisées : [PeerJS](https://peerjs.com/) (connexions), [fflate](https://github.com/101arrowz/fflate) (fichiers zip), [qrcode](https://github.com/davidshimjs/qrcodejs) (QR code), [canvas-confetti](https://github.com/catdad/canvas-confetti) (podium). Carte du ciel : données de [d3-celestial](https://github.com/ofrohn/d3-celestial) (Olaf Frohn, BSD 3-Clause : étoiles jusqu'à la magnitude 6, constellations, Voie lactée, Messier, NGC / IC), converties par `outils/sky-data.js`. Géolocalisation : cartes de la Lune (NASA LRO / SVS), de Mars (USGS, mosaïque Viking MDIM 2.1) et de la Terre (NASA Blue Marble), domaine public, dans `assets/maps/`. Positions des planètes : éléments képlériens approchés de E. M. Standish (JPL). Sons de l'espace : enregistrements NASA et NASA/JPL-Caltech du domaine public (liste dans NOTICE.md).
 
 ---
 
@@ -335,7 +342,7 @@ La liste complète et à jour est dans [docs/todo.txt](docs/todo.txt). Les grand
 - **Mise en service** : installer le jeu, le relais TURN et la banque sur le serveur de l'association, puis les essais en conditions réelles.
 - **Banque** : connecteur Nextcloud ou WebDAV (même interface que `banque.php`).
 - **Partage entre associations** : chacune publie ses quiz publics, les autres les ouvrent depuis le jeu.
-- **Idées** : vote du public, question proposée par un spectateur, version anglaise.
+- **Idées** : version anglaise.
 
 ---
 

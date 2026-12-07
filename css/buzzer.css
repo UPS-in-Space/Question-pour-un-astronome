@@ -608,3 +608,42 @@ body.kbd-open #joker-bar { display: none; }
 .joker-chip:disabled .jk-ico { width: 1.7rem; height: 1.7rem; font-size: 1rem; background: none; }
 .joker-chip:disabled .jk-txt b { font-size: 0.64rem; font-weight: 700; }
 .joker-chip:disabled .jk-txt small { display: none; }
+
+/* ---------- Public (spectateur sans équipe) ---------- */
+.public-join { margin-top: 0.4rem !important; font-size: 0.95rem; }
+.public-screen { justify-content: flex-start; gap: 1rem; }
+.pub-head { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; text-align: center; }
+.pub-head b { font-family: var(--font-title); font-size: 1.6rem; color: var(--cream); line-height: 1.1; }
+.pub-status { color: var(--muted); font-size: 0.85rem; min-height: 1em; }
+.pub-card { width: min(440px, 100%); padding: 1rem; border-radius: var(--radius); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); display: flex; flex-direction: column; gap: 0.6rem; }
+.pub-card[hidden] { display: none; }
+.pub-empty { margin: 0.6rem 0; text-align: center; color: var(--slate-light); line-height: 1.45; }
+.pub-q { margin: 0; font-size: 1.1rem; font-weight: 700; line-height: 1.35; color: var(--cream); }
+.pub-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.pub-choices.teams { grid-template-columns: 1fr; }
+.pub-choice { padding: 0.85rem 0.6rem; border-radius: 14px; border: 2px solid var(--line); background: var(--ink); color: var(--cream); font: 700 1rem var(--font-body); text-align: center; cursor: pointer; transition: border-color 0.15s, background 0.15s, transform 0.1s; }
+.pub-choice:active:not(:disabled) { transform: scale(0.97); }
+.pub-choice.mine { border-color: var(--sun); background: rgba(255, 222, 59, 0.14); }
+.pub-choice.right { border-color: var(--ok); background: rgba(154, 219, 176, 0.18); }
+.pub-choice:disabled { cursor: default; opacity: 0.85; }
+.pub-choice:disabled:not(.mine):not(.right) { opacity: 0.45; }
+.pub-note { margin: 0; color: var(--muted); font-size: 0.85rem; text-align: center; }
+.pub-result { display: flex; flex-direction: column; gap: 0.2rem; align-items: center; padding: 0.7rem; border-radius: 12px; text-align: center; }
+.pub-result.ok { background: rgba(154, 219, 176, 0.16); color: var(--ok); }
+.pub-result.ko { background: rgba(242, 163, 154, 0.16); color: var(--ko); }
+.pub-result.none { background: var(--ink); color: var(--muted); }
+.pub-result b { font-size: 1.15rem; }
+.pub-result small { color: var(--slate-light); }
+.pub-propose form { display: flex; flex-direction: column; gap: 0.4rem; }
+.pub-propose form[hidden] { display: none; }
+.pub-propose textarea { resize: vertical; font: inherit; }
+.pub-row { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.4rem; }
+.pub-msg { margin: 0; text-align: center; font-size: 0.9rem; }
+.pub-msg[hidden] { display: none; }
+.pub-msg.ok { color: var(--ok); } .pub-msg.ko { color: var(--ko); }
+
+/* Oculaire et tracé de constellation (carte du ciel) */
+.ask-eyepiece { background: #000; border-radius: 50%; box-shadow: 0 0 0 3px #1c1a30, 0 0 0 4px var(--line); }
+.ask-eyepiece canvas { cursor: grab; }
+.ask-finder { margin-top: 0.6rem; width: 100%; }
+.ask-trace-count { text-align: center; min-height: 1.4em; }

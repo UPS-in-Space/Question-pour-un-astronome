@@ -78,10 +78,17 @@ await p.screenshot({path:path.join(OUT,'phone-jokers.png')});
 {let dialogs=0;p.on('dialog',()=>dialogs++);
 const used=()=>h.evaluate(()=>Object.values(teamJokers(getTeam('Alpha'))).reduce((a,b)=>a+b,0));const u0=await used();
 await h.evaluate(()=>{buzzForTeam('Beta');});await waitFor(()=>h.evaluate(()=>currentBuzzedTeam==='Beta'));await h.evaluate(()=>resolveBuzz(false));
+check(await waitFor(()=>p.evaluate(()=>/Vol possible/.test(document.body.textContent))),'after a miss: buzzers held, "Vol possible" on the phone');
+check(await h.evaluate(()=>stealWaitActive()),'steal window running (default 2 s)');
+await h.evaluate(()=>handleIncomingBuzz('Alpha',connections['Alpha']));
+check(await h.evaluate(()=>!currentBuzzedTeam&&!buzzWindow),'a plain buzz is refused during the steal window');
 await waitFor(()=>p.isEnabled('#joker-bar [data-kind=steal]'),8000);
 await p.click('#joker-bar [data-kind=steal]');
 check(await waitFor(async()=>(await used())>u0),'joker played in one tap');
 check(dialogs===0&&!(await p.isVisible('.ui-dialog')),'no confirmation box for a joker');}
+check(await waitFor(()=>h.evaluate(()=>currentBuzzedTeam==='Alpha'&&!stealWaitActive())),'steal: Alpha has the hand, window closed');
+await h.evaluate(()=>resolveBuzz(false));
+check(await waitFor(()=>p.evaluate(()=>!/Vol possible/.test(document.body.textContent)))&&await h.evaluate(()=>!stealWaitActive()),'nobody holds a steal joker any more: no waiting');
 // ---------- 4. Faux départ « verrouillé » : bouton bloqué pendant la lecture, sans pénalité
 await h.evaluate(()=>{applySettings({falseStart:3});goToNextQuestion();});
 check(await waitFor(()=>h.evaluate(()=>!!readingPhase)),'locked mode: reading phase runs');

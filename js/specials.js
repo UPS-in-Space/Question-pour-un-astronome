@@ -287,6 +287,38 @@ function jokerOffersFor(teamName) {
     return msg;
 }
 
+// ---------------------------------------------------------------------------
+// TEMPS RÉSERVÉ AU VOL : après une erreur au buzzer, les buzzers restent fermés quelques secondes
+// (réglage « stealWait ») ; seules les équipes qui ont un joker vol peuvent prendre la main.
+// ---------------------------------------------------------------------------
+let stealWait = null;   // { key, until, timer }
+function stealWaitActive() { return !!stealWait; }
+function clearStealWait() { if (stealWait) { clearTimeout(stealWait.timer); stealWait = null; } }
+function stealWaitLeft() { return stealWait ? Math.max(0, Math.ceil((stealWait.until - Date.now()) / 1000)) : 0; }
+
+const reopenAfterMissStealBase = reopenAfterMiss;
+window.reopenAfterMiss = function () {
+    clearStealWait();
+    const secs = Number(readSettings().stealWait) || 0;
+    const thief = teams.some(t => plusJokerReady(t, 'steal') && (practiceMode || isTeamOnline(t.name)));
+    if (!secs || !thief || !['p1', 'p3_q'].includes(currentPhase)) return reopenAfterMissStealBase();
+    stealWait = { key: outcomeKey(), until: Date.now() + secs * 1000, timer: setTimeout(endStealWait, secs * 1000) };
+    showToast(`🦊 Vol possible : ${secs} s pour les équipes qui ont un joker vol`);
+    Object.keys(connections).forEach(n => sendStateTo(n));
+    refreshJokerOffers();
+};
+function endStealWait() {
+    if (!stealWait) return;
+    if (pauseState) { stealWait.timer = setTimeout(endStealWait, 500); return; }
+    const k = stealWait.key;
+    stealWait = null;
+    if (k !== outcomeKey() || !isQuestionActive || currentBuzzedTeam || isAnswerRevealed) return;
+    reopenAfterMissStealBase();
+    syncMaster();
+}
+gameHooks.before('revealAnswer', clearStealWait);
+gameHooks.before('goToNextQuestion', clearStealWait);
+
 const lastOffers = {};
 function refreshJokerOffers() {
     if (typeof connections === 'undefined') return;
@@ -342,6 +374,7 @@ window.onJokerRequest = function (teamName, data) {
             notifyPhonesScores();
             break;
         case 'steal':
+            clearStealWait();
             useJokerOnce(team, 'steal', `🦊 ${who} vole la main !`);
             buzzQueue = buzzQueue.filter(n => n !== teamName);
             triggerBuzzPopup(teamName);

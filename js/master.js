@@ -401,6 +401,9 @@ function updateMasterUI(data){
     document.getElementById('ctrl-danger').style.display = (data.canUndo || showDiscard) && !transitionAction ? 'flex' : 'none';
     renderTeamStrip(data);
     renderRulesNav(data.extras && data.extras.rules);
+    renderLobbyCard(data.extras && data.extras.lobby);
+    renderGuide(data.extras && data.extras.guide);
+    renderPublicCard(data.extras && data.extras.publicCrowd);
     renderBuzzFor(data.buzzFor);
     renderNextPreview(data.nextPreview);
     renderRoundOrder(data.rounds);
@@ -570,6 +573,125 @@ function updateTools(data) {
 }
 
 // Règles du jeu à l'écran : toutes, ou une manche à la fois (cartes qui défilent)
+// Guide de l'animateur : étape de la soirée, à dire, à faire (masquable, choix gardé sur ce téléphone)
+let guideHidden = (() => { try { return localStorage.getItem('qpa_guide_hidden') === '1'; } catch (e) { return false; } })();
+let lastGuide = null;
+function setGuideHidden(on) {
+    guideHidden = !!on;
+    try { localStorage.setItem('qpa_guide_hidden', on ? '1' : '0'); } catch (e) { }
+    renderGuide(lastGuide);
+}
+function renderGuide(g) {
+    lastGuide = g;
+    const card = document.getElementById('guide-card');
+    const show = document.getElementById('guide-show');
+    card.hidden = !g || guideHidden;
+    show.hidden = !g || !guideHidden;
+    if (!g || guideHidden) return;
+    document.getElementById('guide-pos').textContent = `étape ${g.index + 1} sur ${g.steps.length}`;
+    const ol = document.getElementById('guide-steps');
+    ol.innerHTML = '';
+    g.steps.forEach((label, i) => {
+        const li = document.createElement('li');
+        li.textContent = label;
+        li.className = i < g.index ? 'done' : i === g.index ? 'now' : '';
+        ol.appendChild(li);
+    });
+    const now = ol.children[g.index];
+    if (now) ol.scrollLeft = Math.max(0, now.offsetLeft - 40);
+    const say = document.getElementById('guide-say');
+    say.hidden = !g.say;
+    say.textContent = g.say ? `« ${g.say} »` : '';
+    document.getElementById('guide-todo').textContent = g.todo || '';
+}
+
+// Public : spectateurs, vote en cours, questions proposées (à afficher ou à rejeter)
+function renderPublicCard(p) {
+    const card = document.getElementById('public-card');
+    card.hidden = !p || (!p.count && !p.questions.length);
+    if (card.hidden) return;
+    document.getElementById('public-count').textContent = `${p.count} spectateur${p.count > 1 ? 's' : ''}`;
+    const vote = document.getElementById('public-vote');
+    vote.innerHTML = '';
+    if (p.vote && p.vote.voters) {
+        const total = p.vote.voters;
+        vote.appendChild(Object.assign(document.createElement('small'), { textContent: `${p.vote.kind === 'team' ? 'Qui va trouver ?' : 'Réponses du public'} · ${total} vote${total > 1 ? 's' : ''}${p.vote.open ? '' : ' · clos'}` }));
+        p.vote.choices.forEach((label, i) => {
+            const row = document.createElement('div');
+            row.className = 'pv-row';
+            const pct = Math.round((p.vote.counts[i] || 0) / total * 100);
+            row.innerHTML = `<span></span><i><b style="width:${pct}%"></b></i><em>${pct} %</em>`;
+            row.firstChild.textContent = label;
+            vote.appendChild(row);
+        });
+    }
+    const qs = document.getElementById('public-qs');
+    qs.innerHTML = '';
+    p.questions.forEach(x => {
+        const item = document.createElement('div');
+        item.className = 'pq-item' + (p.showing === x.id ? ' showing' : '');
+        const head = document.createElement('div');
+        head.className = 'pq-text';
+        head.innerHTML = '<b></b><small></small><span></span>';
+        head.children[0].textContent = x.q;
+        head.children[1].textContent = 'Réponse : ' + x.a;
+        head.children[2].textContent = 'Proposée par ' + x.by;
+        item.appendChild(head);
+        const acts = document.createElement('div');
+        acts.className = 'pq-acts';
+        const add = (label, act, cls) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'btn-tiny ' + (cls || '');
+            b.textContent = label;
+            b.onclick = () => sendCmd('publicQ', null, { id: x.id, act });
+            acts.appendChild(b);
+        };
+        if (p.showing === x.id) {
+            if (!p.answerShown) add('Montrer la réponse', 'answer', 'plus');
+            add('Fermer', 'close');
+            add('Terminé', 'done');
+        } else {
+            add("Afficher à l'écran", 'show', 'plus');
+            add('Rejeter', 'reject', 'minus');
+        }
+        item.appendChild(acts);
+        qs.appendChild(item);
+    });
+}
+
+// Écran d'attente (inscription des équipes) : afficher / masquer, compte à rebours
+let lobbyLeftAt = null;
+function renderLobbyCard(l) {
+    const box = document.getElementById('lobby-card');
+    box.hidden = !l;
+    if (!l) return;
+    document.getElementById('lobby-on-btn').classList.toggle('on', !!l.on);
+    document.getElementById('lobby-off-btn').classList.toggle('on', !l.on);
+    document.getElementById('lobby-m-row').hidden = !l.on;
+    const chips = document.getElementById('lobby-m-chips');
+    if (!chips.childElementCount) {
+        [0, 2, 5, 10, 15].forEach(m => {
+            const b = document.createElement('button');
+            b.className = 'btn-tiny';
+            b.textContent = m ? m + ' min' : 'Aucun';
+            b.type = 'button';
+            b.onclick = () => sendCmd('lobby', null, { minutes: m });
+            chips.appendChild(b);
+        });
+    }
+    lobbyLeftAt = l.on && l.left != null ? Date.now() + l.left : null;
+    tickLobbyCard();
+}
+function tickLobbyCard() {
+    const out = document.getElementById('lobby-left');
+    if (!out) return;
+    if (lobbyLeftAt == null) { out.textContent = ''; return; }
+    const s = Math.ceil(Math.max(0, lobbyLeftAt - Date.now()) / 1000);
+    out.textContent = s ? `Début dans ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'Compte à rebours terminé';
+}
+setInterval(tickLobbyCard, 1000);
+
 function renderRulesNav(r) {
     const box = document.getElementById('rules-nav');
     box.hidden = !r;

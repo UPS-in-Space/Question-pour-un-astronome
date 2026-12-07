@@ -773,7 +773,7 @@ html.ed-light .seg-btn.on { background: #191631; color: #FAF0C9; }
 .peek-art em { font-style: normal; font-size: 1.1rem; }
 .peek-photo { background: linear-gradient(135deg, #7a6a5a, #c8b8a0 45%, #4b4038); }
 .peek-blur { background: radial-gradient(circle, #f6d27a, #d36b4f 45%, #2a2350 75%); filter: blur(3px); }
-.peek-stars { background: radial-gradient(#fff 1px, transparent 1.5px) 0 0 / 11px 9px, #0a0920; }
+.peek-stars { position: relative; background: radial-gradient(#fff 1px, transparent 1.5px) 0 0 / 11px 9px, #0a0920; }
 .peek-axis { display: flex; align-items: center; gap: 4px; width: 90%; font-size: 0.6rem; }
 .peek-axis i { flex: 1; height: 3px; border-radius: 2px; background: var(--sun); }
 .peek-phone { width: 118px; min-height: 0; border-width: 4px; border-radius: 18px; padding: 0.6rem 0.45rem; gap: 0.35rem; transform-origin: top; }
@@ -784,3 +784,18 @@ html.ed-light .seg-btn.on { background: #191631; color: #FAF0C9; }
 .peek-phone .ph-sky { border-radius: 6px; }
 .peek-phone .choice-letter { display: none; }
 .peek-desc { margin: 0.6rem 0 0; font-size: 0.76rem; color: var(--muted); line-height: 1.35; }
+
+/* Réussite d'une question (statistiques des parties jouées sur cet ordinateur) */
+.badge-stat { background: rgba(166, 169, 209, 0.16); color: var(--slate-light); }
+.badge-stat.qs-easy { background: rgba(154, 219, 176, 0.18); color: var(--ok); }
+.badge-stat.qs-hard { background: rgba(242, 163, 154, 0.18); color: var(--ko); }
+
+/* Types « ciel » : carte, quel astre, tracer la constellation ; date et lieu */
+.type-sky { background: #3E4A8C; color: #EEF0FF; }
+.type-skyid { background: #6E5BC2; color: #F4F0FF; }
+.type-trace { background: #2F6F8F; color: #E8F7FF; }
+.peek-stars em { position: absolute; left: 46%; top: 30%; font-style: normal; color: #FFDE3B; font-size: 1.3rem; line-height: 1; }
+.sky-site { gap: 0.45rem; }
+.sky-site-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0.5rem 0.8rem; margin: 0.2rem 0 0.3rem; }
+.sky-site-quick > span { display: flex; gap: 0.3rem; flex-wrap: wrap; }
+.ph-eyepiece { border-radius: 50%; aspect-ratio: 1; }

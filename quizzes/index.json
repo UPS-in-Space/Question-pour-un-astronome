@@ -27,6 +27,15 @@
     "questions": 21
   },
   {
+    "file": "sons-espace.quiz.zip",
+    "title": "Sons de l'espace",
+    "author": "Questions pour un Astronome",
+    "description": "Son mystère : le bip de Spoutnik, Apollo 11, le vent de Mars, l'hélicoptère Ingenuity… De vrais enregistrements à reconnaître.",
+    "playMode": "teams",
+    "rounds": 2,
+    "questions": 6
+  },
+  {
     "file": "systeme-solaire.quiz.zip",
     "title": "Le Système solaire",
     "author": "Questions pour un Astronome",

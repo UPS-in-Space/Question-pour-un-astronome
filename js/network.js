@@ -468,6 +468,7 @@ function stateMessageFor(teamName) {
         return m;
     }
     if (isWaitingInBuzzQueue(teamName)) return lock('⏳ Buzz reçu, en attente…');
+    if (typeof stealWaitActive === 'function' && stealWaitActive()) return lock('🦊 Vol possible…');
     if (buzzWindow) return lock('Buzz en cours…');
     if (currentBuzzedTeam) return { type: 'lock', winner: currentBuzzedTeam, hand: true };
     if (currentPhase === 'p2_q' && !isQuestionActive && !isAnswerRevealed) {
@@ -529,6 +530,8 @@ function handleIncomingBuzz(teamName, conn) {
         return;
     }
     if (team && team.penaltyUntil > Date.now()) { sendStateTo(teamName); return; }
+    // Temps réservé au joker vol : buzzers fermés
+    if (team && typeof stealWaitActive === 'function' && stealWaitActive()) { sendStateTo(teamName); return; }
     // Buzz refusé ou en double : on renvoie l'état réel pour ne pas laisser le téléphone sur « ENVOI… »
     if (!isQuestionActive || !team || team.blocked || currentBuzzedTeam === teamName || isWaitingInBuzzQueue(teamName)) {
         sendStateTo(teamName);

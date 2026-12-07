@@ -48,6 +48,23 @@ Les bibliothèques et polices du dossier `vendor/` gardent leur propre licence :
 | Polices Chau Philomene One et Josefin Sans | SIL Open Font License 1.1 |
 | Cartes `assets/maps/lune.jpg` (NASA SVS, LRO / LROC), `mars.jpg` (USGS Astrogeology, Viking MDIM 2.1), `terre.jpg` (NASA Visible Earth, Blue Marble) | Domaine public (œuvres du gouvernement des États-Unis) |
 | `assets/maps/systeme-solaire.svg` (schéma dessiné pour le projet) | Même licence que le code |
+| Positions des planètes (`js/sky-astro.js`) : éléments képlériens approchés de E. M. Standish, JPL (« Approximate Positions of the Planets ») ; Lune : formules à faible précision de l'Astronomical Almanac | Formules publiées, code écrit pour le projet (même licence que le code) |
+
+### Sons du quiz « Sons de l'espace » (`outils/sons/`, `quizzes/sons-espace.quiz.zip`)
+
+Tous dans le domaine public (œuvres de la NASA, agence du gouvernement des États-Unis), d'après leur page Wikimedia Commons,
+vérifiée le 7 décembre 2026 :
+
+| Fichier | Enregistrement | Auteur / source | Page Commons |
+|---|---|---|---|
+| `sputnik.mp3` | Signal de Spoutnik 1 (1957) | NASA | File:Sputnik_-_Beep.mp3 |
+| `eagle-has-landed.mp3` | Apollo 11, « The Eagle has landed » (1969) | NASA | File:Apollo_11_Eagle_Has_Landed.mp3 |
+| `armstrong-small-step.ogg` | Apollo 11, « One small step » (1969) | Neil Armstrong / NASA | File:Armstrong_Small_Step.ogg |
+| `mars-perseverance.ogg` | Vent de Mars, micro de Perseverance (2021) | NASA/JPL-Caltech | File:NASA's_Perseverance_Rover_Microphone_Captures_Sounds_from_Mars.ogg |
+| `mars-ingenuity.ogg` | Vol de l'hélicoptère Ingenuity (2021) | NASA/JPL-Caltech/LANL/CNES/CNRS/ISAE-Supaéro | File:Sounds-of-Mars_-Helicopter_Flying_on_Mars.ogg |
+| `mars-dust-devil.oga` | Tourbillon de poussière martien (2021) | NASA/JPL-Caltech/LANL/CNES/CNRS/INTA-CSIC/Space Science Institute/ISAE-Supaero | File:NASA's_Perseverance_Records_a_Martian_Dust_Devil.oga |
+
+L'usage des contenus de la NASA ne doit pas laisser croire à un soutien de la NASA ; le logo de la NASA n'est pas utilisé.
 
 ## Contenu des quiz
 

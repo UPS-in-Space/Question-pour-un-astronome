@@ -1853,6 +1853,15 @@ function lockAllBuzzers() {
     broadcastToTeams({ type: 'lock', winner: 'Regardez l\'écran' });
 }
 
+// Après une erreur sans file d'attente : le jeu reprend, buzzers ouverts (specials.js peut d'abord réserver quelques secondes au joker vol)
+function reopenAfterMiss() {
+    openBuzzers();
+    // On réaffiche le bouton "Révéler" car le jeu reprend !
+    const btnReveal = document.getElementById('btn-reveal');
+    if (btnReveal) btnReveal.style.display = 'flex';
+    resumeQuestionTimer();
+}
+
 function resolveBuzz(isCorrect) {
     document.getElementById('buzz-popup').style.display = 'none';
     // Double clic, ou ordre de la télécommande arrivé après coup : rien à valider
@@ -1895,11 +1904,7 @@ function resolveBuzz(isCorrect) {
             // Toutes les équipes à égalité se sont trompées
             revealAnswer();
         } else {
-            openBuzzers();
-            // On réaffiche le bouton "Révéler" car le jeu reprend !
-            const btnReveal = document.getElementById('btn-reveal');
-            if (btnReveal) btnReveal.style.display = 'flex';
-            resumeQuestionTimer();
+            reopenAfterMiss();
         }
     }
     syncMaster();

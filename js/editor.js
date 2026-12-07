@@ -649,7 +649,9 @@ function cardHeadInner(q, i, round) {
     if (q.hint) badges.push('<span class="badge badge-special">💡</span>');
     if (round.type === 'image') badges.push(`<span class="badge">${q.variant === 'pin' ? 'Épingle' : `Grille ${q.grid.rows}×${q.grid.cols}`}</span>`);
     if (round.type === 'geo' && typeof geoMapOf === 'function') badges.push(`<span class="badge">⌖ ${esc(geoMapOf(q).label)}${q.place ? ' · ' + esc(q.place) : ''}</span>`);
-    if (round.type === 'sky' && q.view) badges.push(`<span class="badge">✦ ${q.view.mode === 'fixed' ? 'Champ fixe ' + q.view.fov + '°' : 'Carte libre'}</span>`);
+    const skyType = QF.questionType(q, round);
+    if (skyType === 'sky' && q.view) badges.push(`<span class="badge">✦ ${q.view.mode === 'fixed' ? 'Champ fixe ' + q.view.fov + '°' : q.view.mode === 'eyepiece' ? '🔭 Oculaire ' + q.view.fov + '°' : 'Carte libre'}</span>`);
+    if (q.site && q.site.on && q.site.date) badges.push(`<span class="badge">🗓 ${esc(new Date(q.site.date).toLocaleDateString('fr-FR'))}${q.site.horizon ? ' · horizon' : ''}</span>`);
     (q.tags || []).slice(0, 3).forEach(t => badges.push(`<span class="badge badge-tag">#${esc(t)}</span>`));
     if (iss.errors) badges.push(`<span class="badge badge-error">${plural(iss.errors, 'erreur')}</span>`);
     else if (iss.warnings) badges.push(`<span class="badge badge-warning">${plural(iss.warnings, 'remarque')}</span>`);
@@ -1016,7 +1018,9 @@ function skyBlockHtml(q) {
     const placed = t.ra != null && t.dec != null;
     const pts = QF.questionPoints(q);
     const mode = sc.mode;
+    const eye = v.mode === 'eyepiece';
     return `
+        ${typeof skySiteHtml === 'function' ? skySiteHtml(q) : ''}
         <div class="f f-wide sky-pick"><span class="f-label">Objet à placer</span>
             <div class="sky-search">
                 <input class="input" type="search" data-sky-search="${q.id}" autocomplete="off" spellcheck="false" placeholder="Chercher : Véga, Orion, M42, NGC 7000, Pléiades…">
@@ -1037,10 +1041,11 @@ function skyBlockHtml(q) {
             </div>
             <small class="hint">${v.mode === 'fixed'
                 ? `Le téléphone montre seulement ce champ (${v.fov}°, cercle bleu sur la carte), sans se déplacer : plus facile et plus rapide.`
+                : eye ? `Le téléphone montre un oculaire de ${v.fov}° qui part de cette vue (cercle bleu) : le joueur glisse pour pointer le télescope (avec un chercheur plus large), puis valide quand l'objet est au centre du réticule.`
                 : `Le joueur part de cette vue (${v.fov}°) et peut se déplacer et zoomer sur tout le ciel : plus difficile.`}</small></div>
-        <label class="f"><span class="f-label">Champ (degrés)</span>
-            <input class="input" type="number" min="10" max="180" ${B('view.fov', 'int', 'data-refresh="card"')} value="${v.fov}">
-            <small class="hint">10 = très serré, 180 = la moitié du ciel.</small></label>
+        <label class="f"><span class="f-label">${eye ? "Champ de l'oculaire" : 'Champ'} (degrés)</span>
+            <input class="input" type="number" min="${eye ? 1 : 10}" max="${eye ? 30 : 180}" ${B('view.fov', 'int', 'data-refresh="card"')} value="${v.fov}">
+            <small class="hint">${eye ? '1 à 2 = fort grossissement, 5 = jumelles, 15 = chercheur. Activez le catalogue Messier ou NGC pour voir les objets.' : '10 = très serré, 180 = la moitié du ciel.'}</small></label>
         <label class="f"><span class="f-label">Étoiles jusqu'à la magnitude</span>
             <select class="input" ${B('show.mag', 'int')}>
                 ${QF.SKY_MAGS.map(m => `<option value="${m}" ${sh.mag === m ? 'selected' : ''}>${m}${m === 3 ? ' (les plus brillantes)' : m === 6 ? ' (toutes, œil nu)' : ''}</option>`).join('')}
@@ -1081,8 +1086,16 @@ const skyEditorViews = new Map();  // question → dernière vue de la carte de 
 function skyMarkersFor(q, withField) {
     const out = [];
     const t = q.target;
-    if (withField && q.view.mode === 'fixed') out.push({ kind: 'field', ra: q.view.ra, dec: q.view.dec, radius: q.view.fov / 2 });
-    if (t.ra == null) return out;
+    if (Array.isArray(q.lines)) { if (q.lines.length) out.push({ kind: 'segs', segs: q.lines, color: '#7FD1A8', width: 2.5 }); return out; }
+    if (withField && (q.view.mode === 'fixed' || q.view.mode === 'eyepiece') && q.scoring) out.push({ kind: 'field', ra: q.view.ra, dec: q.view.dec, radius: q.view.fov / 2 });
+    if (!t || t.ra == null) return out;
+    if (!q.scoring) {
+        // Quel astre ? : l'astre entouré et le champ montré autour de lui
+        out.push({ kind: 'field', ra: t.ra, dec: t.dec, radius: q.view.fov / 2 });
+        out.push({ kind: 'star', ra: t.ra, dec: t.dec, r: 16 });
+        out.push({ kind: 'target', ra: t.ra, dec: t.dec, label: t.name || '' });
+        return out;
+    }
     if (q.scoring.mode !== 'closest') out.push({ kind: 'zone', ra: t.ra, dec: t.dec, radius: q.scoring.radius, outer: q.scoring.mode === 'gradient' ? q.scoring.outer : 0 });
     out.push({ kind: 'target', ra: t.ra, dec: t.dec, label: t.name || '' });
     return out;
@@ -1097,15 +1110,20 @@ function mountSkyCanvases() {
         const q = found.q;
         const edit = canvas.dataset.skyMode === 'edit';
         const reveal = canvas.dataset.skyMode === 'reveal';
-        const placed = q.target.ra != null;
-        let start = { ra: q.view.ra, dec: q.view.dec, fov: q.view.fov };
+        const placed = !!q.target && q.target.ra != null;
+        const site = q.site && q.site.on && q.site.date ? q.site : null;
+        const isTrace = Array.isArray(q.lines);
+        let start = Object.assign({ ra: q.view.ra, dec: q.view.dec, fov: q.view.fov }, site && site.horizon ? { az: site.az, alt: site.alt } : {});
+        if (!q.scoring && placed) start = { ra: q.target.ra, dec: q.target.dec, fov: q.view.fov };
         if (edit) start = skyEditorViews.get(q.id) || (placed ? { ra: q.target.ra, dec: q.target.dec, fov: Math.max(q.view.fov, 60) } : start);
+        const eyepiece = !edit && q.view.mode === 'eyepiece' && !reveal;
         const map = SkyMap.create(canvas, {
-            view: start, show: edit ? Object.assign({}, q.show, { conNames: true }) : q.show,
-            interactive: edit || q.view.mode !== 'fixed', markers: edit || reveal ? skyMarkersFor(q, edit) : [],
+            view: start, show: edit ? Object.assign({}, q.show, { conNames: true, lines: q.show.lines && !isTrace }) : Object.assign({}, q.show, isTrace ? { lines: false } : {}),
+            site, eyepiece, minFov: 1,
+            interactive: edit || q.view.mode !== 'fixed', markers: edit || reveal || (!q.scoring && placed) ? skyMarkersFor(q, edit).filter(m => edit || reveal || m.kind === 'star') : [],
             onView: v => { if (edit) skyEditorViews.set(q.id, v); },
-            onPick: edit ? pos => {
-                q.target = { ra: pos.ra, dec: pos.dec, name: '' };
+            onPick: edit && !isTrace ? pos => {
+                q.target = { ra: pos.ra, dec: pos.dec, name: '', body: '' };
                 touch();
                 map.setMarkers(skyMarkersFor(q, true));
                 const chosen = document.querySelector(`[data-sky-chosen="${q.id}"]`);
@@ -1117,6 +1135,7 @@ function mountSkyCanvases() {
                 refreshCardHead(q.id);
             } : null
         });
+        if (start.ra != null && start.az == null && site && site.horizon) map.setView(start);
         if (edit) skyEditorViews.set(q.id, map.getView());
         skyEditorMaps.set(canvas, map);
     });
@@ -1131,8 +1150,13 @@ document.addEventListener('input', e => {
     const list = document.querySelector(`[data-sky-results="${input.dataset.skySearch}"]`);
     SkyMap.load().then(() => {
         const found = SkyMap.search(input.value, 10);
-        list.hidden = !found.length;
-        list.innerHTML = found.map(o => `<li><button type="button" data-act="sky-pick" data-id="${input.dataset.skySearch}" data-ra="${o.ra}" data-dec="${o.dec}" data-name="${esc(o.name)}">
+        // Planètes, Lune et Soleil : position calculée à la date choisie (ou maintenant)
+        const fold = x => String(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        const words = fold(input.value).trim();
+        const bodies = words && typeof SkyAstro !== 'undefined' ? Object.entries(QF.SKY_BODIES).filter(([, n]) => fold(n).startsWith(words)) : [];
+        list.hidden = !found.length && !bodies.length;
+        list.innerHTML = bodies.map(([id, n]) => `<li><button type="button" data-act="sky-pick" data-id="${input.dataset.skySearch}" data-body="${id}" data-name="${esc(n)}">
+            <b>${esc(n)}</b><small>Système solaire · position à la date de la question</small></button></li>`).join('') + found.map(o => `<li><button type="button" data-act="sky-pick" data-id="${input.dataset.skySearch}" data-ra="${o.ra}" data-dec="${o.dec}" data-name="${esc(o.name)}">
             <b>${esc(o.name)}</b><small>${esc(o.sub)}</small></button></li>`).join('');
     }).catch(err => { list.hidden = false; list.innerHTML = `<li class="muted">${esc(err.message)}</li>`; });
 });
@@ -1327,8 +1351,11 @@ function showPreview(qid, reveal = false) {
         middle = `<ol class="pv-seq">${items.map(s => `<li>${esc(s)}</li>`).join('')}</ol>`;
     } else if (type === 'match') {
         middle = `<ul class="pv-seq pairs">${q.pairs.filter(p => p.left.trim() && p.right.trim()).map(p => `<li>${esc(p.left)} <b>↔</b> ${reveal ? esc(p.right) : '?'}</li>`).join('')}</ul>`;
-    } else if (type === 'sky') {
+    } else if (type === 'sky' || type === 'trace') {
         middle = `<div class="sky-editor-map pv-sky"><canvas data-sky-q="${q.id}" data-sky-mode="${reveal ? 'reveal' : 'preview'}"></canvas></div>`;
+    } else if (type === 'skyid') {
+        middle = `<div class="sky-editor-map pv-sky"><canvas data-sky-q="${q.id}" data-sky-mode="${reveal ? 'reveal' : 'preview'}"></canvas></div>`
+            + (q.answerMode === 'text' ? '' : `<div class="pv-choices">${q.choices.map((c, i) => c.text.trim() ? `<div class="pv-choice c${i} ${reveal ? (c.correct ? 'right' : 'wrong') : ''}"><span class="choice-letter">${CHOICE_LETTERS[i]}</span>${esc(c.text)}</div>` : '').join('')}</div>`);
     } else if (typeof extraPreviewMiddle === "function") {
         middle = extraPreviewMiddle(q, type, reveal);
     }
@@ -1381,7 +1408,9 @@ function phoneMockHtml(q, type) {
     if (type === 'order') return `<span class="ph-note">Toucher les éléments dans l'ordre</span><div class="ph-choices">${q.items.filter(s => s.trim()).map(s => `<span class="pv-choice c1">${esc(s)}</span>`).reverse().join('')}</div><span class="ph-btn">Valider</span>`;
     if (type === 'match') return `<div class="ph-choices">${q.pairs.filter(p => p.left.trim()).map(p => `<span class="pv-choice c0">${esc(p.left)} → …</span>`).join('')}</div><span class="ph-btn">Valider</span>`;
     if (type === 'geo' && typeof geoMapSrc === 'function') return `${geoMapSrc(q) ? `<img class="ph-img" src="${esc(geoMapSrc(q))}" alt="">` : ''}<span class="ph-note">Toucher la carte pour placer l'épingle, zoom ×2 / ×4</span><span class="ph-btn">Valider</span>`;
-    if (type === 'sky') return `<div class="ph-sky"></div><span class="ph-note">${q.view.mode === 'fixed' ? 'Toucher la carte pour placer' : 'Glisser, pincer, puis toucher pour placer'}</span><span class="ph-btn">Valider</span>`;
+    if (type === 'sky') return `<div class="ph-sky ${q.view.mode === 'eyepiece' ? 'ph-eyepiece' : ''}"></div><span class="ph-note">${q.view.mode === 'fixed' ? 'Toucher la carte pour placer' : q.view.mode === 'eyepiece' ? 'Glisser pour pointer, chercheur, valider au centre' : 'Glisser, pincer, puis toucher pour placer'}</span><span class="ph-btn">Valider</span>`;
+    if (type === 'trace') return '<div class="ph-sky"></div><span class="ph-note">Toucher les étoiles à relier</span><span class="ph-btn">Valider</span>';
+    if (type === 'skyid') return q.answerMode === 'text' ? phoneMockHtml(q, 'text') : phoneMockHtml(q, 'qcm');
     if (type === 'image') {
         if (q.variant === 'grid') {
             const g = q.grid;
@@ -1606,10 +1635,17 @@ const ACTIONS = {
         const q = findQuestion(el.dataset.id).q;
         // « M31 · Galaxie d'Andromède » → « Galaxie d'Andromède (M31) »
         const name = el.dataset.name.replace(/^((?:M|NGC |IC )\d+) · (.+)$/, '$2 ($1)');
-        q.target = { ra: Number(el.dataset.ra), dec: Number(el.dataset.dec), name };
-        if (!q.q.trim()) q.q = `Placez ${name} sur la carte du ciel.`;
+        if (el.dataset.body) {
+            // Astre du Système solaire : il faut une date (maintenant, à défaut)
+            if (!q.site.date) q.site.date = new Date().toISOString().slice(0, 16) + 'Z';
+            q.site.on = true;
+            const b = SkyAstro.body(el.dataset.body, q.site.date);
+            q.target = { ra: Math.round(b.ra * 100) / 100, dec: Math.round(b.dec * 100) / 100, name, body: el.dataset.body };
+        } else q.target = { ra: Number(el.dataset.ra), dec: Number(el.dataset.dec), name, body: '' };
+        if (!q.q.trim()) q.q = q.scoring ? `Placez ${name} sur la carte du ciel.` : 'Quel est cet astre ?';
+        if (!q.scoring) { q.view.ra = q.target.ra; q.view.dec = q.target.dec; }
         // Champ fixe : centré près de l'objet (pas pile dessus, sinon la réponse serait au milieu)
-        if (q.view.mode === 'fixed' && QF.skyDistance(q.view, q.target) > q.view.fov * 0.4) {
+        if (q.scoring && q.view.mode === 'fixed' && QF.skyDistance(q.view, q.target) > q.view.fov * 0.4) {
             const off = q.view.fov * 0.22;
             q.view.ra = Math.round((((q.target.ra + (Math.random() - 0.5) * 2 * off / Math.max(0.2, Math.cos(q.target.dec * Math.PI / 180))) % 360) + 360) % 360 * 100) / 100;
             q.view.dec = Math.round(Math.max(-85, Math.min(85, q.target.dec + (Math.random() - 0.5) * 2 * off)) * 100) / 100;
@@ -1628,7 +1664,10 @@ const ACTIONS = {
         const q = findQuestion(el.dataset.id).q;
         const v = skyEditorViews.get(q.id);
         if (!v) return;
-        q.view.ra = v.ra; q.view.dec = v.dec; q.view.fov = Math.max(10, Math.min(180, Math.round(v.fov)));
+        q.view.ra = v.ra; q.view.dec = v.dec;
+        q.view.fov = q.view.mode === 'eyepiece' ? Math.max(1, Math.min(30, Math.round(v.fov))) : Math.max(10, Math.min(180, Math.round(v.fov)));
+        // Vue horizon : on garde aussi la direction du regard
+        if (v.az != null && q.site) { q.site.az = v.az; q.site.alt = Math.max(-20, Math.min(90, v.alt)); }
         touch();
         rerenderCard(q.id);
         showToast(q.view.mode === 'fixed' ? `Champ des joueurs : ${q.view.fov}° autour de cette vue` : `Vue de départ des joueurs : ${q.view.fov}°`);

@@ -21,9 +21,14 @@ let customGame = null;
 let sim = null;
 
 const QF_ = () => window.QuizFormat;
-const SIM_TYPES = ['qcm', 'truefalse', 'estimate', 'image', 'sky', 'geo', 'order', 'match', 'text', 'intrus', 'timeline', 'rafale'];
+const SIM_TYPES = ['qcm', 'truefalse', 'estimate', 'image', 'sky', 'skyid', 'trace', 'geo', 'order', 'match', 'text', 'intrus', 'timeline', 'rafale'];
 // Types joués avec le moteur d'un autre : l'intrus est un QCM, la ligne du temps une estimation (sim.kind garde le vrai type)
+// « Quelle est cette étoile ? » : QCM ou réponse libre selon la question (simEngineOf)
 const SIM_ENGINE = { intrus: 'qcm', timeline: 'estimate', geo: 'image' };
+function simEngineOf(type, q) {
+    if (type === 'skyid') return q && q.answerMode === 'text' ? 'text' : 'qcm';
+    return SIM_ENGINE[type] || type;
+}
 
 // Géolocalisation : jouée comme « placer une épingle » sur la carte ; la photo ou la vidéo à situer
 // reste affichée sur l'écran (clueImg, media)
@@ -269,6 +274,8 @@ function roundHowTo(r) {
         case 'estimate': return `${w.Each} donne une valeur sur son téléphone : le plus proche gagne.`;
         case 'image': return `${w.Each} place sa réponse sur l'image depuis son téléphone : le plus proche gagne.`;
         case 'sky': return `${w.Each} place l'objet demandé sur la carte du ciel de son téléphone : plus on est près, plus on gagne.`;
+        case 'skyid': return `Un astre est entouré sur la carte du ciel : ${w.each} le reconnaît sur son téléphone${r.settings.speedBonus ? ', et plus on répond vite, plus on gagne' : ''}.`;
+        case 'trace': return `${w.Each} relie les étoiles de la constellation demandée sur son téléphone : des points pour chaque bon trait.`;
         case 'geo': return `Une photo ou une vidéo s'affiche : ${w.each} place sur la carte de son téléphone l'endroit où elle a été faite. Plus on est près, plus on gagne.`;
         case 'order': return `${w.Each} remet les éléments dans l'ordre sur son téléphone.`;
         case 'match': return `${w.Each} associe les éléments deux à deux sur son téléphone.`;
@@ -496,7 +503,7 @@ function renderSimQuestion(saved) {
     const q = list[currentQuestionIndex];
     const duration = q.duration || r.settings.duration || 20;
     const restore = saved && saved.qid === q.id ? saved : null;
-    const etype = SIM_ENGINE[r.type] || r.type;
+    const etype = simEngineOf(r.type, q);
     sim = {
         qid: q.id, q, round: r, type: etype, kind: r.type,
         startedAt: performance.now(), durationMs: duration * 1000,
@@ -506,6 +513,8 @@ function renderSimQuestion(saved) {
         phoneImg: null
     };
     if (r.type === 'geo') sim.q = geoSimQuestion(q);
+    // Quel astre ? en réponse libre : la réponse attendue est, à défaut, le nom de l'objet choisi
+    if (r.type === 'skyid' && etype === 'text') sim.q = Object.assign({}, q, { a: q.a || (q.target && q.target.name) || '' });
     // Ordre / association : éléments remplis, et ordre (mélangé) dans lequel ils sont proposés
     if (r.type === 'order') sim.items = q.items.map(s => s.trim()).filter(Boolean);
     if (r.type === 'match') sim.pairs = q.pairs.filter(p => p.left.trim() && p.right.trim());
@@ -596,7 +605,7 @@ function toggleTextVerdict(teamName) {
     syncMaster();
 }
 
-const SIM_LABELS = { qcm: 'QCM', truefalse: 'Vrai ou faux', estimate: 'Estimation', image: "Placer sur l'image", sky: 'Carte du ciel', geo: 'Géolocalisation', order: "Remettre dans l'ordre", match: 'Associer', text: 'Réponse libre', intrus: 'Intrus', timeline: 'Ligne du temps', rafale: 'Vrai/faux en rafale' };
+const SIM_LABELS = { qcm: 'QCM', truefalse: 'Vrai ou faux', estimate: 'Estimation', image: "Placer sur l'image", sky: 'Carte du ciel', skyid: 'Quel astre ?', trace: 'Tracer la constellation', geo: 'Géolocalisation', order: "Remettre dans l'ordre", match: 'Associer', text: 'Réponse libre', intrus: 'Intrus', timeline: 'Ligne du temps', rafale: 'Vrai/faux en rafale' };
 
 function simScreenHtml() {
     const { q, round, type } = sim;
@@ -608,6 +617,7 @@ function simScreenHtml() {
             ${type !== 'image' ? imageHtml(q.img) : imageHtml(q.clueImg, 'q-img geo-clue')}
             ${mediaHtml(q.media)}
             <div>${QF.formatText(q.q)}</div>
+            ${sim.kind === 'skyid' ? '<div class="sky-board skyid-board"><canvas id="sim-skyid" aria-label="Carte du ciel : l\'astre à reconnaître est entouré"></canvas></div>' : ''}
             <div id="sim-stage" class="sim-stage">${simStageHtml(false)}</div>
             <div class="answer-box" id="answer"></div>
         </div>
@@ -635,6 +645,11 @@ function simValueLabel(value) {
         case 'rafale': return `${rafaleGood(value)} / ${sim.statements.length} bonnes réponses`;
         case 'image': return q.variant === 'grid' ? 'Case ' + cellName(value, q.grid.cols) : 'Épingle placée';
         case 'sky': return sim.results ? 'à ' + skyDegrees(QF_().skyDistance(q.target, value)) : 'Position placée';
+        case 'trace': {
+            if (!sim.results) return `${value.length} trait${value.length > 1 ? 's' : ''} tracé${value.length > 1 ? 's' : ''}`;
+            const t = QF_().traceScore(q, value);
+            return `${t.matched} / ${t.total} bons traits${t.drawn > t.matched ? ` (${t.drawn - t.matched} en trop)` : ''}`;
+        }
         case 'order': return value.map(i => sim.items[i]).join(' → ');
         case 'match': return sim.pairs.map((p, i) => p.left + ' = ' + (sim.pairs[value[i]] ? sim.pairs[value[i]].right : '?')).join(' · ');
         case 'text': return String(value);
@@ -678,11 +693,55 @@ function mountSimSky(reveal) {
         const results = sim.results || {};
         pins.forEach(p => markers.push({ kind: 'pin', ra: p.v.ra, dec: p.v.dec, label: getTeam(p.t) ? getTeam(p.t).emoji : '•', win: !!(results[p.t] && results[p.t].points > 0) }));
     }
-    simSky = SkyMap.create(canvas, { view, show: q.show, interactive: true, markers });
+    const eyepiece = !reveal && q.view.mode === 'eyepiece';
+    const site = skySiteOf(q);
+    if (site && site.horizon && !reveal) view = Object.assign({}, view, { az: site.az, alt: site.alt });
+    simSky = SkyMap.create(canvas, { view, show: q.show, site, interactive: true, markers, eyepiece, minFov: eyepiece ? 1 : 8 });
+    // Vue horizon : à la révélation, on regarde dans la direction de l'objet
+    if (reveal && site && site.horizon) simSky.setView({ ra: view.ra, dec: view.dec, fov: view.fov });
+}
+
+// Date et lieu d'une question sur carte du ciel (null si désactivés)
+function skySiteOf(q) { return q.site && q.site.on && q.site.date ? q.site : null; }
+
+// Quel astre ? : la carte centrée sur l'astre, entouré ; nommé à la révélation
+function mountSimSkyId(reveal) {
+    const canvas = document.getElementById('sim-skyid');
+    if (!canvas || !sim || sim.kind !== 'skyid') return;
+    if (simSky) simSky.destroy();
+    const q = sim.q, t = q.target;
+    if (t.ra == null) return;
+    const eyepiece = q.view.mode === 'eyepiece';
+    const markers = [{ kind: 'star', ra: t.ra, dec: t.dec, r: eyepiece ? 26 : 18 }];
+    if (reveal) markers.push({ kind: 'target', ra: t.ra, dec: t.dec, label: t.name || simAnswerText() });
+    simSky = SkyMap.create(canvas, { view: { ra: t.ra, dec: t.dec, fov: q.view.fov }, show: q.show, site: skySiteOf(q), interactive: true, markers, eyepiece, minFov: 1 });
+    if (simSky.isHorizon()) simSky.setView({ ra: t.ra, dec: t.dec, fov: q.view.fov });
+}
+
+// Tracer la constellation : les étoiles seules, puis les bons traits à la révélation
+function mountSimTrace(reveal) {
+    const canvas = document.getElementById('sim-trace');
+    if (!canvas || !sim || sim.type !== 'trace') return;
+    if (simSky) simSky.destroy();
+    const q = sim.q;
+    const markers = reveal ? [{ kind: 'segs', segs: q.lines, color: '#7FD1A8', width: 3 }] : [];
+    simSky = SkyMap.create(canvas, { view: { ra: q.view.ra, dec: q.view.dec, fov: q.view.fov }, show: Object.assign({}, q.show, { lines: false }), site: skySiteOf(q), interactive: true, markers });
 }
 
 function simStageHtml(reveal) {
     const q = sim.q;
+    if (sim.kind === 'skyid') setTimeout(() => mountSimSkyId(reveal), 0);
+    if (sim.type === 'trace') {
+        setTimeout(() => mountSimTrace(reveal), 0);
+        const results = sim.results || {};
+        const rows = reveal ? Object.keys(sim.answers)
+            .map(t => ({ t, s: QF_().traceScore(q, sim.answers[t].value) }))
+            .sort((a, b) => b.s.ratio - a.s.ratio)
+            .map(e => `<li class="${results[e.t] && results[e.t].points > 0 ? 'win' : ''}"><span>${teamLabel(e.t)}</span><b>${e.s.matched} / ${e.s.total}${e.s.drawn > e.s.matched ? ` <small>(+${e.s.drawn - e.s.matched} faux)</small>` : ''}</b>${results[e.t] && results[e.t].points > 0 ? `<em>+${results[e.t].points}</em>` : ''}</li>`) : [];
+        return `<div class="sky-board"><canvas id="sim-trace" aria-label="Carte du ciel"></canvas></div>
+            ${reveal ? (rows.length ? `<ol class="sim-ranking sky-ranking">${rows.join('')}</ol>` : '<p class="sim-hint">Aucune réponse.</p>')
+                : `<p class="sim-hint">${customWords().Each} relie les étoiles sur son téléphone (toucher une étoile, puis la suivante).</p>`}`;
+    }
     if (sim.type === 'sky') {
         setTimeout(() => mountSimSky(reveal), 0);
         const results = sim.results || {};
@@ -849,6 +908,12 @@ function checkSimValue(v) {
             const n = typeof v === 'number' ? v : Number(String(v).replace(/\s/g, '').replace(',', '.'));
             return Number.isFinite(n) && Math.abs(n) < 1e15 ? n : undefined;
         }
+        case 'trace': {
+            // Traits [ra1, dec1, ra2, dec2] en degrés
+            if (!Array.isArray(v) || v.length > 80) return undefined;
+            const ok = v.every(sg => Array.isArray(sg) && sg.length === 4 && sg.every(Number.isFinite) && Math.abs(sg[1]) <= 90 && Math.abs(sg[3]) <= 90);
+            return ok ? v.map(sg => sg.slice()) : undefined;
+        }
         case 'sky':
             // Position sur la carte du ciel, en degrés
             if (v && Number.isFinite(v.ra) && Number.isFinite(v.dec) && v.dec >= -90 && v.dec <= 90) return { ra: ((v.ra % 360) + 360) % 360, dec: v.dec };
@@ -930,6 +995,13 @@ function computeSimResults() {
         } else {
             entries.forEach(([t, a]) => { const s = QF.skyScore(q, a.value); const pts = s.points * bonusFactor(); res[t] = { correct: pts > 0, points: pts }; });
         }
+    } else if (sim.type === 'trace') {
+        entries.forEach(([t, a]) => {
+            const sc = QF.traceScore(q, a.value);
+            const perfect = sc.matched === sc.total && sc.drawn === sc.total && sc.total > 0;
+            const pts = q.scoring.mode === 'exact' ? (perfect ? P : 0) : Math.round(P * sc.ratio);
+            res[t] = { correct: perfect, points: pts, ratio: sc.ratio };
+        });
     } else if (sim.type === 'image') {
         if (q.variant === 'grid') {
             entries.forEach(([t, a]) => { const ok = q.grid.cells.includes(a.value); res[t] = { correct: ok, points: ok ? P : 0 }; });
@@ -1034,7 +1106,8 @@ function simMessageFor(teamName) {
         msg.left = sim.pairs.map(p => p.left);
         msg.right = sim.itemOrder.map(i => ({ i, text: sim.pairs[i].right }));
     }
-    if (sim.type === 'sky') msg.sky = { view: q.view, show: q.show };
+    if (sim.type === 'sky') msg.sky = { view: q.view, show: q.show, site: skySiteOf(q) };
+    if (sim.type === 'trace') msg.sky = { view: q.view, show: Object.assign({}, q.show, { lines: false }), site: skySiteOf(q) };
     if (sim.kind === 'geo' && q.showNames) msg.places = q.mapPlaces;
     if (sim.type === 'image') {
         msg.variant = q.variant;
@@ -1118,6 +1191,7 @@ function randomSimAnswer(s) {
             const t = q.target.ra != null ? q.target : q.view;
             return { ra: (t.ra + (Math.random() - 0.5) * 30 + 360) % 360, dec: Math.max(-89, Math.min(89, t.dec + (Math.random() - 0.5) * 20)) };
         }
+        case 'trace': return (q.lines || []).filter(() => Math.random() < 0.7);
         case 'order': return Math.random() < 0.4 ? s.items.map((_, i) => i) : shuffledIndexes(s.items.length);
         case 'match': return Math.random() < 0.4 ? s.pairs.map((_, i) => i) : shuffledIndexes(s.pairs.length);
         case 'text': return Math.random() < 0.5 ? q.a : 'Je ne sais pas';

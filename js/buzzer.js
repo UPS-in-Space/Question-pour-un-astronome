@@ -746,7 +746,7 @@ btnBuzz.addEventListener('mousedown', triggerBuzz);
 // ---------------------------------------------------------------------------
 // Quiz personnalisé : questions où chacun répond sur son téléphone
 // ---------------------------------------------------------------------------
-const ASK_KINDS = { qcm: 'QCM', truefalse: 'Vrai ou faux', estimate: 'Estimation', image: "Placer sur l'image", sky: 'Carte du ciel', order: "Remettre dans l'ordre", match: 'Associer', text: 'Réponse libre', rafale: 'Vrai/faux en rafale' };
+const ASK_KINDS = { qcm: 'QCM', truefalse: 'Vrai ou faux', estimate: 'Estimation', image: "Placer sur l'image", sky: 'Carte du ciel', trace: 'Constellation', order: "Remettre dans l'ordre", match: 'Associer', text: 'Réponse libre', rafale: 'Vrai/faux en rafale' };
 
 function askEl(tag, cls, text) {
     const el = document.createElement(tag);
@@ -771,7 +771,7 @@ function renderAsk(data) {
     const status = data.answered ? 'answered' : (data.closed ? 'closed' : 'open');
     const key = [data.qid, status, data.img ? 1 : 0, Array.isArray(data.choices) ? data.choices.length : 0, data.joker || ''].join('|');
     if (askState.key === key) return;   // Rien de nouveau : on garde la sélection en cours
-    if (askState.qid !== data.qid) { askState.value = null; askState.zoom = 1; askState.skyView = null; }
+    if (askState.qid !== data.qid) { askState.value = null; askState.zoom = 1; askState.skyView = null; askState.finder = false; }
     if (askSky) { askSky.destroy(); askSky = null; }
     askState.key = key;
     askState.qid = data.qid;
@@ -922,8 +922,12 @@ function renderAsk(data) {
         btn.addEventListener('click', submit);
         body.append(input, btn);
         setTimeout(() => input.focus(), 50);
+    } else if (data.kind === 'sky' && data.sky && data.sky.view && data.sky.view.mode === 'eyepiece') {
+        renderAskEyepiece(body, data.sky);
     } else if (data.kind === 'sky') {
         renderAskSky(body, data.sky);
+    } else if (data.kind === 'trace') {
+        renderAskTrace(body, data.sky);
     } else if (data.kind === 'image') {
         if (!data.img) {
             body.append(askEl('p', 'ask-note', "Chargement de l'image…"));
@@ -1127,7 +1131,7 @@ let askSky = null;
 function renderAskSky(body, cfg) {
     if (typeof SkyMap === 'undefined' || !cfg || !cfg.view) { body.append(askEl('p', 'ask-note', 'Carte du ciel indisponible : rechargez la page.')); return; }
     const free = cfg.view.mode !== 'fixed';
-    const start = { ra: cfg.view.ra, dec: cfg.view.dec, fov: cfg.view.fov };
+    const start = Object.assign({ ra: cfg.view.ra, dec: cfg.view.dec, fov: cfg.view.fov }, cfg.site && cfg.site.horizon ? { az: cfg.site.az, alt: cfg.site.alt } : {});
     const wrap = askEl('div', 'ask-sky-map');
     const canvas = document.createElement('canvas');
     canvas.setAttribute('aria-label', 'Carte du ciel : touchez pour placer votre réponse');
@@ -1137,7 +1141,7 @@ function renderAskSky(body, cfg) {
     btn.disabled = !askState.value;
     const markers = () => askState.value ? [{ kind: 'pin', ra: askState.value.ra, dec: askState.value.dec, color: '#FFDE3B', big: true }] : [];
     askSky = SkyMap.create(canvas, {
-        view: askState.skyView || start, show: cfg.show, interactive: free, markers: markers(),
+        view: askState.skyView || start, show: cfg.show, site: cfg.site, interactive: free, markers: markers(),
         minFov: 8, maxFov: 180,
         onView: v => { askState.skyView = v; },
         onPick: pos => {
@@ -1161,6 +1165,93 @@ function renderAskSky(body, cfg) {
     }
     btn.addEventListener('click', () => { if (askState.value) sendAskAnswer(askState.value, btn); });
     body.append(askEl('p', 'ask-note', free ? 'Glissez pour vous déplacer, pincez pour zoomer. Touchez pour placer votre réponse, puis validez.' : 'Touchez la carte pour placer votre réponse, puis validez.'), wrap, btn);
+}
+
+// Oculaire : on glisse pour pointer le télescope (pas de zoom), le chercheur donne un champ plus large ;
+// la réponse est le centre du champ (réticule) au moment de valider
+function renderAskEyepiece(body, cfg) {
+    if (typeof SkyMap === 'undefined' || !cfg || !cfg.view) { body.append(askEl('p', 'ask-note', 'Carte du ciel indisponible : rechargez la page.')); return; }
+    const fov = Math.max(1, cfg.view.fov || 5);
+    const finder = Math.min(40, Math.max(15, fov * 6));
+    let wide = !!askState.finder;
+    const wrap = askEl('div', 'ask-sky-map ask-eyepiece');
+    const canvas = document.createElement('canvas');
+    canvas.setAttribute('aria-label', "Oculaire du télescope : glissez pour pointer, l'objet doit être au centre du réticule");
+    wrap.appendChild(canvas);
+    const start = askState.skyView || { ra: cfg.view.ra, dec: cfg.view.dec, fov: wide ? finder : fov };
+    askSky = SkyMap.create(canvas, {
+        view: Object.assign({}, start, { fov: wide ? finder : fov }), show: cfg.show, site: cfg.site, interactive: true, dragOnly: true, eyepiece: true,
+        minFov: wide ? finder : fov, maxFov: wide ? finder : fov,
+        onView: v => { askState.skyView = v; askDraft({ ra: v.ra, dec: v.dec }); }
+    });
+    const toggle = askEl('button', 'btn btn-secondary ask-finder', '');
+    toggle.type = 'button';
+    const label = () => { toggle.textContent = wide ? '🔭 Retour à l\'oculaire (' + fov + '°)' : '🔍 Chercheur (champ ' + finder + '°)'; toggle.setAttribute('aria-pressed', String(wide)); };
+    label();
+    toggle.addEventListener('click', () => {
+        wide = !wide; askState.finder = wide;
+        const f2 = wide ? finder : fov;
+        askSky.setEyepiece(true, [f2, f2]);
+        askSky.setView({ fov: f2 });
+        label(); feel(10);
+    });
+    const btn = askEl('button', 'btn btn-primary btn-block btn-lg', 'Valider (au centre)');
+    btn.type = 'button';
+    btn.addEventListener('click', () => { const v = askSky.getView(); confirmThen(btn, () => sendAskAnswer({ ra: v.ra, dec: v.dec }, btn)); });
+    body.append(askEl('p', 'ask-note', "Glissez pour pointer le télescope. Mettez l'objet au centre du réticule, puis validez."), wrap, toggle, btn);
+}
+
+// Tracer la constellation : toucher une étoile, puis la suivante pour tracer un trait (le crayon reste sur la
+// dernière étoile) ; retoucher un trait existant entre les deux mêmes étoiles l'efface
+function renderAskTrace(body, cfg) {
+    if (typeof SkyMap === 'undefined' || !cfg || !cfg.view) { body.append(askEl('p', 'ask-note', 'Carte du ciel indisponible : rechargez la page.')); return; }
+    const free = cfg.view.mode !== 'fixed';
+    const start = Object.assign({ ra: cfg.view.ra, dec: cfg.view.dec, fov: cfg.view.fov }, cfg.site && cfg.site.horizon ? { az: cfg.site.az, alt: cfg.site.alt } : {});
+    if (!Array.isArray(askState.value)) askState.value = [];
+    let pen = null;
+    const segs = askState.value;
+    const wrap = askEl('div', 'ask-sky-map');
+    const canvas = document.createElement('canvas');
+    canvas.setAttribute('aria-label', 'Carte du ciel : touchez les étoiles à relier');
+    wrap.appendChild(canvas);
+    const btn = askEl('button', 'btn btn-primary btn-block btn-lg', 'Valider');
+    btn.type = 'button';
+    const count = askEl('p', 'ask-note ask-trace-count', '');
+    const same = (a, b) => Math.abs(a.ra - b.ra) < 0.01 && Math.abs(a.dec - b.dec) < 0.01;
+    const refresh = () => {
+        const m = [{ kind: 'segs', segs, color: '#FFDE3B', width: 3 }];
+        if (pen) m.push({ kind: 'star', ra: pen.ra, dec: pen.dec, r: 10 });
+        askSky.setMarkers(m);
+        btn.disabled = !segs.length;
+        count.textContent = segs.length ? `${segs.length} trait${segs.length > 1 ? 's' : ''}${pen ? ' · crayon posé' : ''}` : (pen ? 'Touchez l\'étoile suivante.' : 'Touchez une première étoile.');
+        askDraft(segs.length ? segs.map(x => x.slice()) : null);
+    };
+    askSky = SkyMap.create(canvas, {
+        view: askState.skyView || start, show: cfg.show, site: cfg.site, interactive: free, minFov: 8, maxFov: 180,
+        onView: v => { askState.skyView = v; },
+        onPick: (pos, px) => {
+            const star = px ? askSky.nearestStar(px.x, px.y, 30) : null;
+            if (!star) { feel(5); return; }
+            if (pen && same(pen, star)) { pen = null; refresh(); return; }
+            if (pen) {
+                const i = segs.findIndex(sg => (same({ ra: sg[0], dec: sg[1] }, pen) && same({ ra: sg[2], dec: sg[3] }, star)) || (same({ ra: sg[2], dec: sg[3] }, pen) && same({ ra: sg[0], dec: sg[1] }, star)));
+                if (i >= 0) segs.splice(i, 1);
+                else if (segs.length < 80) segs.push([pen.ra, pen.dec, star.ra, star.dec]);
+            }
+            pen = star;
+            feel(12);
+            refresh();
+        }
+    });
+    const tools = askEl('div', 'ask-sky-tools');
+    const tool = (t, label, fn) => { const b = askEl('button', 'ask-sky-btn', t); b.type = 'button'; b.setAttribute('aria-label', label); b.title = label; b.addEventListener('click', fn); tools.appendChild(b); };
+    if (free) { tool('−', 'Dézoomer', () => askSky.zoom(1.4)); tool('+', 'Zoomer', () => askSky.zoom(1 / 1.4)); }
+    tool('✎', 'Lever le crayon', () => { pen = null; refresh(); });
+    tool('↶', 'Effacer le dernier trait', () => { segs.pop(); pen = null; refresh(); });
+    wrap.appendChild(tools);
+    btn.addEventListener('click', () => { if (segs.length) confirmThen(btn, () => sendAskAnswer(segs.map(x => x.slice()), btn)); });
+    body.append(askEl('p', 'ask-note', 'Touchez une étoile, puis la suivante pour tracer un trait. ✎ lève le crayon, ↶ efface.'), wrap, count, btn);
+    refresh();
 }
 
 // Confirmation légère (sans fenêtre) : le premier appui demande « Confirmer ? », le second envoie

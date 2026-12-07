@@ -409,7 +409,7 @@ function csvHeaderMap(row) {
     return hits >= 1 && 'question' in map ? map : null;
 }
 
-const TYPE_ALIASES = { buzzer: 'buzzer', qcm: 'qcm', 'vrai/faux': 'truefalse', 'vrai faux': 'truefalse', vraifaux: 'truefalse', truefalse: 'truefalse', estimation: 'estimate', estimate: 'estimate', ordre: 'order', order: 'order', associer: 'match', association: 'match', match: 'match', libre: 'text', 'reponse libre': 'text', text: 'text', devoilement: 'reveal', reveal: 'reveal', image: 'image', intrus: 'intrus', frise: 'timeline', 'ligne du temps': 'timeline', timeline: 'timeline', date: 'timeline', ciel: 'sky', 'carte du ciel': 'sky', sky: 'sky', geo: 'geo', geolocalisation: 'geo', 'ou est-ce': 'geo' };
+const TYPE_ALIASES = { buzzer: 'buzzer', qcm: 'qcm', 'vrai/faux': 'truefalse', 'vrai faux': 'truefalse', vraifaux: 'truefalse', truefalse: 'truefalse', estimation: 'estimate', estimate: 'estimate', ordre: 'order', order: 'order', associer: 'match', association: 'match', match: 'match', libre: 'text', 'reponse libre': 'text', text: 'text', devoilement: 'reveal', reveal: 'reveal', image: 'image', intrus: 'intrus', frise: 'timeline', 'ligne du temps': 'timeline', timeline: 'timeline', date: 'timeline', ciel: 'sky', 'carte du ciel': 'sky', sky: 'sky', 'quel astre': 'skyid', skyid: 'skyid', tracer: 'trace', trace: 'trace', geo: 'geo', geolocalisation: 'geo', 'ou est-ce': 'geo' };
 
 function parseBool(v) {
     const s = fold(v).trim();
@@ -1056,7 +1056,7 @@ window.imageFieldHtml = function (scope, id, path, emptyLabel) {
 const TYPE_SKETCH = {
     buzzer: ['Question lue', 'BUZZ'], carte: ['Thèmes au choix', 'Choisir · BUZZ'], progressive: ['Texte lettre à lettre', 'BUZZ'],
     qcm: ['Question + A B C D', 'A B / C D'], truefalse: ['Affirmation', 'Vrai / Faux'], estimate: ['Question + unité', '123 ▸ Valider'],
-    image: ['Image + grille', 'Case / épingle'], sky: ['Carte du ciel', 'Épingle sur le ciel'], geo: ['Photo ou vidéo à situer', 'Carte · épingle'], order: ['Éléments mélangés', '1 · 2 · 3'], match: ['Deux colonnes', 'A ↔ 1'],
+    image: ['Image + grille', 'Case / épingle'], sky: ['Carte du ciel', 'Épingle sur le ciel'], skyid: ['Astre entouré sur le ciel', 'A B / C D'], trace: ['Étoiles sans les traits', 'Relier les étoiles'], geo: ['Photo ou vidéo à situer', 'Carte · épingle'], order: ['Éléments mélangés', '1 · 2 · 3'], match: ['Deux colonnes', 'A ↔ 1'],
     text: ['Question', 'Taper la réponse'], reveal: ['Image floue → nette', 'BUZZ'], mixed: ['Tous les types', 'Selon la question'],
     intrus: ['4 éléments, 1 intrus', 'A B / C D'], timeline: ['Frise + dates', '◀ année ▶'], rafale: ['Affirmations en série', 'Vrai / Faux ×10']
 };
@@ -1064,7 +1064,8 @@ const TYPE_SKETCH = {
 const TYPE_GROUPS = [
     { title: 'Au buzzer', sub: "La première équipe qui buzze répond à l'oral", types: ['buzzer', 'progressive', 'reveal', 'carte'] },
     { title: 'Tout le monde répond', sub: 'Chacun répond sur son téléphone', types: ['qcm', 'truefalse', 'text', 'estimate', 'intrus', 'rafale'] },
-    { title: 'Placer, classer, relier', sub: 'Sur une image, une carte ou une frise', types: ['image', 'sky', 'geo', 'order', 'match', 'timeline'] },
+    { title: 'Placer, classer, relier', sub: 'Sur une image, une carte ou une frise', types: ['image', 'geo', 'order', 'match', 'timeline'] },
+    { title: 'Le ciel', sub: "Carte du ciel, oculaire de télescope, ciel d'une date", types: ['sky', 'skyid', 'trace'] },
     { title: 'Mélange', sub: 'Un type différent à chaque question', types: ['mixed'] }
 ];
 window.showTypePicker = function () {
@@ -1674,6 +1675,8 @@ const PEEK_SAMPLES = {
     estimate: { q: 'Distance moyenne Terre-Lune ?', unit: 'km' },
     image: { q: 'Où se trouve la Grande Tache rouge ?' },
     sky: { q: 'Placez Bételgeuse sur la carte du ciel.' },
+    skyid: { q: 'Quelle est cette étoile ?', choices: ['Bételgeuse', 'Rigel', 'Sirius', 'Véga'] },
+    trace: { q: 'Reliez les étoiles de la constellation : Orion.' },
     geo: { q: 'Où cette photo a-t-elle été prise ?' },
     order: { q: 'Du plus proche au plus loin du Soleil :', items: ['Mercure', 'Vénus', 'Terre'] },
     match: { q: 'Associez chaque planète à sa lune :', pairs: [['Terre', 'Lune'], ['Mars', 'Phobos'], ['Jupiter', 'Io']] },
@@ -1704,7 +1707,8 @@ function peekScreenExtra(type, q) {
         case 'truefalse': return '<span class="peek-choices two"><i class="c2">Vrai</i><i class="c3">Faux</i></span>';
         case 'reveal': return '<span class="peek-art peek-blur"></span>';
         case 'image': return '<span class="peek-art peek-photo"></span>';
-        case 'sky': return '<span class="peek-art peek-stars"></span>';
+        case 'sky': case 'trace': return '<span class="peek-art peek-stars"></span>';
+        case 'skyid': return `<span class="peek-art peek-stars"><em>◯</em></span><span class="peek-choices">${q.choices.map((c, i) => `<i class="c${i}">${esc(c.text)}</i>`).join('')}</span>`;
         case 'geo': return '<span class="peek-art peek-photo"><em>📷</em></span>';
         case 'order': return `<span class="peek-list">${q.items.slice().reverse().map(x => `<i>${esc(x)}</i>`).join('')}</span>`;
         case 'match': return `<span class="peek-list">${q.pairs.map(p => `<i>${esc(p.left)} ↔ ?</i>`).join('')}</span>`;
@@ -1766,3 +1770,26 @@ document.addEventListener('mouseout', e => {
 });
 document.addEventListener('click', hideTypePeek, true);
 window.addEventListener('scroll', () => { const el = document.getElementById('type-peek'); if (el) el.remove(); }, true);
+
+// =====================================================================
+// STATISTIQUES DES QUESTIONS (parties jouées sur cet ordinateur) : réussite affichée sur chaque question
+// =====================================================================
+function editorQuestionStat(q) {
+    let store = null;
+    try { store = JSON.parse(localStorage.getItem('qpa_qstats')); } catch (e) { store = null; }
+    const quiz = store && store.quizzes && store.quizzes[state.quiz.meta.title || 'Quiz sans titre'];
+    const e = quiz && quiz.q[QF.statKey(q.q)];
+    if (!e || !e.asked) return null;
+    const rate = e.mode === 'all' ? (e.n ? e.ok / e.n : null) : e.found / e.asked;
+    return rate == null ? null : { rate, asked: e.asked, mode: e.mode };
+}
+const cardHeadInnerStatsBase = cardHeadInner;
+window.cardHeadInner = function (q, i, round) {
+    const html = cardHeadInnerStatsBase(q, i, round);
+    const st = editorQuestionStat(q);
+    if (!st) return html;
+    const pct = Math.round(st.rate * 100);
+    const cls = st.rate >= 0.9 ? ' qs-easy' : st.rate <= 0.15 ? ' qs-hard' : '';
+    const tip = `${st.mode === 'all' ? 'Bonnes réponses' : 'Trouvée'} : ${pct} % (posée ${st.asked} fois sur cet ordinateur)${st.rate >= 0.9 ? ' : peut-être trop facile' : st.rate <= 0.15 ? ' : peut-être trop dure' : ''}`;
+    return html.replace('<span class="q-badges">', `<span class="q-badges"><span class="badge badge-stat${cls}" title="${esc(tip)}">✓ ${pct} %</span>`);
+};

@@ -7,16 +7,16 @@
     <title>Télécommande · Questions pour un Astronome</title>
     <link rel="icon" type="image/png" href="assets/logo.png">
     <link rel="manifest" href="manifest.webmanifest">
-    <link href="vendor/fonts/fonts.css?v=2026.12.07-1618" rel="stylesheet">
-    <link rel="stylesheet" href="css/theme.css?v=2026.12.07-1618">
-    <link rel="stylesheet" href="css/master.css?v=2026.12.07-1618">
-    <script src="js/compat.js?v=2026.12.07-1618" data-webrtc="1"></script>
-    <script src="config/asso.js?v=2026.12.07-1618"></script>
-    <script src="js/about.js?v=2026.12.07-1618"></script>
-    <script src="vendor/peerjs.min.js?v=2026.12.07-1618"></script>
-    <script src="config/turn-config.js?v=2026.12.07-1618"></script>
-    <script src="js/common.js?v=2026.12.07-1618"></script>
-    <script src="js/settings-ui.js?v=2026.12.07-1618"></script>
+    <link href="vendor/fonts/fonts.css?v=2026.12.07-1937" rel="stylesheet">
+    <link rel="stylesheet" href="css/theme.css?v=2026.12.07-1937">
+    <link rel="stylesheet" href="css/master.css?v=2026.12.07-1937">
+    <script src="js/compat.js?v=2026.12.07-1937" data-webrtc="1"></script>
+    <script src="config/asso.js?v=2026.12.07-1937"></script>
+    <script src="js/about.js?v=2026.12.07-1937"></script>
+    <script src="vendor/peerjs.min.js?v=2026.12.07-1937"></script>
+    <script src="config/turn-config.js?v=2026.12.07-1937"></script>
+    <script src="js/common.js?v=2026.12.07-1937"></script>
+    <script src="js/settings-ui.js?v=2026.12.07-1937"></script>
 </head>
 <body>
 
@@ -63,6 +63,16 @@
 
         <section class="content-area">
             <div id="team-strip" class="team-strip" hidden aria-label="Équipes"></div>
+            <div id="guide-card" class="card card-guide" hidden>
+                <div class="guide-top">
+                    <div class="eyebrow">Guide de l'animateur · <span id="guide-pos"></span></div>
+                    <button type="button" class="guide-hide" id="guide-hide" onclick="setGuideHidden(true)">Masquer</button>
+                </div>
+                <ol class="guide-steps" id="guide-steps"></ol>
+                <p class="guide-say" id="guide-say"></p>
+                <p class="guide-todo" id="guide-todo"></p>
+            </div>
+            <button type="button" class="guide-show" id="guide-show" hidden onclick="setGuideHidden(false)">Afficher le guide de l'animateur</button>
             <div class="card">
                 <div class="eyebrow">Question</div>
                 <img id="ui-question-img" class="q-thumb" alt="" hidden>
@@ -84,6 +94,23 @@
             <div id="next-preview" class="card card-next" hidden>
                 <div class="eyebrow">Question suivante</div>
                 <div class="desc-text" id="next-preview-text"></div>
+            </div>
+            <div id="public-card" class="card card-public" hidden>
+                <div class="eyebrow">Public · <span id="public-count"></span></div>
+                <div id="public-vote" class="public-vote"></div>
+                <div id="public-qs" class="public-qs"></div>
+            </div>
+            <div id="lobby-card" class="card card-rules" hidden>
+                <div class="eyebrow">Écran d'attente</div>
+                <div class="rv-seg-m" role="group" aria-label="Écran d'attente">
+                    <button type="button" id="lobby-off-btn" onclick="sendCmd('lobby', null, { on: false })">Inscription</button>
+                    <button type="button" id="lobby-on-btn" onclick="sendCmd('lobby', null, { on: true })">Écran d'attente</button>
+                </div>
+                <div class="lobby-m-row" id="lobby-m-row">
+                    <span class="muted">Compte à rebours</span>
+                    <div class="lobby-m-chips" id="lobby-m-chips"></div>
+                </div>
+                <div class="rules-now"><b id="lobby-left"></b></div>
             </div>
             <div id="rules-nav" class="card card-rules" hidden>
                 <div class="eyebrow">Règles à l'écran</div>
@@ -266,6 +293,6 @@
         </div>
     </div>
 
-    <script src="js/master.js?v=2026.12.07-1618"></script>
+    <script src="js/master.js?v=2026.12.07-1937"></script>
 </body>
 </html>

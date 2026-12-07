@@ -545,6 +545,7 @@ const HOST_KEYS = [
     ['B', 'Bonus ×2 sur la question'],
     ['L', 'Lancer / arrêter le son ou la vidéo'],
     ['E', 'Pause / entracte'],
+    ['A', "Écran d'attente (inscription des équipes)"],
     ['M', 'Couper / remettre le son'],
     ['S', 'Paramètres'],
     ['Espace (maintenir)', 'Dévoiler le texte (jeu décisif)'],

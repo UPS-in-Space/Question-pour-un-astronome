@@ -298,6 +298,38 @@ QUIZZES.push({
     ]
 });
 
+// « Sons de l'espace » : vrais enregistrements, tous du domaine public (NASA, NASA/JPL-Caltech), pris sur
+// Wikimedia Commons et rangés dans outils/sons/ (sources et licences : NOTICE.md)
+const sonsDir = path.join(__dirname, 'sons');
+const son = f => 'sons/' + f;
+const SOURCES = 'Son : NASA, domaine public.';
+const MARS = 'Son : NASA/JPL-Caltech/LANL/CNES/CNRS/ISAE-Supaero, domaine public.';
+const withMedia = (q, f, credit) => Object.assign(q, { media: son(f), d: (q.d ? q.d + '\n' : '') + '*' + credit + '*' });
+QUIZZES.push({
+    file: 'sons-espace.quiz.zip',
+    title: "Sons de l'espace",
+    description: "Son mystère : le bip de Spoutnik, Apollo 11, le vent de Mars, l'hélicoptère Ingenuity… De vrais enregistrements à reconnaître.",
+    files: Object.fromEntries(fs.readdirSync(sonsDir).filter(f => /\.(mp3|ogg|oga)$/.test(f)).map(f => [son(f), fs.readFileSync(path.join(sonsDir, f))])),
+    rounds: [
+        round('buzzer', 'Son mystère', "Écoutez bien : la première équipe qui buzze dit ce qu'on entend.", [
+            withMedia(buz('Quel est ce son, capté par les radioamateurs du monde entier en octobre 1957 ?', 'Le « bip-bip » de Spoutnik 1',
+                'Le premier satellite artificiel, lancé par l\'URSS le 4 octobre 1957, émettait ce signal sur 20 et 40 MHz.'), 'sputnik.mp3', SOURCES),
+            withMedia(buz('Qui parle, et que vient-il de se passer ?', 'Apollo 11 : « The Eagle has landed », le module lunaire s\'est posé',
+                'Neil Armstrong, le 20 juillet 1969 : le module lunaire Eagle vient de se poser sur la mer de la Tranquillité.', 2), 'eagle-has-landed.mp3', SOURCES),
+            withMedia(buz('Quelle est cette phrase célèbre, et qui la prononce ?', '« One small step for man… » : Neil Armstrong',
+                '« C\'est un petit pas pour l\'homme, mais un bond de géant pour l\'humanité », en posant le pied sur la Lune (21 juillet 1969, heure de Paris).'), 'armstrong-small-step.ogg', SOURCES)
+        ]),
+        round('qcm', "D'où vient ce son ?", 'Écoutez, puis répondez sur votre téléphone.', [
+            withMedia(qcm('Où ce son a-t-il été enregistré ?', 'Sur Mars', ['Dans la Station spatiale internationale', 'Au fond de l\'océan', 'Sur la Lune'],
+                'Le vent de Mars, enregistré en février 2021 par le micro du rover Perseverance : parmi les premiers sons jamais captés sur une autre planète. Sur la Lune, sans air, aucun son ne se propage.'), 'mars-perseverance.ogg', MARS),
+            withMedia(qcm('Quel engin entend-on voler ?', "L'hélicoptère Ingenuity, sur Mars", ['Un drone, sur Terre', 'La sonde Huygens, sur Titan', 'Un ballon, sur Vénus'],
+                "Le 30 avril 2021, Perseverance enregistre le bourdonnement des pales d'Ingenuity, à 80 m de là. L'air de Mars, très peu dense, étouffe le son.", 2), 'mars-ingenuity.ogg', MARS),
+            withMedia(qcm('Le micro de Perseverance a enregistré un phénomène martien. Lequel ?', 'Un tourbillon de poussière', ['Une avalanche', 'Un orage', 'Une éruption volcanique'],
+                'Le 27 septembre 2021, un tourbillon de poussière (« dust devil ») passe sur le rover, dans le cratère Jezero : on entend le vent et les grains qui frappent le micro.', 3), 'mars-dust-devil.oga', MARS)
+        ], { duration: 30, speedBonus: true })
+    ]
+});
+
 const dir = path.join(__dirname, '..', 'quizzes');
 for (const def of QUIZZES) {
     const quiz = QF.newQuiz();

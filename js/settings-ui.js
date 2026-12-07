@@ -53,6 +53,8 @@ const SETTINGS_SCHEMA = [
               hint: "Affiche sur le téléphone l'indice prévu dans le quiz (éditeur), contre 1 point." },
             { key: 'jokerSteal', label: 'Joker vol', type: 'stepper', min: 0, max: 3, def: 0, unit: '/ équipe', zero: 'Aucun',
               hint: "Après l'erreur d'une autre équipe au buzzer : l'équipe prend la main sans attendre de buzzer." },
+            { key: 'stealWait', label: 'Temps réservé au vol', type: 'stepper', min: 0, max: 10, def: 2, unit: 's', zero: 'Aucun',
+              hint: "Après une erreur, les buzzers restent fermés ce temps-là : seules les équipes qui ont un joker vol peuvent prendre la main. Seulement si une équipe en a un." },
             { key: 'jokerShield', label: 'Joker bouclier', type: 'stepper', min: 0, max: 3, def: 0, unit: '/ équipe', zero: 'Aucun',
               hint: "Juste après une erreur qui coûte des points : l'équipe les récupère." }
         ]
@@ -89,6 +91,16 @@ const SETTINGS_SCHEMA = [
               hint: "Par équipe. Aucun : rafales permises. Plus court = plus d'ambiance, plus long = écran plus calme." },
             { key: 'music', label: "Musique d'ambiance", type: 'stepper', min: 0, max: 100, def: 0, step: 10, unit: '%', zero: 'Coupée',
               hint: "Pendant l'inscription, les règles, la pause et entre les manches (générée par l'ordinateur, aucun fichier)." }
+        ]
+    },
+    {
+        id: 'public', title: 'Public', short: 'Public',
+        note: "Les spectateurs sans équipe ouvrent la page des téléphones et choisissent « Je suis dans le public ».",
+        items: [
+            { key: 'publicVote', label: 'Vote du public', type: 'toggle', def: 1,
+              hint: "Le public répond aux QCM et vrai/faux, et parie sur l'équipe qui trouvera les questions au buzzer. À la révélation, l'écran compare le public et les équipes." },
+            { key: 'publicQuestions', label: 'Questions du public', type: 'toggle', def: 1,
+              hint: "Le public propose des questions (avec la réponse). Rien ne s'affiche sans l'animateur : la télécommande les montre, à afficher à l'écran (pendant la pause, par exemple) ou à rejeter." }
         ]
     },
     {

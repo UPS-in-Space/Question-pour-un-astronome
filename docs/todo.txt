@@ -113,13 +113,21 @@ L'interface commune de banque est définie (serveur/BANQUE-INTERFACE.md) ; conne
 - [Fait] Choix du type d'une nouvelle manche : familles, cartes compactes, aperçu en grand au survol.
 - [Fait] Plus de fenêtres du navigateur (confirm / prompt / alert) dans le jeu : fenêtres dans la page ; jokers sans confirmation.
 - [Fait] Télécommande : la carte « Règles à l'écran » disparaît une fois les règles passées.
-- [Idées] Sons pour la manche « Son mystère » (modèle prêt) : enregistrements libres de droits à trouver (pulsar, décollage, Spoutnik).
+- [Fait] Attente du vol : après une erreur, les buzzers restent fermés 2 s (réglable) si une équipe a encore un joker vol.
+- [Fait] Écran d'attente (QR code plein écran, équipes qui arrivent, compte à rebours), touche A et télécommande.
+- [Fait] Statistiques des questions : réussite par question et par quiz, trop facile / trop dure, export CSV, badge dans l'éditeur.
+- [Fait] Déroulé guidé sur la télécommande : étapes de la soirée, quoi dire, quoi faire ensuite.
+- [Fait] Public : vote des spectateurs (comparé aux équipes) et questions proposées par la salle.
+- [Fait] Ciel d'une date et d'un lieu (Soleil, Lune, planètes calculés hors ligne) et vue horizon.
+- [Fait] Carte du ciel en oculaire de télescope (pointer, chercheur, valider au centre).
+- [Fait] Nouveaux types : « Quel astre ? » (QCM ou réponse libre) et « Tracer la constellation ».
+- [Fait] « Le ciel de ce soir » : manche mixte générée pour une date et un lieu.
+- [Fait] Quiz « Sons de l'espace » : 6 vrais enregistrements NASA du domaine public.
+- [Idées] Sons en plus : pulsar, décollage, discours de Kennedy (16 Mo, à raccourcir), radio de Jupiter : licence à vérifier une par une.
 
 
 7. Jeu
 ------
-- [Idées] Vote du public : les spectateurs sans équipe votent, et on compare au résultat des équipes.
-- [Idées] Question du public : un spectateur propose une question pendant la pause, validée par l'animateur.
 - [Idées] Choix de la langue (anglais) pour les visiteurs étrangers : demande de traduire toute l'interface et des quiz.
 - [Idées] Partie à distance : documentée (aide.html) ; latence à mesurer en vrai avec une visioconférence.
 

@@ -155,10 +155,10 @@ Charte graphique :
 - Sert à créer des quiz personnalisés (voir « Jouer un quiz personnalisé » plus bas). Le quiz de base reste inchangé.
 - Un quiz = une suite de manches. Types de manche : Buzzer classique, À la carte (thèmes), Texte progressif,
   QCM rapide, Vrai ou faux, Estimation, Placer sur l'image (grille ou épingle), Remettre dans l'ordre, Associer,
-  Réponse libre, Image qui se dévoile, Intrus, Ligne du temps, Vrai/faux en rafale, Carte du ciel, Géolocalisation,
-  Manche mixte.
+  Réponse libre, Image qui se dévoile, Intrus, Ligne du temps, Vrai/faux en rafale, Carte du ciel, Quel astre ?,
+  Tracer la constellation, Géolocalisation, Manche mixte.
 - « Ajouter une manche » : les types sont rangés par famille (au buzzer, tout le monde répond, placer / classer / relier,
-  mélange). Passer la souris sur un type l'affiche en grand à droite (écran de jeu, téléphone, explication) ; un clic
+  le ciel, mélange). Passer la souris sur un type l'affiche en grand à droite (écran de jeu, téléphone, explication) ; un clic
   crée la manche.
 - Pour commencer : « Partir de zéro », « Ouvrir un .zip » (modifier un quiz déjà exporté, ou glisser le .zip sur la page),
   ou « Importer le quiz de base » (les 3 manches et toutes les questions de js/questions.js).
@@ -183,6 +183,38 @@ Charte graphique :
     catalogue Messier, catalogue NGC / IC, magnitude limite des étoiles (3 à 6). Moins d'informations = plus difficile.
   - Qui marque : le plus proche, tous dans la zone juste, ou dégradé de points (comme l'épingle, rayons en degrés).
   - À la révélation, l'écran de jeu montre l'objet, la zone, les réponses des équipes et leur écart en degrés.
+  - Vue « Oculaire (télescope) » : le téléphone montre un champ rond de 1 à 30° avec un réticule, qui part de la vue
+    choisie (par exemple une étoile brillante proche). Le joueur glisse pour pointer le télescope (pas de zoom) ; le
+    bouton « Chercheur » donne un champ 6 fois plus large pour se repérer. « Valider (au centre) » envoie le centre du
+    champ. Cocher Messier ou NGC pour voir les objets (taches floues, sans leur nom).
+  - Date et lieu (facultatif) : « Le ciel d'une date précise » place le Soleil, la Lune (avec sa phase) et les planètes
+    à leur position du jour choisi (calculée dans le navigateur, sans Internet). Lieu dans la liste ou latitude /
+    longitude. Un résumé donne la phase de la Lune et les planètes au-dessus de l'horizon.
+    Dans la recherche, « Jupiter », « Lune »… choisissent un astre du Système solaire : sa position suit la date.
+    Case « Planètes, Lune et Soleil » dans « Sur la carte des joueurs » pour les dessiner (à décocher si on demande de
+    placer une planète).
+  - Vue horizon : le ciel tel qu'on le voit depuis ce lieu, avec le sol, l'horizon et les points cardinaux ; on choisit
+    la direction du regard (N, NE, E…) et sa hauteur. Le ciel s'éclaircit au crépuscule et de jour. Remarque si l'objet
+    est sous l'horizon à cette date.
+- Quel astre ? : un astre est entouré sur la carte du ciel de l'écran de jeu ; chacun le reconnaît sur son téléphone.
+  - Astre à entourer : catalogue (étoiles, constellations, Messier, NGC, planètes) ou clic sur la carte.
+  - Vue : carte centrée sur l'astre, ou oculaire ; champ en degrés. Mêmes options d'affichage et de date que la carte
+    du ciel (éviter d'afficher les noms des étoiles, qui donneraient la réponse).
+  - Réponse en QCM (« Remplir les propositions » met l'astre et 3 astres du même genre, au hasard) ou en réponse libre
+    (réponse attendue = le nom de l'astre si on ne la change pas, autres réponses acceptées, petites fautes pardonnées).
+  - À la révélation, le nom de l'astre s'affiche à côté du cercle.
+- Tracer la constellation : les étoiles sans les traits ; chacun relie les étoiles de la constellation demandée.
+  - Choisir la constellation dans la liste : les traits habituels sont repris (en vert sur la carte de l'éditeur), la
+    vue est centrée sur la constellation et la magnitude limite montre toutes ses étoiles.
+  - Sur le téléphone : toucher une étoile, puis la suivante pour tracer un trait (le crayon reste sur la dernière étoile,
+    pour enchaîner) ; toucher la même étoile ou ✎ lève le crayon ; ↶ efface le dernier trait ; refaire un trait existant
+    l'efface.
+  - Points « à chaque bon trait » (part de bons traits, les traits en trop font baisser le score) ou « tout ou rien ».
+  - À la révélation : les bons traits sur l'écran, et pour chaque équipe le nombre de bons traits (et de traits faux).
+- Le ciel de ce soir (dans « Ajouter une manche », famille « Le ciel ») : une manche mixte calculée pour une date et un
+  lieu : phase de la Lune (QCM), la Lune est-elle levée (vrai ou faux), quelle planète est visible (QCM), placer la Lune
+  et les planètes visibles (vue horizon), une étoile brillante haute dans le ciel (Quel astre ?) et la constellation la
+  plus haute à tracer. Tout se modifie ensuite comme une manche normale.
 - Géolocalisation (façon « où a été prise cette photo ? ») : une photo ou une vidéo s'affiche sur l'écran de jeu, chacun
   place sur la carte de son téléphone l'endroit où elle a été faite.
   - Photo ou vidéo à situer : en haut de la question (la vidéo se lance avec la touche L ou la télécommande).
@@ -327,6 +359,9 @@ Jokers et spéciaux (Paramètres > sections « Jokers » et « Spéciaux », sur
     coûte 1 point.
   - Joker vol : quand une autre équipe vient de se tromper au buzzer et que personne n'a la main, l'équipe prend la
     main directement, sans course au buzzer.
+  - Attente du vol (Paramètres > Jokers, 2 s par défaut, de « Aucun » à 10 s) : après une mauvaise réponse, si une
+    équipe connectée a encore un joker vol, les buzzers restent fermés pendant ce temps (« 🦊 Vol possible : 2 s… ») pour
+    lui laisser le temps de le jouer. Sans joker vol disponible, les buzzers rouvrent tout de suite.
   - Joker bouclier : juste après une erreur qui a coûté des points (points négatifs, tout ou rien), sur la même
     question : l'équipe récupère ces points. Ne rembourse pas une mise perdue.
   - Ces quatre jokers apparaissent en cartes en bas du téléphone, à gauche du bouton des réactions : petite carte grise
@@ -508,6 +543,42 @@ Télécommande, bouton « ✦ Spéciaux » (le chiffre = spéciaux en cours) :
 - Accueil > Historique : parties jouées sur cet ordinateur, tournoi (classement cumulé sur plusieurs soirées, par nom
   d'équipe), questions déjà jouées, et « Télécharger le journal technique » pour signaler un problème.
 - Partie à distance : partager l'écran de jeu en visioconférence, chacun joue avec son téléphone (voir aide.html).
+
+Écran d'attente (inscription des équipes) :
+- Bouton « Écran d'attente » sur l'écran d'inscription, touche A, ou carte « Écran d'attente » de la télécommande.
+- Plein écran avec un grand QR code, l'adresse, le code du salon et le titre de la soirée ; chaque équipe qui arrive
+  apparaît avec une petite animation. Compte à rebours facultatif (2, 5, 10, 15 min) : « La partie commence dans 4:59 ».
+- Se ferme avec « Fermer », Échap, la touche A, la télécommande, ou en passant aux règles.
+
+Statistiques des questions :
+- Chaque question révélée est comptée sur cet ordinateur (pas en entraînement, ni en répétition automatique, ni au
+  départage) : au buzzer, la part des fois où elle a été trouvée ; sur les téléphones, la part de bonnes réponses.
+- Accueil > Historique > « Statistiques des questions », ou bouton sous les statistiques de fin de partie : tableau par
+  quiz, des plus dures aux plus faciles, avec « Trop facile ? » (90 % et plus) et « Trop dure ? » (15 % et moins).
+  Export CSV, « Effacer ce quiz ».
+- Dans l'éditeur, chaque question déjà jouée affiche sa réussite (✓ 72 %), en vert si trop facile, en rouge si trop dure.
+
+Déroulé guidé (télécommande) :
+- Carte « Déroulé » en haut de la télécommande : les étapes de la soirée (inscription, règles, chaque manche, podium)
+  avec l'étape en cours, ce qu'il faut dire au public et ce qu'il faut faire ensuite (« Lisez la question à voix
+  haute », « Alpha a la main : écoutez sa réponse, puis Bonne ou Mauvaise »…). « Masquer » la replie (choix gardé).
+
+Public (spectateurs sans équipe) :
+- Sur l'écran de connexion du téléphone : « Je suis dans le public (sans équipe) ». Pas de points, pas d'équipe créée.
+- Vote : à chaque question sur téléphone (QCM, Quel astre ?, Intrus, Vrai ou faux), le spectateur choisit sa réponse ;
+  à chaque question au buzzer, il parie sur l'équipe qui va trouver (ou « Personne »). Les votes se closent au premier
+  buzz ou à la fin des réponses. À la révélation, le téléphone dit s'il avait vu juste, et l'écran compare le public et
+  les équipes (« Public : 72 % de bonnes réponses · Équipes : 50 % »).
+- Questions du public : bouton « Proposer une question » (question, réponse, prénom facultatif ; 3 par personne). Elles
+  arrivent sur la télécommande, carte « Public » : « Afficher à l'écran », puis « Montrer la réponse », « Fermer » ou
+  « Terminé » ; « Rejeter » sinon. Idéal pendant une pause.
+- Paramètres > Public : « Vote du public » et « Questions du public » (activés par défaut). Les deux désactivés : le
+  bouton refuse poliment (« Le public n'est pas ouvert pour cette partie »).
+
+Sons de l'espace (quiz prêt à jouer, dossier quizzes/) :
+- Six vrais enregistrements du domaine public (NASA, NASA/JPL-Caltech) : le bip de Spoutnik, « The Eagle has landed »,
+  le premier pas d'Armstrong, le vent de Mars, l'hélicoptère Ingenuity, un tourbillon de poussière martien.
+  Une manche « Son mystère » au buzzer et une manche « D'où vient ce son ? » en QCM. Sources : NOTICE.md.
 
 Thème du club (config/asso.js > theme) : palette complète, image de fond et police des titres, sans toucher au code.
 

@@ -1,0 +1,251 @@
+// js/public.js : le public (spectateurs sans équipe) vote et propose des questions
+// ---------------------------------------------------------------------------
+// Un spectateur ouvre la page des téléphones et choisit « Je suis dans le public » : pas d'équipe, pas de
+// points. Il peut :
+//   - voter : sur une question à choix (QCM, vrai ou faux, intrus), il répond comme les équipes ; sur une
+//     question au buzzer, il parie sur l'équipe qui va trouver. À la révélation, l'écran compare le public
+//     et les équipes ;
+//   - proposer une question (et sa réponse). Elle n'apparaît nulle part sans l'animateur : la télécommande
+//     la montre, l'animateur l'affiche à l'écran (pendant la pause, par exemple) ou la rejette.
+// Réglages : Paramètres › Public (vote, questions), activés par défaut. Rien n'est gardé après la partie.
+// ---------------------------------------------------------------------------
+'use strict';
+
+const publicConns = new Set();
+let publicVote = null;      // { id, kind: 'choice' | 'team', q, choices, correct, votes: Map(conn → index), open, result }
+let publicQs = [];          // [{ id, by, q, a, at }]
+let publicShow = null;      // { id, answer: bool } question du public affichée à l'écran
+let publicSeq = 0;
+const PUBLIC_MAX = 200, PUBLIC_Q_MAX = 50, PUBLIC_Q_PER_CONN = 3;
+
+function publicVoteOn() { return !!readSettings().publicVote; }
+function publicQuestionsOn() { return !!readSettings().publicQuestions; }
+function sendPublic(conn, msg) { safeSend(conn, msg); }
+function broadcastPublic(msg) { publicConns.forEach(c => safeSend(c, msg)); }
+
+// Messages des spectateurs (avant le reste du réseau)
+const handleNetworkDataPublicBase = handleNetworkData;
+window.handleNetworkData = function (conn, data) {
+    if (!data || typeof data !== 'object') return;
+    if (data.type === 'join_public') return onPublicJoin(conn, data);
+    if (conn._public) {
+        conn._seen = Date.now();
+        if (data.type === 'pvote') onPublicVoteMsg(conn, data);
+        else if (data.type === 'pquestion') onPublicQuestionMsg(conn, data);
+        return;   // Un spectateur ne buzze pas, ne répond pas pour une équipe
+    }
+    return handleNetworkDataPublicBase(conn, data);
+};
+
+function onPublicJoin(conn, data) {
+    if (!publicVoteOn() && !publicQuestionsOn()) { rejectJoin(conn, "Le public n'est pas ouvert pour cette partie."); return; }
+    if (publicConns.size >= PUBLIC_MAX) { rejectJoin(conn, 'Le public est complet.'); return; }
+    conn._public = true;
+    conn._pubName = String(data.name || '').trim().slice(0, 20);
+    conn._pubQs = 0;
+    publicConns.add(conn);
+    const drop = () => { publicConns.delete(conn); syncMaster(); };
+    conn.on('close', drop);
+    conn.on('error', drop);
+    sendPublic(conn, { type: 'public_joined', v: APP_VERSION, features: { vote: publicVoteOn(), questions: publicQuestionsOn() }, title: customGame ? customGame.quiz.meta.title : '' });
+    sendPublicState(conn);
+    syncMaster();
+}
+
+// État envoyé à un spectateur : le vote en cours (ou son résultat)
+function publicStateMsg(conn) {
+    const v = publicVote;
+    if (!v || !publicVoteOn()) return { type: 'pstate', vote: null, paused: !!pauseState };
+    const mine = v.votes.has(conn) ? v.votes.get(conn) : null;
+    return {
+        type: 'pstate', paused: !!pauseState,
+        vote: { id: v.id, kind: v.kind, q: v.q, choices: v.choices, open: v.open, mine, result: v.result ? Object.assign({ correct: v.correct, ok: mine != null && mine === v.correct }, v.result) : null }
+    };
+}
+function sendPublicState(conn) { sendPublic(conn, publicStateMsg(conn)); }
+function broadcastPublicState() { publicConns.forEach(sendPublicState); }
+
+// Ping des spectateurs (la connexion du téléphone se coupe sans nouvelles pendant 20 s)
+setInterval(() => { const t = Date.now(); publicConns.forEach(c => safeSend(c, { type: 'ping', t })); }, 6000);
+
+// ---------------------------------------------------------------------------
+// VOTES
+// ---------------------------------------------------------------------------
+function publicVoteKey() { return outcomeKey(); }
+
+function choiceVoteFromSim() {
+    if (!sim || !sim.q) return null;
+    const q = sim.q;
+    if (sim.kind === 'truefalse') return { choices: ['Vrai', 'Faux'], correct: q.answer ? 0 : 1 };
+    if (sim.type === 'qcm' && (sim.kind === 'qcm' || sim.kind === 'intrus' || sim.kind === 'skyid') && Array.isArray(q.choices)) {
+        const order = Array.isArray(sim.choiceOrder) ? sim.choiceOrder : q.choices.map((c, i) => i);
+        const list = order.map(i => q.choices[i]).filter(c => c && String(c.text || '').trim());
+        return { choices: list.map(c => QuizFormat.plainText(c.text).slice(0, 80)), correct: list.findIndex(c => c.correct) };
+    }
+    return null;
+}
+
+// Nouvelle question à l'écran : un vote s'ouvre
+function openPublicVoteIfNeeded() {
+    if (!publicVoteOn()) { if (publicVote) { publicVote = null; broadcastPublicState(); } return; }
+    const k = publicVoteKey();
+    if (!k || currentScreen === 'tiebreak_q') { if (publicVote && publicVote.key !== k) { publicVote = null; broadcastPublicState(); } return; }
+    if (publicVote && publicVote.key === k) return;
+    let vote = null;
+    if (currentScreen === 'sim_q') {
+        const c = choiceVoteFromSim();
+        if (c) vote = { kind: 'choice', q: QuizFormat.plainText(sim.q.q).slice(0, 240), choices: c.choices, correct: c.correct };
+    } else if (['p1', 'p2_q', 'p3_q'].includes(currentScreen)) {
+        const q = currentQuestionObject();
+        const players = teams.filter(t => inDuel(t.name)).map(t => `${t.emoji} ${t.name}`);
+        if (q && players.length) vote = { kind: 'team', q: plainOf(q.q, 240), choices: players.concat(['Personne']), teamNames: teams.filter(t => inDuel(t.name)).map(t => t.name), correct: null };
+    }
+    publicVote = vote ? Object.assign(vote, { id: ++publicSeq, key: k, votes: new Map(), open: true, result: null }) : null;
+    broadcastPublicState();
+    syncMaster();
+}
+
+function onPublicVoteMsg(conn, data) {
+    const v = publicVote;
+    if (!v || !v.open || data.id !== v.id || !publicVoteOn()) { sendPublicState(conn); return; }
+    const i = Number(data.choice);
+    if (!Number.isInteger(i) || i < 0 || i >= v.choices.length) return;
+    v.votes.set(conn, i);
+    sendPublicState(conn);
+    syncMaster();
+}
+
+function closePublicVote() {
+    if (!publicVote || !publicVote.open) return;
+    publicVote.open = false;
+    broadcastPublicState();
+    syncMaster();
+}
+
+// Réponse révélée : résultat du public, comparé aux équipes
+function settlePublicVote() {
+    const v = publicVote;
+    if (!v || v.result || v.key !== publicVoteKey()) return;
+    v.open = false;
+    let teamsShare = null;
+    if (v.kind === 'choice') {
+        const res = sim && sim.results ? Object.values(sim.results) : [];
+        if (res.length) teamsShare = res.filter(r => r.correct).length / res.length;
+    } else {
+        const out = qOutcomeKey === v.key ? qOutcome : {};
+        const winner = Object.keys(out).find(n => out[n].r === 'ok');
+        const i = winner ? v.teamNames.indexOf(winner) : -1;
+        v.correct = i >= 0 ? i : v.choices.length - 1;   // « Personne »
+    }
+    const votes = [...v.votes.values()];
+    const right = votes.filter(x => x === v.correct).length;
+    const counts = v.choices.map((_, i) => votes.filter(x => x === i).length);
+    v.result = { voters: votes.length, share: votes.length ? right / votes.length : null, teamsShare, counts };
+    broadcastPublicState();
+    if (votes.length) showPublicResult(v);
+    syncMaster();
+}
+
+function showPublicResult(v) {
+    const pct = x => Math.round(x * 100) + ' %';
+    const r = v.result;
+    let text, sub = `${r.voters} vote${r.voters > 1 ? 's' : ''} du public`;
+    if (v.kind === 'choice') {
+        text = `🗳 Public : ${pct(r.share)} de bonnes réponses`;
+        if (r.teamsShare != null) sub = `Équipes : ${pct(r.teamsShare)} · ` + sub;
+    }
+    else {
+        const fav = r.counts.indexOf(Math.max(...r.counts));
+        text = r.share >= 0.5 ? `🗳 Le public l'avait prédit : ${pct(r.share)} misaient sur ${v.choices[v.correct]}`
+            : `🗳 Le public misait surtout sur ${v.choices[fav]} (${pct(r.counts[fav] / r.voters)})`;
+    }
+    let el = document.getElementById('public-result');
+    if (!el) {
+        el = document.createElement('div');
+        el.id = 'public-result';
+        el.className = 'public-result';
+        el.setAttribute('role', 'status');
+        document.body.appendChild(el);
+    }
+    el.innerHTML = `<b>${escapeHtml(text)}</b><small>${escapeHtml(sub)}</small>`;
+    el.classList.remove('show');
+    void el.offsetWidth;
+    el.classList.add('show');
+    clearTimeout(showPublicResult.t);
+    showPublicResult.t = setTimeout(() => el.classList.remove('show'), 9000);
+}
+
+gameHooks.after('afterRenderView', openPublicVoteIfNeeded);
+gameHooks.after('triggerBuzzPopup', () => { if (publicVote && publicVote.kind === 'team') closePublicVote(); });   // Premier buzz : on ne parie plus
+gameHooks.after('closeSimAnswers', closePublicVote);
+gameHooks.after('revealAnswer', settlePublicVote);
+gameHooks.after('startPause', broadcastPublicState);
+gameHooks.after('resumeFromPause', broadcastPublicState);
+
+// ---------------------------------------------------------------------------
+// QUESTIONS DU PUBLIC (validées par l'animateur)
+// ---------------------------------------------------------------------------
+function onPublicQuestionMsg(conn, data) {
+    if (!publicQuestionsOn()) { sendPublic(conn, { type: 'pquestion_ack', ok: false, reason: "Les questions du public ne sont pas ouvertes." }); return; }
+    const q = String(data.q || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    const a = String(data.a || '').replace(/\s+/g, ' ').trim().slice(0, 100);
+    const by = (String(data.by || '').trim() || conn._pubName || 'Anonyme').slice(0, 20);
+    if (q.length < 5 || !a) { sendPublic(conn, { type: 'pquestion_ack', ok: false, reason: 'Il faut une question et sa réponse.' }); return; }
+    if (conn._pubQs >= PUBLIC_Q_PER_CONN || publicQs.length >= PUBLIC_Q_MAX) { sendPublic(conn, { type: 'pquestion_ack', ok: false, reason: 'Merci ! Vous avez déjà proposé assez de questions.' }); return; }
+    conn._pubQs++;
+    publicQs.push({ id: ++publicSeq, by, q, a, at: Date.now() });
+    sendPublic(conn, { type: 'pquestion_ack', ok: true });
+    if (typeof Sfx !== 'undefined') Sfx.play('pop');
+    syncMaster();
+}
+
+function renderPublicShow() {
+    let el = document.getElementById('public-q');
+    const item = publicShow && publicQs.find(x => x.id === publicShow.id);
+    if (!item) { if (el) el.remove(); publicShow = null; return; }
+    if (!el) {
+        el = document.createElement('div');
+        el.id = 'public-q';
+        el.className = 'public-q';
+        document.body.appendChild(el);
+    }
+    el.innerHTML = `<div class="pq-box">
+        <span class="eyebrow">Question du public · proposée par ${escapeHtml(item.by)}</span>
+        <h2>${escapeHtml(item.q)}</h2>
+        ${publicShow.answer ? `<div class="pq-answer"><span class="eyebrow">Réponse</span><b>${escapeHtml(item.a)}</b></div>` : ''}
+    </div>`;
+}
+
+function publicQuestionAction(id, act) {
+    const item = publicQs.find(x => x.id === id);
+    if (!item) return;
+    if (act === 'show') publicShow = { id, answer: false };
+    else if (act === 'answer') publicShow = { id, answer: true };
+    else if (act === 'close') publicShow = null;
+    else if (act === 'reject' || act === 'done') {
+        publicQs = publicQs.filter(x => x.id !== id);
+        if (publicShow && publicShow.id === id) publicShow = null;
+    }
+    if (act === 'answer' && typeof Sfx !== 'undefined') Sfx.play('reveal');
+    renderPublicShow();
+    syncMaster();
+}
+
+// Télécommande
+const handleMasterCommandPublicBase = handleMasterCommand;
+window.handleMasterCommand = function (data) {
+    if (data && data.action === 'publicQ') { publicQuestionAction(Number(data.id), String(data.act || '')); return; }
+    return handleMasterCommandPublicBase(data);
+};
+const extrasMasterInfoPublicBase = extrasMasterInfo;
+window.extrasMasterInfo = function () {
+    const info = extrasMasterInfoPublicBase();
+    const v = publicVote;
+    info.publicCrowd = {
+        count: publicConns.size,
+        vote: v ? { kind: v.kind, open: v.open, voters: v.votes.size, choices: v.choices, counts: v.choices.map((_, i) => [...v.votes.values()].filter(x => x === i).length) } : null,
+        questions: publicQs.map(x => ({ id: x.id, by: x.by, q: x.q, a: x.a })),
+        showing: publicShow ? publicShow.id : null, answerShown: !!(publicShow && publicShow.answer)
+    };
+    return info;
+};
