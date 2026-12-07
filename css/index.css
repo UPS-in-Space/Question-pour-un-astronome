@@ -751,3 +751,35 @@ body.ui-idle { cursor: none; }
 .rehearsal-list .bad::before { content: '✗ '; color: var(--danger, #F2A39A); font-weight: 700; }
 .rehearsal-errors { max-height: 220px; overflow: auto; padding: 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.3); font-size: 0.8rem; white-space: pre-wrap; }
 .rehearsal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; }
+
+/* Gain / perte de points dans le bandeau des scores : halo et badge qui monte (vert) ou descend (rouge) */
+.team-score.score-up, .team-score.score-down { animation: score-glow 1.4s ease-out backwards; animation-delay: var(--fx-delay, 0ms); }
+.team-score.score-up, .team-score.score-down { z-index: 3; }   /* Badge au-dessus de l'équipe voisine */
+.team-score.score-up { --fx: 127, 209, 168; }
+.team-score.score-down { --fx: 242, 120, 110; }
+.team-score.score-up .team-header-pts { animation: pts-up 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) both; animation-delay: var(--fx-delay, 0ms); color: rgb(var(--fx)); transition: color 0.4s; }
+.team-score.score-down .team-header-pts { animation: pts-down 0.6s ease-out both; animation-delay: var(--fx-delay, 0ms); color: rgb(var(--fx)); transition: color 0.4s; }
+.score-delta {
+    position: absolute; right: -0.4rem; top: 50%; z-index: 2; pointer-events: none;
+    padding: 0.1em 0.5em; border-radius: var(--pill); font: 700 0.95rem/1.2 var(--font-body);
+    background: rgb(var(--fx)); color: #191631; box-shadow: 0 4px 14px rgba(var(--fx), 0.45);
+    animation: delta-up 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: var(--fx-delay, 0ms);
+}
+.score-down .score-delta { animation-name: delta-down; }
+@keyframes score-glow {
+    0% { box-shadow: inset 0 0 0 2px rgba(var(--fx), 0.9), 0 0 0 0 rgba(var(--fx), 0.55); background: rgba(var(--fx), 0.22); }
+    35% { box-shadow: inset 0 0 0 2px rgba(var(--fx), 0.9), 0 0 0 10px rgba(var(--fx), 0); }
+    100% { box-shadow: inset 0 0 0 2px rgba(var(--fx), 0); background: var(--surface); }
+}
+@keyframes pts-up { 0% { transform: translateY(0.5em) scale(0.8); opacity: 0.4; } 60% { transform: translateY(-0.15em) scale(1.15); opacity: 1; } 100% { transform: none; } }
+@keyframes pts-down { 0% { transform: translateY(-0.4em); opacity: 0.4; } 40% { transform: translateY(0.15em); } 70% { transform: translateX(-2px); } 85% { transform: translateX(2px); } 100% { transform: none; opacity: 1; } }
+@keyframes delta-up { 0% { transform: translateY(-50%) scale(0.6); opacity: 0; } 15% { transform: translateY(-110%) scale(1.05); opacity: 1; } 70% { transform: translateY(-150%); opacity: 1; } 100% { transform: translateY(-210%); opacity: 0; } }
+@keyframes delta-down { 0% { transform: translateY(-50%) scale(0.6); opacity: 0; } 15% { transform: translateY(10%) scale(1.05); opacity: 1; } 70% { transform: translateY(50%); opacity: 1; } 100% { transform: translateY(110%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+    .team-score.score-up, .team-score.score-down, .score-delta, .team-header-pts { animation-duration: 0.01ms !important; }
+}
+
+/* Tout ou rien ×3, mort subite, rattrapage (js/specials.js) */
+.pts-badge.allin { background: #ff6b6b; color: #fff; }
+.plus-banner { bottom: 64px; border-color: #7fd1a8; }
+.bet-banner .final-tag { color: var(--sun, #FFDE3B); text-transform: uppercase; letter-spacing: .04em; font-size: .85em; }

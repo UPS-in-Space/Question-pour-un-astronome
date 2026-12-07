@@ -307,7 +307,8 @@ function toLegacy(q, round) {
         // Image qui se dévoile : mode et durée propres à la manche
         reveal: round.type === 'reveal' ? (round.settings.revealMode || 'blur') : null,
         timer: round.type === 'reveal' ? (round.settings.duration || 30) : null,
-        special: q.special || ''   // Bonus ×2 ou question pariée, prévus dans l'éditeur
+        special: q.special || '',  // Bonus ×2, question pariée ou tout ou rien, prévus dans l'éditeur
+        hint: q.hint || ''         // Indice (joker indice)
     };
 }
 
@@ -704,7 +705,7 @@ function simStatusHtml() {
     const chips = teams.map(t => {
         const res = sim.results ? sim.results[t.name] : null;
         const has = simAnswerDone(t.name);
-        const pts = res && res.points > 0 ? `<b>+${res.points}</b>` : (sim.results ? (has ? '<b class="ko">0</b>' : '<b class="ko">—</b>') : '');
+        const pts = res && res.points > 0 ? `<b>+${res.points}</b>` : res && res.points < 0 ? `<b class="ko">${res.points}</b>` : (sim.results ? (has ? '<b class="ko">0</b>' : '<b class="ko">—</b>') : '');
         return `<span class="sim-chip ${has ? 'answered' : ''} ${res && res.points > 0 ? 'win' : ''}">${t.emoji} ${escapeHtml(t.name)}${pts}</span>`;
     }).join('');
     const head = sim.results ? 'Résultats' : (sim.closed ? 'Réponses closes' : `${answered} / ${teams.length} ${answered > 1 ? 'ont' : 'a'} répondu`);

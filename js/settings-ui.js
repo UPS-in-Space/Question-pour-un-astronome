@@ -47,12 +47,28 @@ const SETTINGS_SCHEMA = [
               hint: "Sur un QCM, depuis le téléphone : il ne reste que deux propositions dont la bonne." },
             { key: 'jokerSecond', label: 'Joker deuxième chance', type: 'stepper', min: 0, max: 3, def: 0, unit: 'par équipe', zero: 'Désactivé',
               hint: "Après une erreur au buzzer, depuis le téléphone : l'équipe peut buzzer de nouveau sur la même question." },
+            { key: 'jokerTime', label: 'Joker temps (+10 s)', type: 'stepper', min: 0, max: 3, def: 0, unit: 'par équipe', zero: 'Désactivé',
+              hint: "Question où chacun répond sur son téléphone : 10 secondes de plus pour cette équipe." },
+            { key: 'jokerHint', label: 'Joker indice', type: 'stepper', min: 0, max: 3, def: 0, unit: 'par équipe', zero: 'Désactivé',
+              hint: "Affiche sur le téléphone l'indice prévu dans le quiz (éditeur), contre 1 point." },
+            { key: 'jokerSteal', label: 'Joker vol', type: 'stepper', min: 0, max: 3, def: 0, unit: 'par équipe', zero: 'Désactivé',
+              hint: "Après l'erreur d'une autre équipe au buzzer : l'équipe prend la main sans attendre de buzzer." },
+            { key: 'jokerShield', label: 'Joker bouclier', type: 'stepper', min: 0, max: 3, def: 0, unit: 'par équipe', zero: 'Désactivé',
+              hint: "Juste après une erreur qui coûte des points : l'équipe les récupère." },
             { key: 'specialBonus', label: 'Question bonus ×2', type: 'toggle', def: 1,
               hint: "L'animateur double les points d'une question (touche B, télécommande › Spéciaux)." },
             { key: 'specialBets', label: 'Paris', type: 'toggle', def: 1,
               hint: "Les équipes misent une partie de leurs points sur une question (touche J, télécommande › Spéciaux)." },
             { key: 'specialDuel', label: 'Duel', type: 'toggle', def: 1,
-              hint: "Seules deux équipes jouent, les autres regardent (touche D, télécommande › Spéciaux)." }
+              hint: "Seules deux équipes jouent, les autres regardent (touche D, télécommande › Spéciaux)." },
+            { key: 'specialAllin', label: 'Tout ou rien ×3', type: 'toggle', def: 1,
+              hint: "Points triplés, mais une erreur coûte autant (touche T, télécommande › Spéciaux, ou prévu dans le quiz)." },
+            { key: 'specialSudden', label: 'Mort subite', type: 'toggle', def: 1,
+              hint: "Manche prévue dans le quiz : une erreur et l'équipe ne joue plus jusqu'à la fin de la manche." },
+            { key: 'specialCatchup', label: 'Rattrapage', type: 'toggle', def: 1,
+              hint: "Manche prévue dans le quiz : seule la moitié la moins bien classée joue." },
+            { key: 'finalBet', label: 'Grand pari final', type: 'toggle', def: 0,
+              hint: "Les paris s'ouvrent tout seuls sur la dernière question de la partie." }
         ]
     },
     {
@@ -62,6 +78,9 @@ const SETTINGS_SCHEMA = [
             { key: 'volume', label: 'Volume', type: 'stepper', min: 10, max: 100, def: 70, step: 10, unit: '%', dependsOn: 'sound' },
             { key: 'reactions', label: 'Réactions des joueurs', type: 'toggle', def: 1,
               hint: "Les téléphones peuvent envoyer des emojis qui s'affichent un instant sur l'écran." },
+            { key: 'reactionDelay', label: 'Délai entre deux réactions', type: 'choice', def: 500, dependsOn: 'reactions',
+              options: [[0, 'Aucun (rafales)'], [500, '0,5 s'], [1000, '1 s'], [2000, '2 s'], [5000, '5 s']],
+              hint: "Par équipe. Plus court = plus d'ambiance, plus long = écran plus calme." },
             { key: 'music', label: "Musique d'ambiance", type: 'stepper', min: 0, max: 100, def: 0, step: 10, unit: '%', zero: 'Coupée',
               hint: "Pendant l'inscription, les règles, la pause et entre les manches (générée par l'ordinateur, aucun fichier)." }
         ]

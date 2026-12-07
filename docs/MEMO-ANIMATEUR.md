@@ -23,7 +23,9 @@
 | Le son ou la vidéo ne se lance pas | Touche **L**, ou cliquer sur **▶ Lire** à l'écran |
 | Pause, entracte | Touche **E** (le minuteur s'arrête) |
 | Question bonus ×2 | Touche **B** avant la question, ou télécommande **✦ Spéciaux** |
+| Tout ou rien ×3 (points triplés, une erreur coûte autant) | Touche **X**, ou télécommande **✦ Spéciaux** (deux appuis) |
 | Paris, duel | Touches **J** / **D**, ou télécommande **✦ Spéciaux** (les actions qui annulent demandent un second appui) |
+| Jokers temps, indice, vol, bouclier | Rien à faire : les équipes les prennent sur leur téléphone (bouton jaune quand il sert) |
 
 **Raccourcis :** `S` paramètres · `T` pause du minuteur · `O` ouvrir les buzzers · `M` son · `P` code télécommande · `Espace` dévoiler (jeu décisif).
 

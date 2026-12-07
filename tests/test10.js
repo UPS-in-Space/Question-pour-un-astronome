@@ -106,6 +106,29 @@ check(await waitFor(()=>h.page.evaluate(()=>!pauseState&&document.getElementById
 check(await waitFor(()=>a.page.isVisible('#react-bar')),'reaction bar on phone');
 await a.page.click('#react-bar .react-btn >> nth=1');
 check(await waitFor(()=>h.page.evaluate(()=>!!document.querySelector('#reactions-layer .reaction'))),'reaction floats on host screen');
+// « + » : toutes les réactions ; délai réglable par la partie
+await sleep(600);
+await a.page.click('#react-bar .react-more');
+check(await waitFor(()=>a.page.isVisible('.react-panel')),'plus button opens every reaction');
+check(await a.page.evaluate(()=>document.querySelectorAll('.react-panel .react-btn').length===REACTION_EMOJIS.length-REACTION_QUICK),'panel lists the other emojis');
+await a.page.screenshot({path:require('path').join(__dirname,'output','reactions-panel.png')});
+await a.page.click('.react-panel .react-btn:has-text("🚀")');
+check(await waitFor(()=>h.page.evaluate(()=>[...document.querySelectorAll('#reactions-layer .reaction')].some(r=>r.textContent.includes('🚀')))),'extra emoji shows on the screen');
+await a.page.mouse.click(200,100);
+check(await waitFor(()=>a.page.evaluate(()=>document.querySelector('.react-panel').hidden)),'tapping elsewhere closes the panel');
+await h.page.evaluate(()=>applySettings({reactionDelay:0}));
+check(await waitFor(()=>a.page.evaluate(()=>features.reactionDelay===0)),'phone gets the reaction delay');
+await h.page.evaluate(()=>{window.__added=0;new MutationObserver(l=>l.forEach(m=>{window.__added+=m.addedNodes.length;})).observe(document.getElementById('reactions-layer'),{childList:true});});
+const n0=await h.page.evaluate(()=>window.__added);
+await sleep(400);
+for(let i=0;i<3;i++){await a.page.click('#react-bar .react-btn >> nth=0');await sleep(220);}
+check(await waitFor(()=>h.page.evaluate(n=>window.__added>=n+3,n0)),'no delay: quick reactions all shown');
+await h.page.evaluate(()=>applySettings({reactionDelay:5000}));await waitFor(()=>a.page.evaluate(()=>features.reactionDelay===5000));await sleep(5200);
+const n1=await h.page.evaluate(()=>window.__added);
+for(let i=0;i<3;i++){await a.page.click('#react-bar .react-btn >> nth=0');await sleep(220);}
+await sleep(500);
+check(await h.page.evaluate(n=>window.__added===n+1,n1),'5 s delay: one reaction only');
+await h.page.evaluate(()=>applySettings({reactionDelay:500}));
 
 // --- Question suivante (stats), puis podium
 await h.page.evaluate(()=>skipQuestion());

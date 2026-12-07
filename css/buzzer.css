@@ -368,6 +368,19 @@ body[class^="rank-"] .decor { display: none; }
 .react-btn { width: 2.6rem; height: 2.6rem; border: 0; border-radius: 50%; background: transparent; font-size: 1.4rem; cursor: pointer; touch-action: manipulation; }
 .react-btn:active { transform: scale(0.85); }
 .react-btn.sent { animation: react-sent 0.5s ease-out; }
+.react-more { font: 700 1.5rem/1 var(--font-body); color: var(--cream); box-shadow: inset 0 0 0 1px var(--line); }
+.react-more.open { background: var(--sun); color: var(--navy); box-shadow: none; }
+/* Délai entre deux réactions : la barre pâlit puis revient */
+.react-bar.cooling > .react-btn:not(.react-more), .react-bar.cooling .react-panel .react-btn { animation: react-cool var(--react-wait, 500ms) linear; }
+@keyframes react-cool { from { opacity: 0.35; } to { opacity: 1; } }
+.react-panel {
+    position: absolute; bottom: calc(100% + 0.5rem); left: 50%; transform: translateX(-50%);
+    width: min(19rem, 92vw); max-height: 45vh; overflow-y: auto; overscroll-behavior: contain;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(2.6rem, 1fr)); gap: 0.2rem; padding: 0.5rem;
+    background: rgba(34, 31, 64, 0.97); border-radius: 18px; box-shadow: inset 0 0 0 1px var(--line), 0 10px 30px rgba(0, 0, 0, 0.4);
+}
+.react-panel[hidden] { display: none; }
+.react-panel .react-btn { width: 100%; }
 @keyframes react-sent { 40% { transform: translateY(-10px) scale(1.3); } }
 body:has(.react-bar:not([hidden])) .screen { padding-bottom: 4.2rem; }
 
@@ -532,3 +545,16 @@ body.kids .buzzer-btn, body.kids #buzzer-btn { transform: scale(1.05); }
 
 /* Conseil de connexion (diagnostic quand la reconnexion traîne) */
 .conn-hint { max-width: 26rem; margin: 0.4rem auto 0; padding: 0.6rem 0.9rem; border-radius: 12px; background: rgba(242, 163, 154, 0.15); color: #F2C4BD; font-size: 0.9rem; line-height: 1.4; text-align: center; }
+
+/* ---------- Jokers temps, indice, vol, bouclier (au-dessus des réactions) */
+.joker-bar { position: fixed; left: 0.5rem; right: 0.5rem; bottom: calc(max(0.6rem, env(safe-area-inset-bottom)) + 3.6rem); z-index: 21;
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 0.35rem; pointer-events: none; }
+.joker-bar > * { pointer-events: auto; }
+.joker-chip { border: 1px solid var(--line); background: rgba(34, 31, 64, 0.92); color: var(--muted, #A3A2C4); border-radius: 999px;
+    padding: 0.35rem 0.75rem; font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; touch-action: manipulation; }
+.joker-chip:disabled { opacity: 0.45; cursor: default; }
+.joker-chip.ready { color: var(--navy, #191631); background: var(--sun, #FFDE3B); border-color: var(--sun, #FFDE3B); animation: joker-ready 1.6s ease-in-out infinite; }
+@keyframes joker-ready { 50% { box-shadow: 0 0 0 6px rgba(255, 222, 59, 0.18); } }
+.hint-box { position: fixed; left: 50%; top: max(0.6rem, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 56; max-width: calc(100vw - 1.5rem);
+    background: var(--surface, #24204a); border: 1px solid var(--sun, #FFDE3B); border-radius: 14px; padding: 0.55rem 0.9rem; font-weight: 700; text-align: center; }
+@media (prefers-reduced-motion: reduce) { .joker-chip.ready { animation: none; } }

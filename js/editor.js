@@ -424,11 +424,15 @@ function quizViewHtml() {
             <div class="panel-head"><span class="eyebrow">Jokers et spéciaux</span><h2>Bonus de la partie</h2></div>
             <p class="hint">Jokers : chaque ${words().one} les utilise depuis son téléphone. « Réglage de l'animateur » : décidé le soir dans les Paramètres.</p>
             <div class="form-grid cols-4">
-                ${[['jokerFifty', 'Joker 50/50 (QCM)'], ['jokerSecond', 'Joker deuxième chance']].map(([k, l]) => `
+                ${[['jokerFifty', 'Joker 50/50 (QCM)'], ['jokerSecond', 'Joker deuxième chance'], ['jokerTime', 'Joker temps (+10 s)'], ['jokerHint', 'Joker indice'], ['jokerSteal', 'Joker vol'], ['jokerShield', 'Joker bouclier']].map(([k, l]) => `
                 <label class="f"><span class="f-label">${l}</span>
                     <select class="input" ${bind('quiz', '', 'settings.' + k, 'intnull')}>
                         ${[['', "Réglage de l'animateur"], ['0', 'Désactivé'], ['1', '1 par ' + words().one], ['2', '2 par ' + words().one], ['3', '3 par ' + words().one]].map(([v, t]) => `<option value="${v}" ${String(s[k] == null ? '' : s[k]) === v ? 'selected' : ''}>${t}</option>`).join('')}
                     </select></label>`).join('')}
+                <label class="f"><span class="f-label">Grand pari final</span>
+                    <select class="input" ${bind('quiz', '', 'settings.finalBet', 'intnull')}>
+                        ${[['', "Réglage de l'animateur"], ['0', 'Non'], ['1', 'Oui : paris sur la dernière question']].map(([v, t]) => `<option value="${v}" ${String(s.finalBet == null ? '' : s.finalBet) === v ? 'selected' : ''}>${t}</option>`).join('')}
+                    </select></label>
             </div>
             <p class="hint">${specialsSummary(quiz)}</p>
         </section>
@@ -446,10 +450,12 @@ function quizViewHtml() {
 function specialsSummary(quiz) {
     const qs = quiz.rounds.flatMap(r => QF.roundQuestions(r));
     const bonus = qs.filter(q => q.special === 'bonus').length, bet = qs.filter(q => q.special === 'bet').length;
-    const duels = quiz.rounds.filter(r => r.duel).length;
+    const allin = qs.filter(q => q.special === 'allin').length, hints = qs.filter(q => q.hint).length;
+    const duels = quiz.rounds.filter(r => r.duel).length, sudden = quiz.rounds.filter(r => r.sudden).length, catchup = quiz.rounds.filter(r => r.catchup).length;
     const n = (k, one, many) => k ? `${k} ${k > 1 ? many : one}` : '';
-    const parts = [n(bonus, 'question bonus ×2', 'questions bonus ×2'), n(bet, 'question pariée', 'questions pariées'), n(duels, 'manche en duel', 'manches en duel')].filter(Boolean);
-    return (parts.length ? 'Prévu : ' + parts.join(', ') + '. ' : '') + "Bonus ×2 et pari : dans chaque question (« Plus d'options › Spécial »). Duel : dans chaque manche. Désactivés dans les Paramètres le soir, ils sont ignorés.";
+    const parts = [n(bonus, 'question bonus ×2', 'questions bonus ×2'), n(bet, 'question pariée', 'questions pariées'), n(allin, 'question tout ou rien', 'questions tout ou rien'),
+        n(hints, 'indice', 'indices'), n(duels, 'manche en duel', 'manches en duel'), n(sudden, 'manche en mort subite', 'manches en mort subite'), n(catchup, 'manche de rattrapage', 'manches de rattrapage')].filter(Boolean);
+    return (parts.length ? 'Prévu : ' + parts.join(', ') + '. ' : '') + "Bonus ×2, pari, tout ou rien et indice : dans chaque question (« Plus d'options »). Duel, mort subite, rattrapage : dans chaque manche. Désactivés dans les Paramètres le soir, ils sont ignorés.";
 }
 
 // --- Vue d'une manche
@@ -540,7 +546,11 @@ function roundViewHtml(round) {
                 <div class="seg">
                     ${Object.entries(QF.DUEL_MODES).map(([k, l]) => segBtn('round', round.id, 'duel', k, l, round.duel || '', 'str', 'main')).join('')}
                 </div>
-                <small class="hint">${round.duel ? `Seules deux ${w.many} jouent cette manche, les autres regardent (classement au début de la manche ; il faut au moins 3 ${w.many}).` : `Toutes les ${w.many} jouent.`}</small></div>`;
+                <small class="hint">${round.duel ? `Seules deux ${w.many} jouent cette manche, les autres regardent (classement au début de la manche ; il faut au moins 3 ${w.many}).` : `Toutes les ${w.many} jouent.`}</small></div>
+            <label class="f check"><input type="checkbox" ${bind('round', round.id, 'sudden', 'bool')} ${round.sudden ? 'checked' : ''}>
+                <span><b>💀 Mort subite</b><small class="hint">Une erreur et l'${w.one === 'joueur' ? 'joueur' : 'équipe'} ne joue plus jusqu'à la fin de la manche</small></span></label>
+            <label class="f check"><input type="checkbox" ${bind('round', round.id, 'catchup', 'bool')} ${round.catchup ? 'checked' : ''}>
+                <span><b>🛟 Rattrapage</b><small class="hint">Seule la moitié la moins bien classée joue (au moins 3 ${w.many})</small></span></label>`;
 
     let list;
     if (round.themes) {
@@ -629,6 +639,8 @@ function cardHeadInner(q, i, round) {
     if (q.media) badges.push(`<span class="badge">${/\.(mp4|webm|m4v)$/i.test(q.media) ? 'Vidéo' : 'Son'}</span>`);
     if (q.special === 'bonus') badges.push('<span class="badge badge-special">×2</span>');
     if (q.special === 'bet') badges.push('<span class="badge badge-special">🎲 Pariée</span>');
+    if (q.special === 'allin') badges.push('<span class="badge badge-special">×3 Tout ou rien</span>');
+    if (q.hint) badges.push('<span class="badge badge-special">💡</span>');
     if (round.type === 'image') badges.push(`<span class="badge">${q.variant === 'pin' ? 'Épingle' : `Grille ${q.grid.rows}×${q.grid.cols}`}</span>`);
     (q.tags || []).slice(0, 3).forEach(t => badges.push(`<span class="badge badge-tag">#${esc(t)}</span>`));
     if (iss.errors) badges.push(`<span class="badge badge-error">${plural(iss.errors, 'erreur')}</span>`);
@@ -750,7 +762,10 @@ function questionFormHtml(q, round) {
             <div class="seg">
                 ${Object.entries(QF.QUESTION_SPECIALS).map(([k, l]) => segBtn('question', q.id, 'special', k, l, q.special || '', 'str')).join('')}
             </div>
-            <small class="hint">${q.special === 'bonus' ? "Points doublés, annoncé à l'écran." : q.special === 'bet' ? 'Les équipes misent une partie de leurs points en voyant la question.' : 'Bonus ×2 ou pari, déclenchés automatiquement.'}</small></div>`);
+            <small class="hint">${q.special === 'bonus' ? "Points doublés, annoncé à l'écran." : q.special === 'bet' ? 'Les équipes misent une partie de leurs points en voyant la question.' : q.special === 'allin' ? 'Points triplés, mais une erreur coûte autant.' : 'Bonus ×2, pari ou tout ou rien, déclenchés automatiquement.'}</small></div>
+        <label class="f f-wide"><span class="f-label">Indice <span class="muted">(joker indice, facultatif)</span></span>
+            <input class="input" ${B('hint')} value="${valueAttr(q.hint || '')}" maxlength="200" placeholder="ex. Elle a des anneaux">
+            <small class="hint">Montré sur le téléphone de l'${words().one === 'joueur' ? 'joueur' : 'équipe'} qui utilise son joker indice (contre 1 point).</small></label>`);
 
     if (t.perQuestionTime) {
         parts.push(`
@@ -779,7 +794,7 @@ function questionFormHtml(q, round) {
 
     // Image à placer ou à dévoiler : elle fait partie de l'essentiel
     if (type === 'reveal') essentials.push(parts.splice(parts.findIndex(x => x.includes('Image à dévoiler')), 1)[0]);
-    const filled = !!(q.d || q.notes || q.points != null || q.duration != null || (q.img && type !== 'reveal') || q.imgAnswer || q.media || (q.tags && q.tags.length) || q.credit || q.special);
+    const filled = !!(q.d || q.notes || q.points != null || q.duration != null || (q.img && type !== 'reveal') || q.imgAnswer || q.media || (q.tags && q.tags.length) || q.credit || q.special || q.hint);
     const issues = questionIssues(q, round);
     const hiddenIssue = issues.some(i => ['img', 'imgAnswer', 'media', 'points'].includes(i.field) && !(type === 'reveal' && i.field === 'img'));
 

@@ -38,6 +38,7 @@ python -m http.server 8000      # ou : npx serve
 - Nouvelle fonctionnalité : mettre à jour `docs/Utilisation.txt`, `aide.html` et, si le format change, `docs/FORMAT-QUIZ.md`.
 - Les fichiers `.js` et `.css` sont appelés avec un numéro `?v=` : après modification, `node outils/maj-version.js`.
 - Ajouter un comportement avant ou après une fonction du jeu : `gameHooks.before('nom', fn)` / `gameHooks.after('nom', fn)` (js/common.js) plutôt que de réenrober la fonction à la main. Une accroche qui plante est notée dans le journal sans bloquer le jeu ; une accroche « avant » qui renvoie `false` annule l'appel. Un nouveau fichier de script : l'ajouter aussi à la liste de `sw.js`.
+- Ajouter un joker : une ligne dans `JOKERS` (js/extras.js, ou `Object.assign(JOKERS, …)` comme js/specials.js), un réglage dans js/settings-ui.js (et `QUIZ_JOKERS` de js/quiz-format.js pour le prévoir dans un quiz), puis son effet. Un joker de la barre du téléphone : l'ajouter à `PHONE_JOKERS` et à `JOKER_READY` (quand il peut servir) dans js/specials.js.
 
 ### Tests
 

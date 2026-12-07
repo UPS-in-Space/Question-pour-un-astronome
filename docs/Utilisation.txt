@@ -179,12 +179,16 @@ Jouer un quiz personnalisé :
   « Voir l'écran des règles » (sous « Règles du jeu ») l'ouvre tel qu'il sera projeté. Une règle de manche trop longue
   est signalée (plus de 220 caractères, ou 120 au-delà de 6 manches : les cartes deviennent petites).
 - Jokers et spéciaux dans l'éditeur :
-  - Panneau du quiz, « Jokers et spéciaux » : nombre de 50/50 et de deuxièmes chances par équipe (ou « Réglage de
-    l'animateur »), et le résumé de ce qui est prévu.
-  - Chaque question, « Plus d'options › Spécial » : Normale, Bonus ×2 (points doublés) ou Pariée (paris ouverts
-    automatiquement). Badge ×2 / 🎲 sur la carte de la question. Une question pariée dans la première manche est
-    signalée (personne n'a encore de points à miser).
-  - Chaque manche, « Manche en duel » : Non, les 2 premiers, les 2 derniers, ou au choix de l'animateur.
+  - Panneau du quiz, « Jokers et spéciaux » : nombre de jokers par équipe pour chacun des six (50/50, deuxième
+    chance, temps, indice, vol, bouclier ; ou « Réglage de l'animateur »), le grand pari final (oui / non / réglage de
+    l'animateur), et le résumé de ce qui est prévu.
+  - Chaque question, « Plus d'options › Spécial » : Normale, Bonus ×2 (points doublés), Pariée (paris ouverts
+    automatiquement) ou Tout ou rien ×3. Badge ×2 / 🎲 / ×3 sur la carte de la question. Une question pariée dans la
+    première manche est signalée (personne n'a encore de points à miser).
+  - Chaque question, « Plus d'options › Indice » : texte (200 caractères) montré à l'équipe qui prend son joker
+    indice. Badge 💡 sur la carte.
+  - Chaque manche : « Manche en duel » (Non, les 2 premiers, les 2 derniers, ou au choix de l'animateur), « Mort
+    subite » et « Rattrapage » (cases à cocher). Duel et rattrapage à la fois : signalé, le duel l'emporte.
 - Quiz « Banc d'essai (test du jeu) » (accueil > Quiz de l'association) : une manche par type de question, avec la réponse
   écrite dans chaque question, un son et une image ; pour vérifier le jeu à la main avant une soirée.
   Les réglages du quiz (minuteurs, faux départ) sont appliqués au démarrage ; ils restent modifiables comme d'habitude.
@@ -236,16 +240,46 @@ Jokers et spéciaux (Paramètres > « Jokers et spéciaux », sur l'écran ou la
     propositions dont la bonne.
   - Joker deuxième chance : de « Désactivé » à 3 par équipe. Après une mauvaise réponse au buzzer (qualifications,
     jeu décisif), le téléphone propose « Deuxième chance » : l'équipe peut buzzer de nouveau sur la même question.
-  - Question bonus ×2, Paris, Duel : interrupteurs (activés par défaut). Désactivés, leurs boutons et touches ne font
-    plus rien et ce que le quiz avait prévu est ignoré.
+  - Joker temps (+10 s) : sur une question où chacun répond sur son téléphone, avant la fin du temps. À la fin du
+    minuteur, la question reste ouverte 10 s de plus pour cette équipe seulement (les autres sont closes).
+  - Joker indice : seulement si la question a un indice (éditeur). L'indice s'affiche en haut du téléphone ; il
+    coûte 1 point.
+  - Joker vol : quand une autre équipe vient de se tromper au buzzer et que personne n'a la main, l'équipe prend la
+    main directement, sans course au buzzer.
+  - Joker bouclier : juste après une erreur qui a coûté des points (points négatifs, tout ou rien), sur la même
+    question : l'équipe récupère ces points. Ne rembourse pas une mise perdue.
+  - Ces quatre jokers apparaissent dans une barre au-dessus des réactions du téléphone : un bouton par joker (avec le
+    nombre restant), en jaune quand il peut servir, grisé sinon ; une confirmation est demandée.
+  - Question bonus ×2, Tout ou rien ×3, Paris, Duel, Mort subite, Rattrapage : interrupteurs (activés par défaut).
+    Désactivés, leurs boutons et touches ne font plus rien et ce que le quiz avait prévu est ignoré.
+  - Grand pari final : interrupteur (désactivé par défaut). Les paris s'ouvrent tout seuls sur la dernière question
+    de la partie (bandeau « Grand pari final ») ; il faut aussi que les paris soient activés.
 - Un quiz personnalisé peut tout prévoir dans l'éditeur (voir « Éditeur de quiz ») ; l'animateur garde le dernier mot.
+
+Tout ou rien ×3 (touche X, ou télécommande > ✦ Spéciaux > « Tout ou rien sur cette question », deux appuis) :
+- Points de la question triplés, mais une mauvaise réponse coûte autant (au buzzer comme sur le téléphone ; pas de
+  perte en mode enfants). Remplace le bonus ×2 s'il était mis. Annoncé sur l'écran et les téléphones.
+- Question marquée « Tout ou rien ×3 » dans l'éditeur : activée automatiquement quand elle s'affiche.
+
+Manches spéciales (prévues dans l'éditeur, annoncées au début de la manche, rappelées par un bandeau en bas) :
+- Mort subite : une erreur et l'équipe ne joue plus jusqu'à la fin de la manche (téléphone « Éliminé de la manche »).
+- Rattrapage (au moins 3 équipes) : seule la moitié la moins bien classée au début de la manche joue ; les autres
+  regardent. La question se clôt dès que les équipes qui jouent ont répondu.
 
 Question bonus (touche B, ou télécommande > ✦ Spéciaux > « Doubler cette question ») :
 - Double les points de la question affichée (badge « Bonus ×2 »). À activer avant la réponse ; une seule question.
 - Question marquée « Bonus ×2 » dans l'éditeur : doublée automatiquement quand elle s'affiche.
 
 Réactions (Paramètres > Ambiance > « Réactions », actif par défaut) :
-- Barre d'emojis en bas des téléphones ; ils montent sur l'écran avec le nom de l'équipe (une réaction par seconde au plus).
+- Barre d'emojis en bas des téléphones ; ils montent sur l'écran avec le nom de l'équipe. Le « + » au bout de la barre
+  ouvre tous les autres emojis (fête, pouce, fusée, planète…) ; toucher ailleurs le referme.
+- Délai entre deux réactions d'une même équipe : Paramètres > Ambiance > « Délai entre deux réactions » (aucun : rafales
+  permises, 0,5 s par défaut, 1, 2 ou 5 s). Pendant ce délai, la barre du téléphone pâlit un instant. L'écran affiche
+  30 emojis au plus à la fois.
+
+Bandeau des scores (en haut de l'écran) :
+- Une équipe qui gagne des points s'illumine en vert avec un badge « +3 » qui monte ; une équipe qui en perd, en rouge
+  avec un badge « −1 » qui descend. Plusieurs changements rapprochés (points puis pari) s'additionnent dans un badge.
 
 Avatar :
 - Sur le téléphone, avant « Jouer », choisir un avatar (ou 🎲 au hasard). S'il est déjà pris, l'écran en donne un autre.

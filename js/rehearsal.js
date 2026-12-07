@@ -79,7 +79,7 @@ function rehearsalTick() {
         if (waited < 1.5) return;
     }
     if (['p1', 'p2_q', 'p3_q', 'tiebreak'].includes(currentPhase)) {
-        const free = isQuestionActive ? teams.filter(t => !t.blocked && !(t.penaltyUntil > Date.now())) : [];
+        const free = isQuestionActive ? teams.filter(t => !t.blocked && !(t.penaltyUntil > Date.now()) && (typeof inDuel !== 'function' || inDuel(t.name))) : [];
         if (free.length && waited >= 1.5) handleIncomingBuzz(free[Math.floor(Math.random() * free.length)].name, null);
         else if (!free.length && waited >= 2) currentPhase === 'p3_q' ? revealAnswerPhase3() : revealAnswer();
         return;

@@ -42,7 +42,12 @@ mon-quiz.quiz.zip
     "answerTime": 5,                   // s pour répondre après un buzz (3–30)
     "falseStart": 0,                   // 0 désactivé, 1 doux, 2 strict
     "jokerFifty": 1,                   // facultatif : jokers 50/50 par équipe (0 à 3) ; absent = réglage de l'animateur
-    "jokerSecond": 1                   // facultatif : jokers « deuxième chance » par équipe (0 à 3) ; absent = réglage de l'animateur
+    "jokerSecond": 1,                  // facultatif : jokers « deuxième chance » par équipe (0 à 3) ; absent = réglage de l'animateur
+    "jokerTime": 1,                    // facultatif : jokers « temps +10 s » (0 à 3)
+    "jokerHint": 1,                    // facultatif : jokers « indice » (0 à 3) ; servent si les questions ont un `hint`
+    "jokerSteal": 1,                   // facultatif : jokers « vol » (0 à 3)
+    "jokerShield": 1,                  // facultatif : jokers « bouclier » (0 à 3)
+    "finalBet": 1                      // facultatif : 1 = paris ouverts sur la dernière question, 0 = non ; absent = réglage de l'animateur
   },
   "rounds": [ /* manches, dans l'ordre de jeu */ ]
 }
@@ -58,6 +63,8 @@ mon-quiz.quiz.zip
   "intro": "Texte affiché avant la manche",
   "rules": "",               // règle de la manche (400 caractères au plus) ; vide = explication automatique selon le type
   "duel": "",                // "" | "top2" (les 2 premiers) | "bottom2" (les 2 derniers) | "pick" (au choix de l'animateur) : seules 2 équipes jouent
+  "sudden": false,           // mort subite : une erreur et l'équipe ne joue plus de la manche
+  "catchup": false,          // rattrapage : seule la moitié la moins bien classée joue (au moins 3 équipes ; le duel l'emporte)
   "draw": { "mode": "all", "count": 10, "order": "fixed" },
       // mode : "all" = toutes ; "random" = tirage équilibré de `count` (ignoré pour carte)
       // order : "fixed" = ordre de la liste ; "shuffle" = mélangées à chaque partie (carte : dans chaque thème)
@@ -129,7 +136,8 @@ Le **tirage équilibré** fonctionne comme dans le jeu actuel (`QuizFormat.drawQ
   "media": null,             // son ou vidéo (chemin media/…), joué sur l'écran principal ; pas pour progressive
   "tags": ["planètes", "famille"],  // mots-clés libres (12 au plus, 30 caractères chacun) : filtrer et retrouver dans l'éditeur
   "credit": "NASA/JPL",      // source ou crédit des images (200 caractères au plus), affiché en petit avec la réponse
-  "special": ""              // "" | "bonus" (points doublés) | "bet" (question pariée : les équipes misent en la voyant)
+  "special": "",             // "" | "bonus" (points doublés) | "bet" (question pariée) | "allin" (tout ou rien : ×3, une erreur coûte autant)
+  "hint": ""                 // indice (200 caractères au plus) montré à l'équipe qui prend son joker indice
 }
 ```
 
@@ -138,6 +146,9 @@ Le **tirage équilibré** fonctionne comme dans le jeu actuel (`QuizFormat.drawQ
 `special`, `duel`, `settings.jokerFifty` et `settings.jokerSecond` sont facultatifs (ajoutés en v1.3). Désactivés par
 l'animateur (Paramètres › Jokers et spéciaux), ils sont ignorés. L'ancien réglage `settings.jokers` (0 ou 1, tout ou rien)
 est encore lu : 1 = un 50/50 et une deuxième chance.
+`special: "allin"`, `hint`, `sudden`, `catchup`, `settings.jokerTime`, `jokerHint`, `jokerSteal`, `jokerShield` et
+`finalBet` sont facultatifs (ajoutés en v1.3, deuxième temps) : un lecteur plus ancien les ignore (`allin` y devient une
+question normale).
 
 - Le texte n'est jamais interprété comme du HTML : `QuizFormat.formatText()` échappe tout, puis applique le gras, l'italique et les retours à la ligne.
 - Les manches `progressive` affichent le texte brut, sans mise en forme.

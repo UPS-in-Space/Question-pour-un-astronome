@@ -7,7 +7,7 @@
 // À changer à chaque mise en ligne (commande : node outils/maj-version.js), en même temps que
 // les « ?v=… » des fichiers .html : un téléphone ou une télécommande restés ouverts avec une
 // ancienne version le voient en se connectant à l'écran, et se rechargent tout seuls.
-const APP_VERSION = '2026.12.07-0944';
+const APP_VERSION = '2026.12.07-1038';
 
 // Appelé par les téléphones et la télécommande avec la version annoncée par l'écran de jeu.
 // Recharge la page une seule fois par version (pas de boucle si l'écran est lui-même en retard).
@@ -28,6 +28,13 @@ function checkAppVersion(hostVersion) {
 }
 
 // Avatars proposés aux équipes (téléphone) et attribués à celles ajoutées à la main
+// Réactions des joueurs : les 6 premières sont dans la barre du téléphone, les autres derrière « + ».
+// Le téléphone envoie l'indice dans cette liste : ne jamais réordonner, seulement ajouter à la fin.
+const REACTION_EMOJIS = ['👏', '🔥', '😮', '😂', '🤯', '❤️',
+    '🎉', '🙌', '👍', '👎', '😱', '😭', '🤔', '😎', '🥳', '😴', '🤞', '💪', '🙏', '😅', '😬', '🤩', '😡', '🤣',
+    '💯', '⭐', '🚀', '🪐', '👽', '🌟', '☄️', '🛸', '🌙', '🔭', '🍀', '🏆', '👀', '💥', '🧠', '⏰'];
+const REACTION_QUICK = 6;
+
 const AVATARS = ['🚀', '🛸', '🪐', '☄️', '🛰️', '🔭', '👽', '🌠', '🌕', '🌌', '👩‍🚀', '🌞', '🌟', '🌍', '🔥', '🦄'];
 
 // ---------------------------------------------------------------------------

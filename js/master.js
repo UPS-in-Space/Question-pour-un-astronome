@@ -607,10 +607,10 @@ function renderSpecials(data, playing) {
     const sp = x.specials || {};
     const list = data.teamsList || [];
     const jokers = x.jokerKinds || [];
-    const anyOn = sp.bonus || sp.bets || sp.duel || jokers.length;
+    const anyOn = sp.bonus || sp.bets || sp.duel || sp.allin || jokers.length;
     const tool = document.getElementById('tool-specials');
     tool.style.display = (playing && anyOn) || x.bets || x.duel || data.bonus ? 'inline-flex' : 'none';
-    const active = (data.bonus ? 1 : 0) + (x.bets ? 1 : 0) + (x.duel ? 1 : 0);
+    const active = (data.bonus ? 1 : 0) + (x.allin ? 1 : 0) + (x.bets ? 1 : 0) + (x.duel ? 1 : 0);
     const count = document.getElementById('specials-count');
     count.hidden = !active && !x.duelPick;
     count.textContent = x.duelPick ? '!' : String(active);
@@ -620,7 +620,11 @@ function renderSpecials(data, playing) {
     const pills = [];
     if (data.bonus) pills.push('<span class="sp-pill gold">×2 Bonus</span>');
     else if (x.planned === 'bonus') pills.push('<span class="sp-pill dim">×2 prévu (désactivé)</span>');
-    if (x.bets) pills.push(`<span class="sp-pill">${x.bets.open ? `🎲 Paris ouverts · ${x.bets.count} / ${list.length}` : '🎲 Question pariée'}</span>`);
+    if (x.allin) pills.push('<span class="sp-pill alert">×3 Tout ou rien</span>');
+    else if (x.planned === 'allin' && !sp.allin) pills.push('<span class="sp-pill dim">×3 prévu (désactivé)</span>');
+    if (x.sudden) pills.push(`<span class="sp-pill">💀 Mort subite${x.eliminated && x.eliminated.length ? ' · ' + x.eliminated.length + ' éliminé' + (x.eliminated.length > 1 ? 's' : '') : ''}</span>`);
+    if (x.catchup) pills.push('<span class="sp-pill">🛟 Rattrapage</span>');
+    if (x.bets) pills.push(`<span class="sp-pill">${x.finalBet ? 'Grand pari final · ' : ''}${x.bets.open ? `🎲 Paris ouverts · ${x.bets.count} / ${list.length}` : '🎲 Question pariée'}</span>`);
     else if (x.planned === 'bet') pills.push(`<span class="sp-pill dim">🎲 Pari prévu${sp.bets ? '' : ' (désactivé)'}</span>`);
     if (x.duel) pills.push(`<span class="sp-pill">⚔ ${escapeHtml(x.duel[0])} / ${escapeHtml(x.duel[1])}</span>`);
     else if (x.duelPick) pills.push('<span class="sp-pill alert">⚔ Choisir les équipes du duel</span>');
@@ -641,6 +645,24 @@ function renderSpecials(data, playing) {
     bb.disabled = !data.canBonus && !data.bonus;
     bb.textContent = data.bonus ? 'Retirer le bonus' : 'Doubler cette question';
     bb.onclick = () => sendCmd('bonus', null, { on: !data.bonus });
+
+    // Tout ou rien ×3 (remplace le bonus ×2 s'il était mis)
+    $('sp-allin').hidden = !sp.allin && !x.allin;
+    $('sp-allin-state').textContent = x.allin ? 'Activé' : '';
+    $('sp-allin-note').textContent = x.allin ? 'Points triplés ; une erreur coûte autant.'
+        : data.canBonus ? 'Triple les points de la question affichée, mais une erreur coûte autant.' : 'Pendant une question, avant la réponse.';
+    const ab = $('sp-allin-btn');
+    ab.disabled = !data.canBonus && !x.allin;
+    ab.textContent = x.allin ? 'Retirer le tout ou rien' : 'Tout ou rien sur cette question';
+    ab.onclick = () => x.allin ? sendCmd('allin', null, { on: false })
+        : armConfirm(ab, 'Tout ou rien sur cette question', 'Confirmer : tout ou rien ×3 ?', () => sendCmd('allin', null, { on: true }));
+
+    // Mort subite, rattrapage (prévus par le quiz pour la manche)
+    const roundNotes = [];
+    if (x.sudden) roundNotes.push('💀 Mort subite : ' + (x.eliminated && x.eliminated.length ? 'éliminés : ' + x.eliminated.join(', ') : "personne n'est éliminé") + '.');
+    if (x.catchup) roundNotes.push('🛟 Rattrapage : seules ' + x.catchup.join(', ') + ' jouent.');
+    $('sp-rounds').hidden = !roundNotes.length;
+    $('sp-rounds-note').textContent = roundNotes.join(' ');
 
     // Paris
     $('sp-bets').hidden = !sp.bets && !x.bets;

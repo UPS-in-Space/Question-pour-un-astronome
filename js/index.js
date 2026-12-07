@@ -137,7 +137,7 @@ function saveGameState() {
         phase2OrderMode,
         custom: customGame ? { key: customQuizKey(customGame.quiz), order: customRoundOrder(), roundIndex: customGame.roundIndex, simList: customGame.simList, log: customGame.log, segments: customGame.segments || null, segIndex: customGame.segIndex || 0 } : null,
         settings: readSettings(),
-        extras: { stats: gameStats, bonusKey, outcome: qOutcome, outcomeKey: qOutcomeKey },
+        extras: { stats: gameStats, bonusKey, outcome: qOutcome, outcomeKey: qOutcomeKey, plus: typeof specialsPlusState === 'function' ? specialsPlusState() : null },
         sim: typeof simSaveState === 'function' ? simSaveState() : null
     });
 }
@@ -179,6 +179,7 @@ function resumeSavedGame() {
         bonusKey = s.extras.bonusKey || null;
         qOutcome = s.extras.outcome || {};
         qOutcomeKey = s.extras.outcomeKey || null;
+        if (typeof restoreSpecialsPlus === 'function') restoreSpecialsPlus(s.extras.plus);
     }
     availableEmojis = SPACE_EMOJIS.filter(e => !teams.some(t => t.emoji === e));
     QUESTIONS = s.QUESTIONS;
@@ -296,6 +297,28 @@ const header = document.getElementById('main-header');
 // ---------------------------------------------------------------------------
 // CLASSEMENT (bandeau du haut + téléphones)
 // ---------------------------------------------------------------------------
+// Animation des scores : vert qui monte quand une équipe gagne des points, rouge qui descend quand elle en perd.
+// Gardée d'un rafraîchissement à l'autre (le bandeau est redessiné souvent) jusqu'à la fin de l'animation.
+const SCORE_FX_MS = 1400;
+const shownScores = {};   // Dernier score affiché de chaque équipe
+const scoreFx = {};       // { équipe: { delta, at } }
+function scoreFxFor(team) {
+    const before = shownScores[team.name];
+    shownScores[team.name] = team.score;
+    const quiet = isRestoring || ['home', 'teams'].includes(currentScreen);
+    if (before !== undefined && before !== team.score && !quiet) {
+        const prev = scoreFx[team.name];
+        // Plusieurs changements rapprochés (points + pari…) : un seul badge avec le total
+        const delta = (prev && Date.now() - prev.at < SCORE_FX_MS && Math.sign(prev.delta) === Math.sign(team.score - before) ? prev.delta : 0) + team.score - before;
+        scoreFx[team.name] = { delta, at: Date.now() };
+    }
+    const fx = scoreFx[team.name];
+    if (!fx) return null;
+    const elapsed = Date.now() - fx.at;
+    if (elapsed >= SCORE_FX_MS) { delete scoreFx[team.name]; return null; }
+    return { delta: fx.delta, elapsed };
+}
+
 function updateScoreboard() {
     const oldPositions = {};
     Array.from(scoreboard.children).forEach(el => {
@@ -323,6 +346,18 @@ function updateScoreboard() {
 
         if (isTeamOffline(team.name)) teamDiv.classList.add('offline');
         teamDiv.innerHTML = `<span class="team-header-name" title="${escapeHtml(team.name)}">${team.emoji} ${escapeHtml(team.name)}</span> <span class="team-header-pts">${ptsLabel(team.score)}</span>`;
+        const fx = scoreFxFor(team);
+        if (fx) {
+            teamDiv.classList.add(fx.delta > 0 ? 'score-up' : 'score-down');
+            teamDiv.style.setProperty('--fx-delay', -fx.elapsed + 'ms');
+            const badge = document.createElement('span');
+            badge.className = 'score-delta';
+            badge.textContent = (fx.delta > 0 ? '+' : '−') + Math.abs(fx.delta);
+            badge.setAttribute('aria-hidden', 'true');
+            teamDiv.appendChild(badge);
+            // Fin de l'animation : l'équipe retrouve son allure normale (anneau du podium…)
+            setTimeout(() => { teamDiv.classList.remove('score-up', 'score-down'); badge.remove(); }, SCORE_FX_MS - fx.elapsed);
+        }
         scoreboard.appendChild(teamDiv);
     });
 
@@ -501,6 +536,7 @@ function startGame() {
     clearSavedGame();
     resetGameStats();
     bonusKey = null;
+    if (typeof resetSpecialsPlus === 'function') resetSpecialsPlus();
     if (customGame) applySettings(customGame.quiz.settings);
     keepScreenAwake();
     header.classList.remove('header-hidden');
@@ -530,6 +566,7 @@ function replayGame(mode) {
     clearSavedGame();
     resetGameStats();
     bonusKey = null;
+    if (typeof resetSpecialsPlus === 'function') resetSpecialsPlus();
     undoSnapshot = null;
     stopQuestionTimer();
     cancelReadingPhase();

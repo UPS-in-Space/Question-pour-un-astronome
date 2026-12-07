@@ -29,7 +29,7 @@ function onExtrasSettingsChanged() {
 // Fonctions que les téléphones doivent afficher (réactions, jokers, mots)
 function featuresMessage() {
     const s = readSettings();
-    return { type: 'features', reactions: !!s.reactions && !standActive(), jokers: Object.keys(JOKERS).some(k => jokerAllowed(k)), solo: words().one === 'joueur' };
+    return { type: 'features', reactions: !!s.reactions && !standActive(), reactionDelay: s.reactionDelay, jokers: Object.keys(JOKERS).some(k => jokerAllowed(k)), solo: words().one === 'joueur' };
 }
 
 // Appelé à la fin de chaque renderView
@@ -348,16 +348,18 @@ function showStats() {
 // ---------------------------------------------------------------------------
 // RÉACTIONS DES JOUEURS (emojis qui montent sur l'écran)
 // ---------------------------------------------------------------------------
-const REACTIONS = ['👏', '🔥', '😮', '😂', '🤯', '❤️'];
 const lastReaction = {};
+let lastReactionSound = 0;      // Son « pop » : pas plus d'un toutes les 120 ms, même en rafale
 
 function onReaction(teamName, index) {
     const s = readSettings();
     const team = getTeam(teamName);
-    const emoji = REACTIONS[Number(index)];
+    const emoji = REACTION_EMOJIS[Number(index)];
     if (!s.reactions || standActive() || !team || !emoji || pauseState) return;
     const now = Date.now();
-    if (lastReaction[teamName] && now - lastReaction[teamName] < 1200) return;   // Pas plus d'une par seconde et quelque
+    // Délai réglable (Paramètres › Ambiance), un peu de marge pour le réseau
+    const wait = s.reactionDelay ? s.reactionDelay - 150 : 0;
+    if (wait > 0 && lastReaction[teamName] && now - lastReaction[teamName] < wait) return;
     lastReaction[teamName] = now;
     const layer = document.getElementById('reactions-layer');
     if (!layer || layer.childElementCount > 30) return;
@@ -368,7 +370,7 @@ function onReaction(teamName, index) {
     el.innerHTML = `${emoji}<small>${team.emoji} ${escapeHtml(team.name)}</small>`;
     layer.appendChild(el);
     setTimeout(() => el.remove(), 3200);
-    Sfx.play('pop');
+    if (now - lastReactionSound >= 120) { lastReactionSound = now; Sfx.play('pop'); }
 }
 
 // ---------------------------------------------------------------------------

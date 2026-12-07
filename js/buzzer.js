@@ -21,11 +21,10 @@ function askDraft(value) {
 }
 
 // Fonctions activées par l'écran de jeu (réactions, jokers)
-let features = { reactions: false, jokers: false };
+let features = { reactions: false, jokers: false, reactionDelay: 500 };
 // Dernière image reçue pour une question (l'écran ne l'envoie qu'une fois par téléphone)
 let askImgCache = { ref: null, src: null };
 const AVATAR_KEY = 'qpa_avatar';
-const REACTIONS = ['👏', '🔥', '😮', '😂', '🤯', '❤️'];
 let lastReactionAt = 0;
 let lastScoreSeen = null;
 // Mode « Chacun pour soi » (quiz personnalisé) : on parle de joueur, pas d'équipe
@@ -144,28 +143,68 @@ function renderAvatarPicker() {
 }
 
 // Barre de réactions (emojis qui s'affichent sur l'écran de jeu)
+// Les 6 favorites dans la barre, toutes les autres derrière « + »
+function sendReaction(i, btn) {
+    const now = Date.now();
+    const wait = features.reactionDelay || 0;
+    if (!client || (wait && now - lastReactionAt < wait)) return;
+    lastReactionAt = now;
+    client.send({ type: 'react', e: i });
+    if (btn) { btn.classList.remove('sent'); void btn.offsetWidth; btn.classList.add('sent'); }
+    feel(10);
+    // Petit délai visible : les boutons pâlissent le temps de pouvoir réagir à nouveau
+    const bar = document.getElementById('react-bar');
+    if (bar && wait >= 400) {
+        bar.style.setProperty('--react-wait', wait + 'ms');
+        bar.classList.remove('cooling'); void bar.offsetWidth; bar.classList.add('cooling');
+        clearTimeout(sendReaction.t);
+        sendReaction.t = setTimeout(() => bar.classList.remove('cooling'), wait);
+    }
+}
+
+function reactButton(i) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'react-btn';
+    b.textContent = REACTION_EMOJIS[i];
+    b.setAttribute('aria-label', 'Réaction ' + REACTION_EMOJIS[i]);
+    b.addEventListener('click', () => sendReaction(i, b));
+    return b;
+}
+
 function renderReactionBar() {
     const bar = document.getElementById('react-bar');
     if (!bar) return;
     bar.innerHTML = '';
-    REACTIONS.forEach((e, i) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'react-btn';
-        b.textContent = e;
-        b.setAttribute('aria-label', 'Réaction ' + e);
-        b.addEventListener('click', () => {
-            const now = Date.now();
-            if (!client || now - lastReactionAt < 1500) return;
-            lastReactionAt = now;
-            client.send({ type: 'react', e: i });
-            b.classList.remove('sent'); void b.offsetWidth; b.classList.add('sent');
-            feel(10);
-        });
-        bar.appendChild(b);
+    for (let i = 0; i < REACTION_QUICK; i++) bar.appendChild(reactButton(i));
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'react-btn react-more';
+    more.textContent = '+';
+    more.setAttribute('aria-label', 'Plus de réactions');
+    more.setAttribute('aria-expanded', 'false');
+    const panel = document.createElement('div');
+    panel.className = 'react-panel';
+    panel.hidden = true;
+    for (let i = REACTION_QUICK; i < REACTION_EMOJIS.length; i++) panel.appendChild(reactButton(i));
+    more.addEventListener('click', e => {
+        e.stopPropagation();
+        panel.hidden = !panel.hidden;
+        more.setAttribute('aria-expanded', String(!panel.hidden));
+        more.classList.toggle('open', !panel.hidden);
     });
+    bar.appendChild(more);
+    bar.appendChild(panel);
     updateReactionBar();
 }
+// Toucher ailleurs ferme la liste des réactions
+document.addEventListener('click', e => {
+    const panel = document.querySelector('.react-panel');
+    if (!panel || panel.hidden || e.target.closest('.react-bar')) return;
+    panel.hidden = true;
+    const more = document.querySelector('.react-more');
+    if (more) { more.classList.remove('open'); more.setAttribute('aria-expanded', 'false'); }
+});
 
 // Pari : l'équipe choisit sa mise avant la question (bonne réponse + mise, mauvaise − mise)
 function renderBet(data) {
@@ -209,6 +248,9 @@ function showBetNote(text) {
 function updateReactionBar() {
     const bar = document.getElementById('react-bar');
     if (bar) bar.hidden = !features.reactions || !joined;
+    const panel = document.querySelector('.react-panel');
+    if (panel && (!features.reactions || !joined)) panel.hidden = true;
+    if (!joined) { const jb = document.getElementById('joker-bar'); if (jb) jb.remove(); }
 }
 
 function useJoker(kind) {
@@ -219,6 +261,44 @@ function useJoker(kind) {
         document.querySelectorAll('.joker-btn').forEach(b => { b.disabled = true; });
         feel([20, 40, 20]);
     }
+}
+
+// Jokers temps, indice, vol, bouclier : une barre de boutons, actifs seulement quand le joker sert
+const JOKER_CONFIRM = {
+    time: '10 secondes de plus pour répondre à cette question',
+    hint: "afficher l'indice (coûte 1 point)",
+    steal: 'prendre la main sans buzzer',
+    shield: 'récupérer les points perdus'
+};
+let jokerBarKey = '';
+function renderJokerBar(data) {
+    const offers = Array.isArray(data.offers) ? data.offers.filter(o => o && o.left > 0 && JOKER_CONFIRM[o.kind]) : [];
+    let bar = document.getElementById('joker-bar');
+    const key = JSON.stringify([offers, data.shieldPts || 0]);
+    if (!offers.length) { if (bar) bar.remove(); jokerBarKey = ''; }
+    else if (key !== jokerBarKey || !bar) {
+        jokerBarKey = key;
+        if (!bar) { bar = document.createElement('div'); bar.id = 'joker-bar'; bar.className = 'joker-bar'; document.body.appendChild(bar); }
+        bar.innerHTML = '';
+        offers.forEach(o => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'joker-chip' + (o.ready ? ' ready' : '');
+            b.disabled = !o.ready;
+            b.dataset.kind = o.kind;
+            const label = o.kind === 'shield' && o.ready && data.shieldPts ? `${o.label} +${data.shieldPts}` : o.label;
+            b.textContent = `${o.icon} ${label}${o.left > 1 ? ' ×' + o.left : ''}`;
+            b.addEventListener('click', () => {
+                if (confirm(`Joker ${o.label} : ${JOKER_CONFIRM[o.kind]} ? (${o.left > 1 ? `il vous en reste ${o.left}` : 'votre dernier'})`)) useJoker(o.kind);
+            });
+            bar.appendChild(b);
+        });
+    }
+    let box = document.getElementById('hint-box');
+    if (typeof data.hint === 'string' && data.hint) {
+        if (!box) { box = document.createElement('div'); box.id = 'hint-box'; box.className = 'hint-box'; document.body.appendChild(box); }
+        box.textContent = '💡 ' + data.hint;
+    } else if (box) box.remove();
 }
 
 function setSecondChance(on) {
@@ -359,12 +439,15 @@ function handleData(data) {
         renderThemeChoice(data);
     }
     else if (data.type === 'features') {
-        features = { reactions: !!data.reactions, jokers: !!data.jokers };
+        features = { reactions: !!data.reactions, jokers: !!data.jokers, reactionDelay: Number.isFinite(data.reactionDelay) ? data.reactionDelay : 1200 };
         document.body.classList.toggle('kids', !!data.kids);
         updateReactionBar();
     }
     else if (data.type === 'bet') {
         renderBet(data);
+    }
+    else if (data.type === 'jokers') {
+        renderJokerBar(data);
     }
     else if (data.type === 'recap') {
         renderRecap(Array.isArray(data.items) ? data.items : []);
@@ -677,7 +760,7 @@ function renderAsk(data) {
     askState.sending = false;
     clearTimeout(askState.sendTimer);
 
-    document.getElementById('ask-kind').textContent = (data.label || ASK_KINDS[data.kind] || 'Question') + (myTeamName ? ' · ' + myTeamName : '');
+    document.getElementById('ask-kind').textContent = (data.allin ? 'Tout ou rien ×3 · ' : '') + (data.label || ASK_KINDS[data.kind] || 'Question') + (myTeamName ? ' · ' + myTeamName : '');
     document.getElementById('ask-question').textContent = typeof data.question === 'string' ? data.question : '';
     const body = document.getElementById('ask-body');
     body.innerHTML = '';
@@ -1071,7 +1154,7 @@ function renderAskResult(data) {
     const pts = Number(data.points) || 0;
     body.className = 'ask-body ask-done ask-result ' + (pts > 0 ? 'good' : 'bad');
     body.append(askEl('div', 'ask-check', pts > 0 ? '✓' : '✗'));
-    body.append(askEl('strong', null, pts > 0 ? '+' + pts + ' pt' + (pts > 1 ? 's' : '') : (data.answered ? 'Raté !' : 'Pas de réponse')));
+    body.append(askEl('strong', null, pts > 0 ? '+' + pts + ' pt' + (pts > 1 ? 's' : '') : pts < 0 ? '−' + (-pts) + ' pt' + (pts < -1 ? 's' : '') + ' (tout ou rien)' : (data.answered ? 'Raté !' : 'Pas de réponse')));
     if (data.mine) body.append(askEl('span', 'ask-mine', 'Votre réponse : ' + data.mine));
     if (data.answer) body.append(askEl('span', 'ask-answer', 'Réponse : ' + data.answer));
     addPhoneHistory({ key: data.qid, q: document.getElementById('ask-question').textContent || 'Question', mine: data.mine || '', answer: data.answer || '', points: pts });
