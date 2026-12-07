@@ -49,8 +49,9 @@ await h.page.click('#settings-body [data-key=stand] .switch');
 check(await h.page.evaluate(()=>settingsValues.stand===0&&!!document.querySelector('#settings-body [data-key=stand] .arming')),'stand mode needs a second tap (armed, not applied)');
 await sleep(4300);
 check(await h.page.evaluate(()=>settingsValues.stand===0&&!document.querySelector('#settings-body [data-key=stand] .arming')),'arming expires after 4 s');
-await h.page.click('#settings-body [data-key=jokers] .switch');
-check(await h.page.evaluate(()=>settingsValues.jokers===1),'jokers enabled');
+await h.page.click('#settings-body [data-key=jokerSecond] .step-btn >> nth=1');
+await h.page.click('#settings-body [data-key=jokerFifty] .step-btn >> nth=1');
+check(await h.page.evaluate(()=>settingsValues.jokerSecond===1&&settingsValues.jokerFifty===1),'jokers enabled one by one');
 await h.page.click('#settings-body [data-key=sound] .switch');
 await h.page.keyboard.press('Escape');
 check(await h.page.evaluate(()=>!isSettingsOpen()),'Escape closes settings');
@@ -67,10 +68,16 @@ await h.page.evaluate(()=>{toggleSettings(false);startPhase1();});
 // --- Bonus ×2
 await waitFor(()=>h.page.evaluate(()=>currentScreen==='p1'&&isQuestionActive));
 const basePts=await h.page.evaluate(()=>QUESTIONS.phase1[0].pts);
-await m.page.click('#tool-bonus');
+await m.page.click('#tool-specials');
+check(await waitFor(()=>m.page.isVisible('#sp-bonus-btn')),'remote: specials panel with bonus');
+await m.page.click('#sp-bonus-btn');
 check(await waitFor(()=>h.page.evaluate(()=>isBonusQuestion())),'bonus toggled from master');
 check(await h.page.evaluate(p=>getCurrentQuestionPoints()===2*p&&document.querySelector('.pts-badge').textContent.includes('×2'),basePts),'bonus doubles points and shows badge');
-check(await waitFor(()=>m.page.evaluate(()=>document.getElementById('tool-bonus').classList.contains('active'))),'master shows bonus active');
+check(await waitFor(()=>m.page.evaluate(()=>document.getElementById('tool-specials').classList.contains('active')&&/×2/.test(document.getElementById('specials-strip').textContent))),'master shows bonus active');
+// Double appui (commande « on: true » renvoyée) : le bonus reste actif
+await m.page.evaluate(()=>sendCmd('bonus',null,{on:true}));await sleep(300);
+check(await h.page.evaluate(()=>isBonusQuestion()),'repeated bonus command does not toggle it off');
+await m.page.evaluate(()=>closeOverlay('specials-overlay'));
 
 // --- Joker deuxième chance
 await a.page.dispatchEvent('#big-buzzer','mousedown');
@@ -79,7 +86,7 @@ await m.page.click('#buzz-overlay .btn-ko');
 check(await waitFor(()=>a.page.isVisible('#btn-joker-second')),'second-chance joker offered to the team that missed');
 check(!(await b.page.isVisible('#btn-joker-second')),'other team has no joker button');
 await a.page.click('#btn-joker-second');
-check(await waitFor(()=>h.page.evaluate(()=>!getTeam('Alpha').blocked&&getTeam('Alpha').jokers.second===0)),'second chance unblocks the team (once)');
+check(await waitFor(()=>h.page.evaluate(()=>!getTeam('Alpha').blocked&&jokerLeft(getTeam('Alpha'),'second')===0)),'second chance unblocks the team (once)');
 check(await waitFor(async()=>(await a.page.getAttribute('#big-buzzer','class'))==='buzzer-ready'),'phone buzzer ready again');
 await a.page.dispatchEvent('#big-buzzer','mousedown');
 await waitFor(()=>h.page.evaluate(()=>currentBuzzedTeam==='Alpha'));

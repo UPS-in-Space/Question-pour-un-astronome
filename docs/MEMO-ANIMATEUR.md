@@ -22,7 +22,8 @@
 | Ajouter ou retirer un point à la main | Télécommande : liste des scores, boutons **+1 / −1** |
 | Le son ou la vidéo ne se lance pas | Touche **L**, ou cliquer sur **▶ Lire** à l'écran |
 | Pause, entracte | Touche **E** (le minuteur s'arrête) |
-| Question bonus ×2 | Touche **B** avant la question |
+| Question bonus ×2 | Touche **B** avant la question, ou télécommande **✦ Spéciaux** |
+| Paris, duel | Touches **J** / **D**, ou télécommande **✦ Spéciaux** (les actions qui annulent demandent un second appui) |
 
 **Raccourcis :** `S` paramètres · `T` pause du minuteur · `O` ouvrir les buzzers · `M` son · `P` code télécommande · `Espace` dévoiler (jeu décisif).
 

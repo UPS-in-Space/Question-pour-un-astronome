@@ -40,7 +40,9 @@ mon-quiz.quiz.zip
     "timer": 20,                       // s pour buzzer (0 = sans limite)
     "stealTimer": 10,                  // s pour voler (0 = sans limite)
     "answerTime": 5,                   // s pour répondre après un buzz (3–30)
-    "falseStart": 0                    // 0 désactivé, 1 doux, 2 strict
+    "falseStart": 0,                   // 0 désactivé, 1 doux, 2 strict
+    "jokerFifty": 1,                   // facultatif : jokers 50/50 par équipe (0 à 3) ; absent = réglage de l'animateur
+    "jokerSecond": 1                   // facultatif : jokers « deuxième chance » par équipe (0 à 3) ; absent = réglage de l'animateur
   },
   "rounds": [ /* manches, dans l'ordre de jeu */ ]
 }
@@ -55,6 +57,7 @@ mon-quiz.quiz.zip
   "title": "Qualifications",
   "intro": "Texte affiché avant la manche",
   "rules": "",               // règle de la manche (400 caractères au plus) ; vide = explication automatique selon le type
+  "duel": "",                // "" | "top2" (les 2 premiers) | "bottom2" (les 2 derniers) | "pick" (au choix de l'animateur) : seules 2 équipes jouent
   "draw": { "mode": "all", "count": 10, "order": "fixed" },
       // mode : "all" = toutes ; "random" = tirage équilibré de `count` (ignoré pour carte)
       // order : "fixed" = ordre de la liste ; "shuffle" = mélangées à chaque partie (carte : dans chaque thème)
@@ -125,12 +128,16 @@ Le **tirage équilibré** fonctionne comme dans le jeu actuel (`QuizFormat.drawQ
   "imgAnswer": null,         // image montrée avec la réponse
   "media": null,             // son ou vidéo (chemin media/…), joué sur l'écran principal ; pas pour progressive
   "tags": ["planètes", "famille"],  // mots-clés libres (12 au plus, 30 caractères chacun) : filtrer et retrouver dans l'éditeur
-  "credit": "NASA/JPL"       // source ou crédit des images (200 caractères au plus), affiché en petit avec la réponse
+  "credit": "NASA/JPL",      // source ou crédit des images (200 caractères au plus), affiché en petit avec la réponse
+  "special": ""              // "" | "bonus" (points doublés) | "bet" (question pariée : les équipes misent en la voyant)
 }
 ```
 
 `meta.rules` et la `rules` d'une manche sont facultatifs (ajoutés en v1.1, `**gras**` et `*italique*` possibles).
 `tags` et `credit` sont facultatifs (ajoutés en v1.1) : un quiz plus ancien reste valide, un lecteur plus ancien les ignore.
+`special`, `duel`, `settings.jokerFifty` et `settings.jokerSecond` sont facultatifs (ajoutés en v1.3). Désactivés par
+l'animateur (Paramètres › Jokers et spéciaux), ils sont ignorés. L'ancien réglage `settings.jokers` (0 ou 1, tout ou rien)
+est encore lu : 1 = un 50/50 et une deuxième chance.
 
 - Le texte n'est jamais interprété comme du HTML : `QuizFormat.formatText()` échappe tout, puis applique le gras, l'italique et les retours à la ligne.
 - Les manches `progressive` affichent le texte brut, sans mise en forme.

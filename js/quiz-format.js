@@ -115,6 +115,9 @@
     // Types de question possibles dans une manche mixte (pas « À la carte » ni « Texte progressif »)
     const MIX_TYPES = ['buzzer', 'reveal', 'qcm', 'truefalse', 'estimate', 'image', 'order', 'match', 'text', 'intrus', 'timeline', 'rafale'];
     const REVEAL_MODES = { blur: 'Flou', zoom: 'Zoom' };
+    // Spéciaux prévus dans le quiz : question bonus ou pariée, manche en duel
+    const QUESTION_SPECIALS = { '': 'Normale', bonus: 'Bonus ×2', bet: 'Pariée' };
+    const DUEL_MODES = { '': 'Non', top2: 'Les 2 premiers', bottom2: 'Les 2 derniers', pick: "Au choix de l'animateur" };
     const TYPE_KEYS = Object.keys(TYPES);
 
     // Ordre de choix des thèmes (manche À la carte)
@@ -193,6 +196,7 @@
             title: TYPES[type].label,
             intro: '',
             rules: '',
+            duel: '',
             draw: { mode: 'all', count: 10, order: 'fixed' },
             settings: defaultRoundSettings(type)
         };
@@ -209,7 +213,7 @@
     function newQuestion(type, inMixed) {
         // `notes` : notes privées de l'animateur (télécommande seulement)
         // `tags` : mots-clés libres (filtrer, retrouver) ; `credit` : source / crédit des images
-        const q = { id: uid('q'), q: '', a: '', d: '', notes: '', difficulty: 1, points: null, img: null, imgAnswer: null, media: null, tags: [], credit: '' };
+        const q = { id: uid('q'), q: '', a: '', d: '', notes: '', difficulty: 1, points: null, img: null, imgAnswer: null, media: null, tags: [], credit: '', special: '' };
         if (inMixed) q.type = MIX_TYPES.includes(type) ? type : 'buzzer';
         switch (type) {
             case 'qcm':
@@ -299,6 +303,12 @@
         s.stealTimer = clampInt(s.stealTimer, 0, 120, 10);
         s.answerTime = clampInt(s.answerTime, 3, 30, 5);
         s.falseStart = clampInt(s.falseStart, 0, 2, 0);
+        // Jokers par équipe : absent = laissé au réglage de l'animateur
+        ['jokerFifty', 'jokerSecond'].forEach(k => {
+            if (s[k] == null || s[k] === '') delete s[k];
+            else s[k] = clampInt(s[k], 0, 3, 0);
+        });
+        delete s.jokers;
         quiz.settings = s;
 
         quiz.rounds = Array.isArray(raw.rounds) ? raw.rounds.filter(isPlainObject).map(normalizeRound) : [];
@@ -314,6 +324,7 @@
         r.title = str(raw.title);
         r.intro = str(raw.intro);
         r.rules = str(raw.rules).slice(0, 400);
+        r.duel = DUEL_MODES[raw.duel] && raw.duel ? raw.duel : '';
         r.draw = Object.assign(base.draw, isPlainObject(raw.draw) ? raw.draw : {});
         r.draw.mode = r.draw.mode === 'random' ? 'random' : 'all';
         r.draw.count = clampInt(r.draw.count, 1, 500, 10);
@@ -366,6 +377,7 @@
         q.media = cleanMediaPath(raw.media);
         q.tags = (Array.isArray(raw.tags) ? raw.tags : []).map(str).map(t => t.trim().slice(0, 30)).filter(Boolean).slice(0, 12);
         q.credit = str(raw.credit).slice(0, 200);
+        q.special = QUESTION_SPECIALS[raw.special] !== undefined ? raw.special || '' : '';
         delete q.pts;
         if ('duration' in base) q.duration = (raw.duration == null || raw.duration === '') ? null : clampInt(raw.duration, 3, 300, null);
 
@@ -708,6 +720,7 @@
             const questions = roundQuestions(round);
             if (!round.title.trim()) add('warning', `${name} : pas de titre.`, where);
             // Règle trop longue : la carte de la manche devient illisible sur l'écran des règles (plus encore avec beaucoup de manches)
+            if (ri === 0 && questions.some(q => q.special === 'bet')) add('warning', `${name} : question pariée dans la première manche ; les équipes n'ont encore aucun point à miser.`, where);
             const ruleMax = quiz.rounds.length > 6 ? 120 : 220;
             if (round.rules && round.rules.trim().length > ruleMax) add('warning', `${name} : règle longue (${round.rules.trim().length} caractères) ; au-delà de ${ruleMax}, elle risque d'être illisible sur l'écran des règles.`, where);
 
@@ -1019,7 +1032,7 @@
     }
 
     window.QuizFormat = {
-        FORMAT, VERSION, TYPES, TYPE_KEYS, MIX_TYPES, DIFFICULTY_LABELS, ORDER_MODES, PHONE_QUALITY, IMAGE_TYPES, MEDIA_TYPES, REVEAL_MODES,
+        FORMAT, VERSION, TYPES, TYPE_KEYS, MIX_TYPES, DIFFICULTY_LABELS, ORDER_MODES, PHONE_QUALITY, IMAGE_TYPES, MEDIA_TYPES, REVEAL_MODES, QUESTION_SPECIALS, DUEL_MODES,
         uid, clone, extOf, cleanPath, cleanMediaPath, isMediaPath,
         normalizeAnswer, textAnswerMatches, sequenceScore,
         newQuiz, newRound, newTheme, newQuestion,

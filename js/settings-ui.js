@@ -33,12 +33,26 @@ const SETTINGS_SCHEMA = [
               hint: "Les buzzers s'ouvrent après le temps de lecture de la question. Doux : 2 s de pénalité. Strict : bloqué pour la question." },
             { key: 'negative', label: 'Mauvaise réponse au buzzer', type: 'choice', def: 0, options: [[0, 'Sans pénalité'], [1, '−1 point'], [2, '− les points']],
               hint: "Points retirés à l'équipe qui se trompe (pas au départage). Un quiz personnalisé peut le régler manche par manche." },
-            { key: 'jokers', label: 'Jokers', type: 'toggle', def: 0,
-              hint: "Chaque équipe a un 50/50 (QCM) et une deuxième chance (après une erreur au buzzer), à utiliser depuis son téléphone." },
             { key: 'kids', label: 'Version enfants', type: 'toggle', def: 0,
               hint: 'Minuteurs 50 % plus longs, jamais de points négatifs, textes plus gros sur les téléphones.' },
             { key: 'noRepeat', label: 'Éviter les questions déjà jouées', type: 'toggle', def: 0,
               hint: "Avec le même public : les questions déjà posées sur cet ordinateur sont tirées en dernier (Historique › « Nouveau public » pour repartir de zéro)." }
+        ]
+    },
+    {
+        id: 'specials', title: 'Jokers et spéciaux',
+        note: "Un à un. Un quiz personnalisé peut les prévoir (éditeur) ; désactiver ici l'emporte sur le quiz.",
+        items: [
+            { key: 'jokerFifty', label: 'Joker 50/50', type: 'stepper', min: 0, max: 3, def: 0, unit: 'par équipe', zero: 'Désactivé',
+              hint: "Sur un QCM, depuis le téléphone : il ne reste que deux propositions dont la bonne." },
+            { key: 'jokerSecond', label: 'Joker deuxième chance', type: 'stepper', min: 0, max: 3, def: 0, unit: 'par équipe', zero: 'Désactivé',
+              hint: "Après une erreur au buzzer, depuis le téléphone : l'équipe peut buzzer de nouveau sur la même question." },
+            { key: 'specialBonus', label: 'Question bonus ×2', type: 'toggle', def: 1,
+              hint: "L'animateur double les points d'une question (touche B, télécommande › Spéciaux)." },
+            { key: 'specialBets', label: 'Paris', type: 'toggle', def: 1,
+              hint: "Les équipes misent une partie de leurs points sur une question (touche J, télécommande › Spéciaux)." },
+            { key: 'specialDuel', label: 'Duel', type: 'toggle', def: 1,
+              hint: "Seules deux équipes jouent, les autres regardent (touche D, télécommande › Spéciaux)." }
         ]
     },
     {

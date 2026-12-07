@@ -658,3 +658,6 @@ html.ed-light .seg-btn.on { background: #191631; color: #FAF0C9; }
 .pv-axis b { position: absolute; top: -2.2rem; transform: translateX(-50%); background: var(--sun); color: var(--navy); border-radius: var(--pill); padding: 0.1em 0.6em; }
 
 .moon-result { font-size: 1.15rem; font-weight: 700; color: var(--sun, #FFDE3B); min-height: 1.5em; }
+
+/* Spéciaux prévus (question bonus ×2, pariée) */
+.badge-special { background: rgba(255, 222, 59, 0.18); color: var(--sun, #FFDE3B); }

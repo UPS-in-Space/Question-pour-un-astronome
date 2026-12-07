@@ -420,6 +420,19 @@ function quizViewHtml() {
             </div>
         </section>
 
+        <section class="panel">
+            <div class="panel-head"><span class="eyebrow">Jokers et spéciaux</span><h2>Bonus de la partie</h2></div>
+            <p class="hint">Jokers : chaque ${words().one} les utilise depuis son téléphone. « Réglage de l'animateur » : décidé le soir dans les Paramètres.</p>
+            <div class="form-grid cols-4">
+                ${[['jokerFifty', 'Joker 50/50 (QCM)'], ['jokerSecond', 'Joker deuxième chance']].map(([k, l]) => `
+                <label class="f"><span class="f-label">${l}</span>
+                    <select class="input" ${bind('quiz', '', 'settings.' + k, 'intnull')}>
+                        ${[['', "Réglage de l'animateur"], ['0', 'Désactivé'], ['1', '1 par ' + words().one], ['2', '2 par ' + words().one], ['3', '3 par ' + words().one]].map(([v, t]) => `<option value="${v}" ${String(s[k] == null ? '' : s[k]) === v ? 'selected' : ''}>${t}</option>`).join('')}
+                    </select></label>`).join('')}
+            </div>
+            <p class="hint">${specialsSummary(quiz)}</p>
+        </section>
+
         ${empty ? '' : `
         <section class="panel">
             <div class="panel-head"><span class="eyebrow">Déroulé</span><h2>${plural(quiz.rounds.length, 'manche')}</h2></div>
@@ -427,6 +440,16 @@ function quizViewHtml() {
             <button class="btn btn-secondary btn-sm" data-act="add-round">${ICON.plus} Ajouter une manche</button>
         </section>`}
     `;
+}
+
+// Spéciaux prévus dans le quiz (questions bonus ou pariées, manches en duel)
+function specialsSummary(quiz) {
+    const qs = quiz.rounds.flatMap(r => QF.roundQuestions(r));
+    const bonus = qs.filter(q => q.special === 'bonus').length, bet = qs.filter(q => q.special === 'bet').length;
+    const duels = quiz.rounds.filter(r => r.duel).length;
+    const n = (k, one, many) => k ? `${k} ${k > 1 ? many : one}` : '';
+    const parts = [n(bonus, 'question bonus ×2', 'questions bonus ×2'), n(bet, 'question pariée', 'questions pariées'), n(duels, 'manche en duel', 'manches en duel')].filter(Boolean);
+    return (parts.length ? 'Prévu : ' + parts.join(', ') + '. ' : '') + "Bonus ×2 et pari : dans chaque question (« Plus d'options › Spécial »). Duel : dans chaque manche. Désactivés dans les Paramètres le soir, ils sont ignorés.";
 }
 
 // --- Vue d'une manche
@@ -512,6 +535,12 @@ function roundViewHtml(round) {
             <label class="f check"><input type="checkbox" ${bind('round', round.id, 'settings.shuffleChoices', 'bool')} ${st.shuffleChoices ? 'checked' : ''}>
                 <span><b>Mélanger les propositions</b><small class="hint">L'ordre A, B, C, D change à chaque partie</small></span></label>`;
     }
+    settings += `
+            <div class="f f-wide"><span class="f-label">⚔ Manche en duel</span>
+                <div class="seg">
+                    ${Object.entries(QF.DUEL_MODES).map(([k, l]) => segBtn('round', round.id, 'duel', k, l, round.duel || '', 'str', 'main')).join('')}
+                </div>
+                <small class="hint">${round.duel ? `Seules deux ${w.many} jouent cette manche, les autres regardent (classement au début de la manche ; il faut au moins 3 ${w.many}).` : `Toutes les ${w.many} jouent.`}</small></div>`;
 
     let list;
     if (round.themes) {
@@ -598,6 +627,8 @@ function cardHeadInner(q, i, round) {
     const badges = [];
     if (q.img && round.type !== 'image') badges.push('<span class="badge">Image</span>');
     if (q.media) badges.push(`<span class="badge">${/\.(mp4|webm|m4v)$/i.test(q.media) ? 'Vidéo' : 'Son'}</span>`);
+    if (q.special === 'bonus') badges.push('<span class="badge badge-special">×2</span>');
+    if (q.special === 'bet') badges.push('<span class="badge badge-special">🎲 Pariée</span>');
     if (round.type === 'image') badges.push(`<span class="badge">${q.variant === 'pin' ? 'Épingle' : `Grille ${q.grid.rows}×${q.grid.cols}`}</span>`);
     (q.tags || []).slice(0, 3).forEach(t => badges.push(`<span class="badge badge-tag">#${esc(t)}</span>`));
     if (iss.errors) badges.push(`<span class="badge badge-error">${plural(iss.errors, 'erreur')}</span>`);
@@ -714,7 +745,12 @@ function questionFormHtml(q, round) {
             <small class="hint">Sert au tirage équilibré${round.themes ? '' : ' et aux points'}.</small></div>
         <label class="f"><span class="f-label">Points libres <span class="muted">(facultatif)</span></span>
             <input class="input" type="number" min="0" max="1000" ${B('points', 'intnull', type === 'image' ? 'data-refresh="card"' : 'data-refresh="head"')} value="${valueAttr(q.points)}" placeholder="= ${q.difficulty} (difficulté)">
-            <small class="hint">Remplace la difficulté pour le score.</small></label>`);
+            <small class="hint">Remplace la difficulté pour le score.</small></label>
+        <div class="f"><span class="f-label">Spécial</span>
+            <div class="seg">
+                ${Object.entries(QF.QUESTION_SPECIALS).map(([k, l]) => segBtn('question', q.id, 'special', k, l, q.special || '', 'str')).join('')}
+            </div>
+            <small class="hint">${q.special === 'bonus' ? "Points doublés, annoncé à l'écran." : q.special === 'bet' ? 'Les équipes misent une partie de leurs points en voyant la question.' : 'Bonus ×2 ou pari, déclenchés automatiquement.'}</small></div>`);
 
     if (t.perQuestionTime) {
         parts.push(`
@@ -743,7 +779,7 @@ function questionFormHtml(q, round) {
 
     // Image à placer ou à dévoiler : elle fait partie de l'essentiel
     if (type === 'reveal') essentials.push(parts.splice(parts.findIndex(x => x.includes('Image à dévoiler')), 1)[0]);
-    const filled = !!(q.d || q.notes || q.points != null || q.duration != null || (q.img && type !== 'reveal') || q.imgAnswer || q.media || (q.tags && q.tags.length) || q.credit);
+    const filled = !!(q.d || q.notes || q.points != null || q.duration != null || (q.img && type !== 'reveal') || q.imgAnswer || q.media || (q.tags && q.tags.length) || q.credit || q.special);
     const issues = questionIssues(q, round);
     const hiddenIssue = issues.some(i => ['img', 'imgAnswer', 'media', 'points'].includes(i.field) && !(type === 'reveal' && i.field === 'img'));
 
@@ -752,7 +788,7 @@ function questionFormHtml(q, round) {
         ${typeSwitch}
         <div class="form-grid">${essentials.join('')}</div>
         <details class="more-opts" ${filled || hiddenIssue ? 'open' : ''}>
-            <summary>Plus d'options <span class="muted">(explication, notes, difficulté, points, images, son, tags)</span></summary>
+            <summary>Plus d'options <span class="muted">(explication, notes, difficulté, points, bonus ×2 ou pari, images, son, tags)</span></summary>
             <div class="form-grid">${parts.join('')}</div>
         </details>
         <p class="hint who-hint">${t.buzzer ? `Le premier ${w.one === 'équipe' ? 'qui buzze' : 'joueur qui buzze'} répond à l'oral, le maître du jeu valide.` : `${w.each[0].toUpperCase() + w.each.slice(1)} répond sur son téléphone.`}</p>`;

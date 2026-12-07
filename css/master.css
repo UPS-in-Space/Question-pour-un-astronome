@@ -271,9 +271,32 @@ body.read-only .m-phase::after { content: 'Lecture seule'; margin-left: 0.5rem; 
 
 /* ---------- Paris, duel, données */
 .net-stats { text-align: center; font-size: 0.8rem; color: var(--muted, #A3A2C4); margin-top: 6px; }
-.duel-pick { margin-top: 14px; border-top: 1px solid rgba(255,255,255,.12); padding-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
-.duel-pick h3 { width: 100%; margin: 0 0 4px; font-size: 1rem; }
-.duel-pick .btn.active { background: var(--sun, #FFDE3B); color: var(--navy, #191631); }
+/* Spéciaux : bande d'état, bouton, panneau */
+.specials-strip { display: flex; flex-wrap: wrap; gap: 0.4rem; justify-content: center; margin: 0.4rem 1rem 0; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; }
+.specials-strip[hidden] { display: none; }
+.sp-pill { padding: 0.35em 0.8em; border-radius: var(--pill); background: var(--surface-2); color: var(--cream); font-weight: 700; font-size: 0.85rem; box-shadow: inset 0 0 0 1px var(--line); }
+.sp-pill.gold { background: var(--sun); color: var(--navy); box-shadow: none; }
+.sp-pill.dim { opacity: 0.6; font-weight: 600; }
+.sp-pill.alert { background: var(--ko); color: #3A1310; animation: spPulse 1.4s ease-in-out infinite; }
+@keyframes spPulse { 50% { opacity: 0.65; } }
+.tool-specials { display: inline-flex; align-items: center; gap: 0.45em; }
+.tool-count { min-width: 1.4em; padding: 0.15em 0.35em; border-radius: var(--pill); background: var(--navy); color: var(--sun); font-size: 0.75rem; text-align: center; }
+.tool-count[hidden] { display: none; }
+#specials-overlay .sheet { overflow-y: auto; overscroll-behavior: contain; }
+.sp-card { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.9rem; border-radius: var(--radius); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.sp-card[hidden], .sp-card [hidden] { display: none !important; }
+.sp-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
+.sp-head h3 { margin: 0; font-size: 1.05rem; }
+.sp-state { font-size: 0.8rem; font-weight: 700; color: var(--sun); }
+.sp-note { margin: 0; color: var(--muted); font-size: 0.88rem; line-height: 1.35; }
+.sp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
+.sp-list li { display: flex; justify-content: space-between; gap: 0.6rem; font-size: 0.92rem; }
+.sp-list em { font-style: normal; font-weight: 600; margin-left: 0.4rem; white-space: nowrap; }
+.sp-list em.used { opacity: 0.4; text-decoration: line-through; }
+.sp-pick { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.sp-pick .btn.active { background: var(--sun); color: var(--navy); }
+.sp-danger { color: var(--ko); box-shadow: inset 0 0 0 1px var(--ko); }
+.sp-danger.arming, #specials-overlay .arming { background: var(--ko); color: #3A1310; }
 
 /* ---------- Action principale, zone « Attention », retour des commandes, bande des équipes */
 .btn-xl { font-size: 1.25rem; padding: 1.15em 1em; min-height: 64px; }
@@ -304,3 +327,6 @@ body.read-only .m-phase::after { content: 'Lecture seule'; margin-left: 0.5rem; 
     .team-strip { flex-wrap: wrap; overflow: visible; }
 }
 @media (prefers-reduced-motion: reduce) { .cmd-feedback { transition: none; } }
+
+/* Lecture seule : on voit les spéciaux en cours sans pouvoir les changer */
+body.read-only .specials-strip { pointer-events: none; }

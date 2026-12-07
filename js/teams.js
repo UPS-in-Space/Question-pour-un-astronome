@@ -5,8 +5,8 @@ let teams = [];
 
 const TEAM_NAME_MAX_LENGTH = 15;
 
-// Jokers de départ de chaque équipe (option « Jokers » des paramètres)
-function freshJokers() { return { fifty: 1, second: 1 }; }
+// Jokers déjà utilisés par une équipe (le nombre permis vient des paramètres : js/extras.js)
+function freshJokers() { return {}; }
 
 // playerId : identifiant unique du téléphone de l'équipe (null si ajoutée à la main)
 // wantedEmoji : avatar choisi sur le téléphone (gardé s'il n'est pas déjà pris)
@@ -33,7 +33,7 @@ function addTeam(rawName, playerId = null, wantedEmoji = null) {
         playerId: playerId,
         score: 0,
         emoji: emoji,
-        jokers: freshJokers(),
+        jokersUsed: freshJokers(),
         blocked: false // Devient true si l'équipe buzze et se trompe
     };
     teams.push(team);

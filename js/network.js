@@ -464,7 +464,7 @@ function stateMessageFor(teamName) {
     if (team.blocked) {
         const m = lock(team.blockedLabel || 'Bloqué');
         // Joker « deuxième chance » : proposé à l'équipe qui vient de se tromper
-        if (typeof secondChanceAvailable === 'function' && secondChanceAvailable(team)) m.joker = 'second';
+        if (typeof secondChanceAvailable === 'function' && secondChanceAvailable(team)) { m.joker = 'second'; m.jokerLeft = jokerLeft(team, 'second'); }
         return m;
     }
     if (isWaitingInBuzzQueue(teamName)) return lock('⏳ Buzz reçu, en attente…');

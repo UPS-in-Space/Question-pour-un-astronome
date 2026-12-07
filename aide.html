@@ -6,8 +6,8 @@
     <title>Aide - Questions pour un Astronome</title>
     <link rel="icon" type="image/png" href="assets/logo.png">
     <link rel="manifest" href="manifest.webmanifest">
-    <link href="vendor/fonts/fonts.css?v=2026.12.07-0838" rel="stylesheet">
-    <link rel="stylesheet" href="css/theme.css?v=2026.12.07-0838">
+    <link href="vendor/fonts/fonts.css?v=2026.12.07-0907" rel="stylesheet">
+    <link rel="stylesheet" href="css/theme.css?v=2026.12.07-0907">
     <style>
         body { margin: 0; background: var(--navy, #191631); color: var(--white, #fff); font-family: var(--font-body, "Josefin Sans", sans-serif); line-height: 1.55; }
         .wrap { max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
@@ -84,7 +84,8 @@
         <ul>
             <li>Il faut le code du salon <b>et</b> le code télécommande (4 chiffres, touche <kbd>P</kbd> sur l'écran de jeu).</li>
             <li>Vous y voyez la question, la réponse, vos notes et l'équipe qui a la main ; vous validez Vrai / Faux et passez à la suite.</li>
-            <li>Outils : pause, bonus ×2, son, <b>paris</b>, <b>duel</b>, scores (renommer, retirer une équipe, buzzer pour une équipe sans téléphone).</li>
+            <li>Outils : pause, son, scores (renommer, retirer une équipe, buzzer pour une équipe sans téléphone).</li>
+            <li><b>✦ Spéciaux</b> : bonus ×2, paris, duel et jokers restants, dans un panneau à part. Annuler un pari ou finir un duel demande un second appui ; une bande au-dessus des commandes montre ce qui est en cours.</li>
             <li>En bas : la quantité de données échangées et le nombre de téléphones passant par le relais.</li>
         </ul>
     </div>
@@ -109,10 +110,12 @@
     <h2 id="options">Options de jeu</h2>
     <div class="card">
         <p>Toutes se règlent dans « Paramètres » (écran de jeu ou télécommande).</p>
+        <h3>Jokers et spéciaux</h3>
+        <p>Paramètres › « Jokers et spéciaux » : chacun se règle à part. Jokers 50/50 et deuxième chance : de « Désactivé » à 3 par équipe. Question bonus ×2, paris et duel : un interrupteur chacun. Un quiz personnalisé peut les prévoir (éditeur) ; désactivés ici, ils sont ignorés.</p>
         <h3>Paris</h3>
-        <p>Depuis la télécommande (🎲 Paris) ou la touche <kbd>J</kbd> : chaque équipe mise une partie de ses points sur la question suivante. Bonne réponse : + la mise ; mauvaise réponse : − la mise ; pas de réponse : rien.</p>
+        <p>Télécommande › ✦ Spéciaux, ou touche <kbd>J</kbd> : chaque équipe mise une partie de ses points sur la question affichée (ou la suivante). Bonne réponse : + la mise ; mauvaise réponse : − la mise ; pas de réponse : rien. Les mises se closent au premier buzz. Une question « Pariée » dans l'éditeur ouvre les paris toute seule.</p>
         <h3>Duel</h3>
-        <p>Depuis la télécommande (⚔ Duel) ou la touche <kbd>D</kbd> : seules les deux équipes choisies peuvent buzzer ou répondre, les autres regardent.</p>
+        <p>Télécommande › ✦ Spéciaux, ou touche <kbd>D</kbd> : seules les deux équipes choisies peuvent buzzer ou répondre, les autres regardent. Une manche « en duel » dans l'éditeur oppose les 2 premiers, les 2 derniers, ou deux équipes choisies par l'animateur.</p>
         <h3>Version enfants</h3>
         <p>Minuteurs 50 % plus longs, jamais de points négatifs, textes plus gros sur les téléphones.</p>
         <h3>Éviter les questions déjà jouées</h3>
@@ -134,6 +137,7 @@
             <li>Partez d'un modèle, ou collez vos questions depuis un tableur (« Coller des questions »).</li>
             <li>Réponses sur le téléphone : une sélection faite mais pas validée à la fin du temps compte quand même (sans bonus de rapidité). La télécommande la signale par ✎.</li>
             <li>Règles : « Règles du jeu » dans le panneau du quiz, et « Règle de la manche » dans chaque manche (sinon l'explication est automatique). Elles s'affichent sur l'écran des règles ; « Voir l'écran des règles » l'ouvre tel qu'il sera projeté.</li>
+            <li>Jokers et spéciaux : nombre de jokers par équipe dans le panneau du quiz ; question « Bonus ×2 » ou « Pariée » dans « Plus d'options › Spécial » ; « Manche en duel » dans chaque manche.</li>
             <li>Pour tester le jeu à la main : le quiz « Banc d'essai (test du jeu) » de l'accueil joue une manche de chaque type, réponses écrites dans les questions.</li>
             <li>« Exporter » crée le fichier <b>.quiz.zip</b> à ouvrir sur l'écran de jeu.</li>
             <li>Question selon la date : <kbd>Ctrl</kbd>+<kbd>K</kbd> › « phase de la Lune » crée une question « Quelle était la phase de la Lune le … ? » avec la réponse calculée (soirée d'observation, date historique, anniversaire du club).</li>

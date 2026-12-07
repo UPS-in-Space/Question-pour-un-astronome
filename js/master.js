@@ -113,8 +113,8 @@ function cmdFeedback(state) {
     else cmdFeedback.t = setTimeout(() => el.classList.remove('show'), state === 'done' ? 1100 : 2500);
 }
 
-function sendCmd(action, isCorrect=null){
-    if(masterSend({type: 'master_cmd', action, isCorrect})) {
+function sendCmd(action, isCorrect=null, extra=null){
+    if(masterSend(Object.assign({type: 'master_cmd', action, isCorrect}, extra || {}))) {
         if(navigator.vibrate) navigator.vibrate(40);
     }
 }
@@ -534,9 +534,6 @@ function updateTools(data) {
     show('tool-pause', started);
     document.getElementById('tool-pause').textContent = data.paused ? '▶ Reprendre' : '⏸ Pause';
     document.getElementById('tool-pause').classList.toggle('active', !!data.paused);
-    show('tool-bonus', !!data.canBonus || !!data.bonus);
-    document.getElementById('tool-bonus').classList.toggle('active', !!data.bonus);
-    document.getElementById('tool-bonus').textContent = data.bonus ? '×2 activé' : 'Bonus ×2';
     show('tool-media', !!data.hasMedia);
     const snd = document.getElementById('tool-sound');
     snd.textContent = data.sound ? '🔊 Son' : '🔇 Son coupé';
@@ -574,14 +571,7 @@ function renderTeamStrip(data) {
 function updateExtrasTools(data) {
     const x = data.extras || {};
     const playing = !['', 'home', 'teams'].includes(data.phase || '') && !data.stand && (data.teamsList || []).length > 1;
-    const bet = document.getElementById('tool-bet');
-    bet.style.display = playing || x.bets ? 'inline-flex' : 'none';
-    bet.classList.toggle('active', !!x.bets);
-    bet.textContent = !x.bets ? '🎲 Paris' : x.bets.open ? `🎲 Clore les paris (${x.bets.count})` : '🎲 Annuler le pari';
-    const duel = document.getElementById('tool-duel');
-    duel.style.display = playing || x.duel ? 'inline-flex' : 'none';
-    duel.classList.toggle('active', !!x.duel);
-    duel.textContent = x.duel ? `⚔ Fin du duel (${x.duel.join(' / ')})` : '⚔ Duel';
+    renderSpecials(data, playing);
     const net = document.getElementById('net-stats');
     if (x.net && x.net.connections) {
         const mb = b => (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + ' Mo';
@@ -589,35 +579,120 @@ function updateExtrasTools(data) {
         net.textContent = `Données : ${mb(x.net.total)}` + (x.net.relay ? ` · relais ${mb(x.net.relay)} (${x.net.relayed} tél.)` : ' · aucun relais');
     } else net.hidden = true;
 }
-function toggleBets() {
-    const x = (lastSync && lastSync.extras) || {};
-    sendCmd(!x.bets ? 'betOpen' : x.bets.open ? 'betClose' : 'betCancel');
+// ---------------------------------------------------------------------------
+// SPÉCIAUX : bonus ×2, paris, duel, jokers (panneau dédié)
+// Sécurité : rien ne part d'un seul appui sur l'écran principal de la télécommande ; le panneau
+// s'ouvre d'abord, les commandes envoient l'état voulu (un double appui ne l'inverse pas) et ce qui
+// annule (pari, duel) demande un second appui dans les 4 secondes.
+// ---------------------------------------------------------------------------
+const duelPicked = new Set();
+function openSpecials() {
+    openOverlay('specials-overlay');
+    if (lastSync) renderSpecials(lastSync, true);
 }
-function toggleDuel() {
-    const x = (lastSync && lastSync.extras) || {};
-    if (x.duel) { sendCmd('duelStop'); return; }
-    const box = document.getElementById('duel-pick');
-    const list = (lastSync && lastSync.teamsList) || [];
-    const picked = new Set();
-    box.hidden = false;
-    box.innerHTML = '<h3>Duel : choisissez deux équipes</h3>';
+
+// Second appui dans les 4 s pour confirmer ; le bouton dit ce qui va se passer
+function armConfirm(btn, label, confirmLabel, fn) {
+    if (btn.dataset.armed && Date.now() - Number(btn.dataset.armed) < 4000) {
+        delete btn.dataset.armed; btn.classList.remove('arming'); btn.textContent = label; fn(); return;
+    }
+    btn.dataset.armed = String(Date.now());
+    btn.classList.add('arming');
+    btn.textContent = confirmLabel;
+    setTimeout(() => { if (btn.dataset.armed && Date.now() - Number(btn.dataset.armed) >= 3900) { delete btn.dataset.armed; btn.classList.remove('arming'); btn.textContent = label; } }, 4000);
+}
+
+function renderSpecials(data, playing) {
+    const x = data.extras || {};
+    const sp = x.specials || {};
+    const list = data.teamsList || [];
+    const jokers = x.jokerKinds || [];
+    const anyOn = sp.bonus || sp.bets || sp.duel || jokers.length;
+    const tool = document.getElementById('tool-specials');
+    tool.style.display = (playing && anyOn) || x.bets || x.duel || data.bonus ? 'inline-flex' : 'none';
+    const active = (data.bonus ? 1 : 0) + (x.bets ? 1 : 0) + (x.duel ? 1 : 0);
+    const count = document.getElementById('specials-count');
+    count.hidden = !active && !x.duelPick;
+    count.textContent = x.duelPick ? '!' : String(active);
+    tool.classList.toggle('active', !!active || !!x.duelPick);
+
+    // Bande d'état au-dessus des commandes
+    const pills = [];
+    if (data.bonus) pills.push('<span class="sp-pill gold">×2 Bonus</span>');
+    else if (x.planned === 'bonus') pills.push('<span class="sp-pill dim">×2 prévu (désactivé)</span>');
+    if (x.bets) pills.push(`<span class="sp-pill">${x.bets.open ? `🎲 Paris ouverts · ${x.bets.count} / ${list.length}` : '🎲 Question pariée'}</span>`);
+    else if (x.planned === 'bet') pills.push(`<span class="sp-pill dim">🎲 Pari prévu${sp.bets ? '' : ' (désactivé)'}</span>`);
+    if (x.duel) pills.push(`<span class="sp-pill">⚔ ${escapeHtml(x.duel[0])} / ${escapeHtml(x.duel[1])}</span>`);
+    else if (x.duelPick) pills.push('<span class="sp-pill alert">⚔ Choisir les équipes du duel</span>');
+    const strip = document.getElementById('specials-strip');
+    strip.hidden = !pills.length;
+    strip.innerHTML = pills.join('');
+
+    if (document.getElementById('specials-overlay').style.display !== 'flex') return;
+    const $ = id => document.getElementById(id);
+    $('sp-off').hidden = !!anyOn;
+
+    // Bonus ×2
+    $('sp-bonus').hidden = !sp.bonus && !data.bonus;
+    $('sp-bonus-state').textContent = data.bonus ? 'Activé' : '';
+    $('sp-bonus-note').textContent = data.bonus ? 'Les points de cette question sont doublés.'
+        : data.canBonus ? 'Double les points de la question affichée.' : 'Pendant une question, avant la réponse.';
+    const bb = $('sp-bonus-btn');
+    bb.disabled = !data.canBonus && !data.bonus;
+    bb.textContent = data.bonus ? 'Retirer le bonus' : 'Doubler cette question';
+    bb.onclick = () => sendCmd('bonus', null, { on: !data.bonus });
+
+    // Paris
+    $('sp-bets').hidden = !sp.bets && !x.bets;
+    $('sp-bets-state').textContent = !x.bets ? '' : x.bets.open ? 'Mises ouvertes' : 'En jeu';
+    $('sp-bets-note').textContent = !x.bets ? "Chaque équipe mise une partie de ses points depuis son téléphone : + la mise si elle a juste, − la mise sinon."
+        : x.bets.open ? `${x.bets.count} / ${list.length} ont misé. Les mises se closent seules au premier buzz.` : 'Les mises sont réglées avec le résultat de la question.';
+    $('sp-bets-list').innerHTML = x.bets ? list.map(t => `<li><span>${escapeHtml((t.emoji || '') + ' ' + t.name)}</span><b>${x.bets.stakes[t.name] != null ? x.bets.stakes[t.name] : '…'}</b></li>`).join('') : '';
+    const betBtn = $('sp-bet-btn');
+    betBtn.hidden = !!x.bets && !x.bets.open;
+    betBtn.disabled = !x.bets && !(playing && list.length > 1);
+    betBtn.textContent = !x.bets ? 'Ouvrir les paris' : 'Clore les mises';
+    betBtn.onclick = () => sendCmd(!x.bets ? 'betOpen' : 'betClose');
+    const betCancel = $('sp-bet-cancel');
+    betCancel.hidden = !x.bets;
+    betCancel.onclick = () => armConfirm(betCancel, 'Annuler le pari', 'Confirmer : annuler le pari ?', () => sendCmd('betCancel'));
+
+    // Duel
+    $('sp-duel').hidden = !sp.duel && !x.duel;
+    $('sp-duel-state').textContent = x.duel ? 'En cours' : x.duelPick ? 'À choisir' : '';
+    $('sp-duel-note').textContent = x.duel ? `${x.duel[0]} contre ${x.duel[1]} : les autres regardent.${x.duelFromRound ? ' Prévu par le quiz pour cette manche.' : ''}`
+        : x.duelPick ? 'Cette manche se joue en duel : choisissez deux équipes.' : 'Seules deux équipes peuvent buzzer ou répondre.';
+    const pick = $('sp-duel-pick');
+    [...duelPicked].forEach(n => { if (!list.some(t => t.name === n)) duelPicked.delete(n); });
+    pick.hidden = !!x.duel;
+    pick.innerHTML = '';
     list.forEach(t => {
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'btn btn-ghost';
+        b.className = 'btn btn-ghost' + (duelPicked.has(t.name) ? ' active' : '');
         b.textContent = `${t.emoji || ''} ${t.name}`;
         b.onclick = () => {
-            if (picked.has(t.name)) picked.delete(t.name); else picked.add(t.name);
-            b.classList.toggle('active', picked.has(t.name));
-            if (picked.size === 2) {
-                masterSend({ type: 'master_cmd', action: 'duel', teams: [...picked] });
-                box.hidden = true;
-                closeOverlay('score-overlay');
-            }
+            if (duelPicked.has(t.name)) duelPicked.delete(t.name);
+            else { if (duelPicked.size >= 2) duelPicked.delete([...duelPicked][0]); duelPicked.add(t.name); }
+            renderSpecials(lastSync, playing);
         };
-        box.appendChild(b);
+        pick.appendChild(b);
     });
-    document.getElementById('score-overlay').style.display = 'flex';
+    const go = $('sp-duel-go');
+    go.hidden = !!x.duel;
+    go.disabled = duelPicked.size !== 2;
+    go.textContent = duelPicked.size === 2 ? `Lancer le duel : ${[...duelPicked].join(' contre ')}` : 'Lancer le duel (choisissez 2 équipes)';
+    go.onclick = () => { if (duelPicked.size !== 2) return; masterSend({ type: 'master_cmd', action: 'duel', teams: [...duelPicked] }); duelPicked.clear(); };
+    const stop = $('sp-duel-stop');
+    stop.hidden = !x.duel;
+    stop.onclick = () => armConfirm(stop, 'Fin du duel', 'Confirmer : fin du duel ?', () => sendCmd('duelStop'));
+
+    // Jokers
+    $('sp-jokers').hidden = !jokers.length;
+    $('sp-jokers-list').innerHTML = list.map(t => {
+        const left = (x.jokers || {})[t.name] || {};
+        return `<li><span>${escapeHtml((t.emoji || '') + ' ' + t.name)}</span><b>${jokers.map(j => `<em class="${left[j.kind] ? '' : 'used'}" title="${escapeHtml(j.label)}">${j.icon} ${escapeHtml(j.label)} ×${left[j.kind] || 0}</em>`).join(' ')}</b></li>`;
+    }).join('');
 }
 
 const btnP3 = document.getElementById('btn-p3-anim');

@@ -7,16 +7,16 @@
     <title>Télécommande · Questions pour un Astronome</title>
     <link rel="icon" type="image/png" href="assets/logo.png">
     <link rel="manifest" href="manifest.webmanifest">
-    <link href="vendor/fonts/fonts.css?v=2026.12.07-0838" rel="stylesheet">
-    <link rel="stylesheet" href="css/theme.css?v=2026.12.07-0838">
-    <link rel="stylesheet" href="css/master.css?v=2026.12.07-0838">
-    <script src="js/compat.js?v=2026.12.07-0838" data-webrtc="1"></script>
-    <script src="config/asso.js?v=2026.12.07-0838"></script>
-    <script src="js/about.js?v=2026.12.07-0838"></script>
-    <script src="vendor/peerjs.min.js?v=2026.12.07-0838"></script>
-    <script src="config/turn-config.js?v=2026.12.07-0838"></script>
-    <script src="js/common.js?v=2026.12.07-0838"></script>
-    <script src="js/settings-ui.js?v=2026.12.07-0838"></script>
+    <link href="vendor/fonts/fonts.css?v=2026.12.07-0907" rel="stylesheet">
+    <link rel="stylesheet" href="css/theme.css?v=2026.12.07-0907">
+    <link rel="stylesheet" href="css/master.css?v=2026.12.07-0907">
+    <script src="js/compat.js?v=2026.12.07-0907" data-webrtc="1"></script>
+    <script src="config/asso.js?v=2026.12.07-0907"></script>
+    <script src="js/about.js?v=2026.12.07-0907"></script>
+    <script src="vendor/peerjs.min.js?v=2026.12.07-0907"></script>
+    <script src="config/turn-config.js?v=2026.12.07-0907"></script>
+    <script src="js/common.js?v=2026.12.07-0907"></script>
+    <script src="js/settings-ui.js?v=2026.12.07-0907"></script>
 </head>
 <body>
 
@@ -96,6 +96,8 @@
         </section>
 
         <div id="paused-banner" class="paused-banner" style="display: none;">Partie en pause : les téléphones attendent.</div>
+        <!-- Spéciaux en cours (bonus, paris, duel) : toucher pour les gérer -->
+        <button type="button" id="specials-strip" class="specials-strip" onclick="openSpecials()" hidden></button>
 
         <section class="control-area">
             <div id="ctrl-standard">
@@ -154,11 +156,9 @@
 
             <div class="tools-row" aria-label="Outils">
                 <button id="tool-pause" class="tool-btn" onclick="sendCmd('pause')" style="display: none;">⏸ Pause</button>
-                <button id="tool-bonus" class="tool-btn" onclick="sendCmd('bonus')" style="display: none;">Bonus ×2</button>
                 <button id="tool-media" class="tool-btn" onclick="sendCmd('media')" style="display: none;">▶ Son / vidéo</button>
                 <button id="tool-sound" class="tool-btn" onclick="sendCmd('sound')">🔊 Son</button>
-                <button id="tool-bet" class="tool-btn" onclick="toggleBets()" style="display: none;" title="Chaque équipe mise une partie de ses points sur la prochaine question">🎲 Paris</button>
-                <button id="tool-duel" class="tool-btn" onclick="toggleDuel()" style="display: none;" title="Seules deux équipes peuvent jouer">⚔ Duel</button>
+                <button id="tool-specials" class="tool-btn tool-specials" onclick="openSpecials()" style="display: none;" title="Bonus ×2, paris, duel, jokers">✦ Spéciaux<span id="specials-count" class="tool-count" hidden></span></button>
             </div>
             <div id="net-stats" class="net-stats" hidden></div>
         </section>
@@ -187,7 +187,41 @@
             </div>
             <div id="score-list" class="score-list"></div>
             <p class="sheet-note">✎ renommer · ✕ retirer (appuyez puis confirmez) · 🔔 buzzer pour une équipe sans téléphone.</p>
-            <div id="duel-pick" class="duel-pick" hidden></div>
+        </div>
+    </div>
+
+    <!-- Spéciaux : bonus ×2, paris, duel, jokers. Les actions qui annulent quelque chose demandent un second appui. -->
+    <div id="specials-overlay" class="overlay" onclick="if(event.target === this) closeOverlay('specials-overlay')">
+        <div class="sheet">
+            <div class="sheet-head">
+                <h2>Spéciaux</h2>
+                <button class="btn btn-ghost" onclick="closeOverlay('specials-overlay')">Fermer</button>
+            </div>
+            <section id="sp-bonus" class="sp-card">
+                <div class="sp-head"><h3>Question bonus ×2</h3><span id="sp-bonus-state" class="sp-state"></span></div>
+                <p id="sp-bonus-note" class="sp-note"></p>
+                <button id="sp-bonus-btn" class="btn btn-secondary btn-block" type="button"></button>
+            </section>
+            <section id="sp-bets" class="sp-card">
+                <div class="sp-head"><h3>🎲 Paris</h3><span id="sp-bets-state" class="sp-state"></span></div>
+                <p id="sp-bets-note" class="sp-note"></p>
+                <ul id="sp-bets-list" class="sp-list"></ul>
+                <button id="sp-bet-btn" class="btn btn-secondary btn-block" type="button"></button>
+                <button id="sp-bet-cancel" class="btn btn-ghost btn-block sp-danger" type="button" hidden>Annuler le pari</button>
+            </section>
+            <section id="sp-duel" class="sp-card">
+                <div class="sp-head"><h3>⚔ Duel</h3><span id="sp-duel-state" class="sp-state"></span></div>
+                <p id="sp-duel-note" class="sp-note"></p>
+                <div id="sp-duel-pick" class="sp-pick"></div>
+                <button id="sp-duel-go" class="btn btn-secondary btn-block" type="button" disabled>Lancer le duel</button>
+                <button id="sp-duel-stop" class="btn btn-ghost btn-block sp-danger" type="button" hidden>Fin du duel</button>
+            </section>
+            <section id="sp-jokers" class="sp-card">
+                <div class="sp-head"><h3>🃏 Jokers restants</h3></div>
+                <ul id="sp-jokers-list" class="sp-list"></ul>
+                <p class="sp-note">Les équipes les utilisent depuis leur téléphone.</p>
+            </section>
+            <p id="sp-off" class="sheet-note" hidden>Tous les spéciaux sont désactivés : Paramètres › Jokers et spéciaux.</p>
         </div>
     </div>
 
@@ -202,6 +236,6 @@
         </div>
     </div>
 
-    <script src="js/master.js?v=2026.12.07-0838"></script>
+    <script src="js/master.js?v=2026.12.07-0907"></script>
 </body>
 </html>

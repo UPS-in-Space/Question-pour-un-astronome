@@ -659,7 +659,8 @@ function renderAsk(data) {
         if (data.joker === 'fifty') {
             const j = askEl('button', 'btn btn-ghost joker-btn', '🃏 Joker 50/50');
             j.type = 'button';
-            j.addEventListener('click', () => { if (confirm('Utiliser votre joker 50/50 ? (une seule fois par partie)')) useJoker('fifty'); });
+            const left = data.jokerLeft || 1;
+            j.addEventListener('click', () => { if (confirm(`Utiliser un joker 50/50 ? (${left > 1 ? `il vous en reste ${left}` : 'votre dernier'})`)) useJoker('fifty'); });
             body.appendChild(j);
         }
     } else if (data.kind === 'truefalse') {

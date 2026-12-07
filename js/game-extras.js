@@ -68,11 +68,13 @@ window.featuresMessage = function () { return Object.assign(featuresMessageBase(
 // =====================================================================
 let bets = null;   // { open, key, stakes: { équipe: mise }, settled: Set }
 
-function betsAvailable() { return !!teams.length && !standActive(); }
+function betsAvailable() { return !!teams.length && specialOn('bets'); }
 
-function openBets() {
-    if (!betsAvailable()) return false;
-    bets = { open: true, key: null, stakes: {}, settled: new Set() };
+// planned : ouverts par le quiz (question pariée prévue dans l'éditeur)
+function openBets(planned) {
+    if (bets) return false;
+    if (!betsAvailable()) { showToast('Paris désactivés (Paramètres › Jokers et spéciaux).'); return false; }
+    bets = { open: true, key: null, stakes: {}, settled: new Set(), planned: !!planned };
     teams.forEach(t => sendToTeam(t.name, betMessageFor(t.name)));
     renderBetBanner();
     showToast('Paris ouverts : les équipes misent sur leur téléphone.');
@@ -85,8 +87,8 @@ function closeBets(cancel) {
     if (cancel) { bets = null; showToast('Paris annulés.'); }
     else {
         bets.open = false;
-        // La mise porte sur la question qui suit (ou celle déjà affichée)
-        bets.key = null;
+        // La mise porte sur la question affichée, sinon sur la suivante (clé fixée au premier résultat)
+        bets.key = questionKey() && !isAnswerRevealed ? outcomeKey() : null;
     }
     teams.forEach(t => sendToTeam(t.name, betMessageFor(t.name)));
     renderBetBanner();
@@ -137,23 +139,33 @@ gameHooks.after('recordOutcome', function (teamName, ok) {
 });
 // Question suivante : la mise est réglée (ou perdue de vue), le pari s'arrête
 gameHooks.before('goToNextQuestion', function () {
-    if (bets && !bets.open && bets.key) { bets = null; renderBetBanner(); teams.forEach(t => sendToTeam(t.name, { type: 'bet', open: false, stake: 0 })); }
+    if (bets && bets.open && bets.planned) { closeBets(true); return; }
+    if (bets && !bets.open && bets.key) { bets = null; renderBetBanner(); teams.forEach(t => sendToTeam(t.name, { type: 'bet', open: false, stake: 0 })); syncMaster(); }
 });
+// Premier buzz accepté, ou fin des réponses sur téléphone : les mises sont closes
+gameHooks.before('handleIncomingBuzz', function () {
+    if (bets && bets.open && isQuestionActive && !readingPhase && !pauseState) closeBets();
+});
+gameHooks.before('closeSimAnswers', function () { if (bets && bets.open) closeBets(); });
 
 // =====================================================================
 // DUEL : deux équipes s'affrontent, les autres regardent
 // =====================================================================
 let duel = null;   // [équipeA, équipeB]
+let duelFromRound = false;   // Duel lancé par une manche du quiz (s'arrête avec elle)
+let duelPick = false;        // Manche en duel « au choix de l'animateur » : choix attendu
 
 function startDuel(a, b) {
     if (!getTeam(a) || !getTeam(b) || a === b) return false;
+    if (!specialOn('duel')) { showToast('Duel désactivé (Paramètres › Jokers et spéciaux).'); return false; }
     duel = [a, b];
+    duelPick = false;
     renderDuelBanner();
     showToast(`Duel : ${a} contre ${b}`);
     syncMaster();
     return true;
 }
-function stopDuel() { duel = null; renderDuelBanner(); syncMaster(); }
+function stopDuel() { duel = null; duelFromRound = false; duelPick = false; renderDuelBanner(); syncMaster(); }
 function inDuel(name) { return !duel || duel.includes(name); }
 function renderDuelBanner() {
     let el = document.getElementById('duel-banner');
@@ -566,6 +578,7 @@ function extrasPlaying() {
     return !['home', 'teams', 'rules', ''].includes(typeof currentScreen !== 'undefined' ? currentScreen || '' : '') && teams.length > 1 && !standActive();
 }
 function toggleBetsHost() {
+    if (!bets && !specialOn('bets')) { showToast('Paris désactivés (Paramètres › Jokers et spéciaux).'); return; }
     if (!bets) {
         if (!extrasPlaying()) { showToast('Paris : pendant une partie, avec au moins deux équipes.'); return; }
         openBets();
@@ -574,6 +587,7 @@ function toggleBetsHost() {
 }
 function toggleDuelHost() {
     if (duel) { stopDuel(); showToast('Fin du duel.'); return; }
+    if (!specialOn('duel')) { showToast('Duel désactivé (Paramètres › Jokers et spéciaux).'); return; }
     if (!extrasPlaying()) { showToast('Duel : pendant une partie, avec au moins deux équipes.'); return; }
     if (document.getElementById('duel-overlay')) { document.getElementById('duel-overlay').remove(); return; }
     const box = document.createElement('div');
@@ -603,8 +617,8 @@ const handleMasterCommandBase = handleMasterCommand;
 window.handleMasterCommand = function (data) {
     switch (data && data.action) {
         case 'betOpen': openBets(); return;
-        case 'betClose': closeBets(); return;
-        case 'betCancel': closeBets(true); return;
+        case 'betClose': if (bets && bets.open) closeBets(); return;
+        case 'betCancel': if (bets) closeBets(true); return;
         case 'duel': if (data.teams && data.teams.length === 2) startDuel(data.teams[0], data.teams[1]); return;
         case 'duelStop': stopDuel(); return;
     }
@@ -614,7 +628,13 @@ function extrasMasterInfo() {
     const n = typeof netStatsSummary === 'function' ? netStatsSummary() : null;
     return {
         net: n ? { total: n.totalBytes || 0, relay: n.relayBytes || 0, relayed: n.relayed || 0, connections: n.connections || 0 } : null,
-        bets: bets ? { open: bets.open, count: Object.keys(bets.stakes).length, stakes: bets.stakes } : null,
+        bets: bets ? { open: bets.open, count: Object.keys(bets.stakes).length, stakes: bets.stakes, planned: !!bets.planned } : null,
+        // Spéciaux permis, spécial prévu par le quiz sur la question affichée, jokers restants par équipe
+        specials: { bonus: specialOn('bonus'), bets: specialOn('bets'), duel: specialOn('duel') },
+        planned: plannedSpecial() || null,
+        jokerKinds: Object.keys(JOKERS).filter(jokerAllowed).map(k => ({ kind: k, label: JOKERS[k].label, icon: JOKERS[k].icon })),
+        jokers: Object.fromEntries(teams.map(t => [t.name, Object.fromEntries(Object.keys(JOKERS).filter(jokerAllowed).map(k => [k, jokerLeft(t, k)]))])),
+        duelPick, duelFromRound,
         answered: currentPhase === 'sim' && typeof sim !== 'undefined' && sim && !sim.closed ? teams.map(t => t.name).filter(n => simAnswerDone(n)) : [],
         // Sélection faite sur le téléphone mais pas validée (elle comptera à la fin du temps)
         drafting: currentPhase === 'sim' && typeof sim !== 'undefined' && sim && !sim.closed && sim.drafts ? Object.keys(sim.drafts).filter(n => !sim.answers[n]) : [],
@@ -672,3 +692,55 @@ function controlsWake() {
 }
 ['pointermove', 'pointerdown', 'keydown'].forEach(t => window.addEventListener(t, controlsWake, { passive: true, capture: true }));
 controlsWake();
+
+// =====================================================================
+// SPÉCIAUX PRÉVUS DANS LE QUIZ (éditeur) : question bonus ×2, question pariée, manche en duel.
+// Les réglages de l'animateur (Paramètres › Jokers et spéciaux) l'emportent : désactivé = ignoré.
+// =====================================================================
+let plannedAppliedKey = null;
+function applyPlannedSpecials() {
+    const k = questionKey();
+    if (!k || k === plannedAppliedKey) return;
+    plannedAppliedKey = k;
+    if (isRestoring || isAnswerRevealed) return;   // Partie reprise : déjà appliqué avant le rechargement
+    const special = plannedSpecial();
+    if (special === 'bonus' && specialOn('bonus') && !isBonusQuestion()) {
+        bonusKey = k;
+        Sfx.play('bonus');
+        showToast('Question bonus : points doublés !');
+        saveGameState();
+        syncMaster();
+    } else if (special === 'bet' && specialOn('bets') && !bets && teams.length > 1) {
+        if (openBets(true)) showToast('Question pariée : misez sur votre téléphone avant de répondre !');
+    }
+}
+
+// Manche en duel : les deux premiers, les deux derniers, ou au choix de l'animateur
+gameHooks.after('startCustomRound', function (index) {
+    if (!customGame || currentScreen !== 'c_intro') return;
+    const r = customGame.quiz.rounds[index];
+    if (duelFromRound) stopDuel();
+    duelPick = false;
+    if (!r || !r.duel || !specialOn('duel')) return;
+    if (teams.length < 3) { showToast('Manche en duel : il faut au moins 3 équipes, elle se joue avec tout le monde.'); return; }
+    const ranks = computeRanks().map(x => x.name);
+    if (r.duel === 'pick') {
+        duelPick = true;
+        syncMaster();
+        toggleDuelHost();
+        duelFromRound = true;
+    } else {
+        const pair = r.duel === 'bottom2' ? ranks.slice(-2) : ranks.slice(0, 2);
+        if (startDuel(pair[0], pair[1])) duelFromRound = true;
+    }
+    const box = document.querySelector('.transition-screen');
+    if (box && !box.querySelector('.round-duel')) {
+        const p = document.createElement('p');
+        p.className = 'round-duel';
+        p.textContent = duel ? `⚔ Manche en duel : ${duel[0]} contre ${duel[1]}` : "⚔ Manche en duel : l'animateur choisit les deux équipes";
+        box.insertBefore(p, box.querySelector('.btn'));
+        if (typeof scheduleFit === 'function') scheduleFit();
+    }
+});
+// Le duel d'une manche s'arrête à la fin de celle-ci
+gameHooks.after('roundEndScreen', function () { if (duelFromRound) stopDuel(); });

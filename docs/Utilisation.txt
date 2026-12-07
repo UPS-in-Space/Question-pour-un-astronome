@@ -174,6 +174,13 @@ Jouer un quiz personnalisé :
   « Règle de la manche » (dans chaque manche : remplace l'explication automatique, sur l'écran des règles et au début de la manche).
   « Voir l'écran des règles » (sous « Règles du jeu ») l'ouvre tel qu'il sera projeté. Une règle de manche trop longue
   est signalée (plus de 220 caractères, ou 120 au-delà de 6 manches : les cartes deviennent petites).
+- Jokers et spéciaux dans l'éditeur :
+  - Panneau du quiz, « Jokers et spéciaux » : nombre de 50/50 et de deuxièmes chances par équipe (ou « Réglage de
+    l'animateur »), et le résumé de ce qui est prévu.
+  - Chaque question, « Plus d'options › Spécial » : Normale, Bonus ×2 (points doublés) ou Pariée (paris ouverts
+    automatiquement). Badge ×2 / 🎲 sur la carte de la question. Une question pariée dans la première manche est
+    signalée (personne n'a encore de points à miser).
+  - Chaque manche, « Manche en duel » : Non, les 2 premiers, les 2 derniers, ou au choix de l'animateur.
 - Quiz « Banc d'essai (test du jeu) » (accueil > Quiz de l'association) : une manche par type de question, avec la réponse
   écrite dans chaque question, un son et une image ; pour vérifier le jeu à la main avant une soirée.
   Les réglages du quiz (minuteurs, faux départ) sont appliqués au démarrage ; ils restent modifiables comme d'habitude.
@@ -219,14 +226,19 @@ Pause / entracte (touche E ou télécommande « Pause ») :
 - Grand écran avec le classement, le QR code et le code du salon (pour les retardataires). Le minuteur s'arrête,
   les téléphones affichent « Pause » et les buzz sont ignorés. Touche E ou « Reprendre la partie » pour continuer.
 
-Question bonus (touche B ou télécommande « Bonus ×2 ») :
-- Double les points de la question affichée (badge « Bonus ×2 »). À activer avant la réponse ; une seule question.
+Jokers et spéciaux (Paramètres > « Jokers et spéciaux », sur l'écran ou la télécommande) :
+- Chacun se règle à part :
+  - Joker 50/50 : de « Désactivé » à 3 par équipe. Sur un QCM, bouton sur le téléphone : il ne reste que deux
+    propositions dont la bonne.
+  - Joker deuxième chance : de « Désactivé » à 3 par équipe. Après une mauvaise réponse au buzzer (qualifications,
+    jeu décisif), le téléphone propose « Deuxième chance » : l'équipe peut buzzer de nouveau sur la même question.
+  - Question bonus ×2, Paris, Duel : interrupteurs (activés par défaut). Désactivés, leurs boutons et touches ne font
+    plus rien et ce que le quiz avait prévu est ignoré.
+- Un quiz personnalisé peut tout prévoir dans l'éditeur (voir « Éditeur de quiz ») ; l'animateur garde le dernier mot.
 
-Jokers (option, Paramètres > Règles > « Jokers ») :
-- Chaque équipe a deux jokers pour la partie :
-  - 50/50 (QCM d'un quiz personnalisé) : bouton sur le téléphone, il ne reste que deux propositions dont la bonne.
-  - Deuxième chance : après une mauvaise réponse au buzzer (qualifications, jeu décisif), le téléphone de l'équipe
-    propose « Deuxième chance » : elle peut buzzer de nouveau sur la même question.
+Question bonus (touche B, ou télécommande > ✦ Spéciaux > « Doubler cette question ») :
+- Double les points de la question affichée (badge « Bonus ×2 »). À activer avant la réponse ; une seule question.
+- Question marquée « Bonus ×2 » dans l'éditeur : doublée automatiquement quand elle s'affiche.
 
 Réactions (Paramètres > Ambiance > « Réactions », actif par défaut) :
 - Barre d'emojis en bas des téléphones ; ils montent sur l'écran avec le nom de l'équipe (une réaction par seconde au plus).
@@ -344,11 +356,22 @@ Options de jeu (Paramètres) :
 - Musique d'ambiance (Ambiance) : musique douce générée par l'ordinateur pendant l'inscription, les règles, la pause et
   entre les manches.
 - Écran de veille (Mode stand) : après 3 minutes sans activité à l'accueil ou à l'inscription, ciel étoilé et QR code.
-- Paris (télécommande > 🎲 Paris, ou touche J) : chaque équipe mise une partie de ses points sur la question suivante,
-  depuis son téléphone. Bonne réponse : + la mise ; mauvaise : - la mise ; pas de réponse : rien.
-  Touche J : une fois pour ouvrir les mises, une fois pour les clore, une troisième fois pour annuler le pari.
-- Duel (télécommande > ⚔ Duel, ou touche D) : choisir deux équipes ; elles seules peuvent buzzer ou répondre.
-  Touche D pendant un duel : fin du duel.
+- Paris (télécommande > ✦ Spéciaux > Paris, ou touche J) : chaque équipe mise une partie de ses points, depuis son
+  téléphone, sur la question affichée (ou la suivante si aucune n'est affichée). Bonne réponse : + la mise ;
+  mauvaise : - la mise ; pas de réponse : rien. Les mises se closent quand toutes les équipes ont misé, au premier buzz
+  ou à la fin des réponses sur téléphone. Touche J : ouvrir, clore, puis annuler le pari.
+  Question marquée « Pariée » dans l'éditeur : les paris s'ouvrent tout seuls quand elle s'affiche.
+- Duel (télécommande > ✦ Spéciaux > Duel, ou touche D) : choisir deux équipes ; elles seules peuvent buzzer ou
+  répondre. Touche D pendant un duel : fin du duel.
+  Manche « en duel » dans l'éditeur : les 2 premiers, les 2 derniers du classement, ou au choix de l'animateur (l'écran
+  et la télécommande le demandent au début de la manche). Le duel s'arrête à la fin de la manche. Il faut 3 équipes.
+
+Télécommande, bouton « ✦ Spéciaux » (le chiffre = spéciaux en cours) :
+- Ouvre un panneau : bonus ×2 de la question, paris (mises de chaque équipe), duel, jokers restants de chaque équipe.
+- Rien ne part d'un seul appui depuis l'écran principal. Choisir deux équipes ne lance pas le duel : il faut
+  « Lancer le duel ». « Annuler le pari » et « Fin du duel » demandent un second appui dans les 4 secondes.
+- Bande au-dessus des commandes : ce qui est en cours (×2, paris, duel) et ce que le quiz a prévu ; la toucher ouvre
+  le panneau.
 - Écran d'inscription : titre de la soirée et nombre d'équipes connectées.
 - Fin de manche : le classement s'anime (flèches ▲ ▼ pour les équipes qui montent ou descendent).
 - Sous le podium : carte souvenir (image du classement) et diplômes à imprimer (un par équipe).

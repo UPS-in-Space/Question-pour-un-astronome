@@ -64,15 +64,17 @@ await h.page.evaluate(()=>beginCustomRound());
 check(await waitFor(()=>c.page.evaluate(()=>document.querySelectorAll('.ask-choice').length===2)),'first question on the phones');
 
 // ---------- Paris (depuis la télécommande, sur la question suivante)
-check(await waitFor(()=>m.page.isVisible('#tool-bet')),'remote: bet button');
-await m.page.click('#tool-bet');
+check(await waitFor(()=>m.page.isVisible('#tool-specials')),'remote: specials button');
+await m.page.click('#tool-specials');
+check(await waitFor(()=>m.page.isVisible('#sp-bet-btn')),'remote: bet button in the specials panel');
+await m.page.click('#sp-bet-btn');
 check(await waitFor(()=>c.page.isVisible('#bet-panel .bet-range')),'phone: bet panel');
 check(await h.page.isVisible('#bet-banner'),'host: bet banner');
 await c.page.evaluate(()=>{const r=document.querySelector('.bet-range');r.value='4';r.dispatchEvent(new Event('input'));});
 await c.page.click('.bet-send');
 await d.page.evaluate(()=>{const r=document.querySelector('.bet-range');r.value='3';r.dispatchEvent(new Event('input'));});
 await d.page.click('.bet-send');
-check(await waitFor(()=>m.page.evaluate(()=>/Clore les paris \(2\)/.test(document.getElementById('tool-bet').textContent))),'remote: bet count');
+check(await waitFor(()=>m.page.evaluate(()=>/2 \/ 3 ont misé/.test(document.getElementById('sp-bets-note').textContent))),'remote: bet count');
 check(await waitFor(()=>x.page.isVisible('#bet-panel')),'Epsilon (0 pt) also asked');
 await x.page.click('.bet-send');
 check(await waitFor(()=>h.page.evaluate(()=>bets&&!bets.open)),'bets close when every team has bet');
@@ -86,9 +88,10 @@ await h.page.evaluate(()=>goToNextQuestion());
 check(await waitFor(()=>h.page.evaluate(()=>bets===null&&!document.getElementById('bet-banner'))),'bet cleared on the next question');
 
 // ---------- Duel
-await m.page.click('#tool-duel');
-check(await waitFor(()=>m.page.isVisible('#duel-pick')),'remote: duel picker');
-await m.page.click('#duel-pick >> text=Gamma');await m.page.click('#duel-pick >> text=Delta');
+check(await waitFor(()=>m.page.isVisible('#sp-duel-pick')),'remote: duel picker');
+await m.page.click('#sp-duel-pick >> text=Gamma');await m.page.click('#sp-duel-pick >> text=Delta');
+check(await h.page.evaluate(()=>duel===null),'duel waits for the explicit launch button');
+await m.page.click('#sp-duel-go');
 check(await waitFor(()=>h.page.evaluate(()=>duel&&duel.join()==='Gamma,Delta')),'duel started from the remote');
 check(await h.page.isVisible('#duel-banner'),'host: duel banner');
 await waitFor(()=>x.page.evaluate(()=>document.querySelectorAll('.ask-choice').length===2));
@@ -96,7 +99,9 @@ await x.page.click('.ask-choice:has-text("Jupiter")');await sleep(400);
 check(await h.page.evaluate(()=>!sim.answers.Epsilon),'duel: other team cannot answer');
 await c.page.click('.ask-choice:has-text("Jupiter")');
 check(await waitFor(()=>h.page.evaluate(()=>!!sim.answers.Gamma)),'duel: duellist can answer');
-await m.page.click('#tool-duel');
+await m.page.click('#sp-duel-stop');await sleep(300);
+check(await h.page.evaluate(()=>!!duel),'ending the duel needs a second tap');
+await m.page.click('#sp-duel-stop');
 check(await waitFor(()=>h.page.evaluate(()=>duel===null)),'duel stopped');
 await h.page.evaluate(()=>{sim.closed=true;revealSim();});
 

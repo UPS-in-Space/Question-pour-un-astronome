@@ -94,6 +94,11 @@ function readSettings() {
 // Applique les réglages connus et valides de « values » (les autres clés sont ignorées)
 function applySettings(values) {
     if (!values) return;
+    // Ancienne option « Jokers » (tout ou rien) : sauvegardes et quiz d'avant le réglage un à un
+    if (values.jokers !== undefined && values.jokerFifty === undefined && values.jokerSecond === undefined) {
+        const n = values.jokers ? 1 : 0;
+        values = Object.assign({}, values, { jokerFifty: n, jokerSecond: n });
+    }
     let changed = false;
     SETTING_KEYS.forEach(k => {
         if (values[k] === undefined) return;
@@ -125,7 +130,7 @@ function saveGameState() {
     storageSet(SAVE_KEY, {
         v: 1, savedAt: Date.now(), screen: currentScreen,
         roomCode, masterPin,
-        teams: teams.map(t => ({ name: t.name, playerId: t.playerId || null, score: t.score, emoji: t.emoji, falseStartMode: t.falseStartMode == null ? null : t.falseStartMode, jokers: t.jokers || null })),
+        teams: teams.map(t => ({ name: t.name, playerId: t.playerId || null, score: t.score, emoji: t.emoji, falseStartMode: t.falseStartMode == null ? null : t.falseStartMode, jokersUsed: t.jokersUsed || null })),
         QUESTIONS: QUESTIONS || null,
         currentPhase, currentQuestionIndex, activeCategory, activeTeamIndex,
         categoriesDone, phase2Order, phase2Turn, p2PerTheme, p2Played, tiebreak, removedPlayerIds, themeChoice,
@@ -167,7 +172,7 @@ function resumeSavedGame() {
 
     roomCode = s.roomCode;
     masterPin = s.masterPin || '';
-    teams = s.teams.map(t => ({ ...t, blocked: false, jokers: t.jokers || freshJokers() }));
+    teams = s.teams.map(t => ({ ...t, blocked: false, jokersUsed: t.jokersUsed || freshJokers() }));
     resetGameStats();
     if (s.extras) {
         if (s.extras.stats) gameStats = Object.assign(newGameStats(), s.extras.stats);
@@ -553,7 +558,7 @@ function replayGame(mode) {
         removedPlayerIds = [];
         availableEmojis = SPACE_EMOJIS.slice();
     } else {
-        teams.forEach(t => { t.score = 0; t.blocked = false; t.jokers = freshJokers(); });
+        teams.forEach(t => { t.score = 0; t.blocked = false; t.jokersUsed = freshJokers(); });
     }
     // Téléphones restés connectés : ils quittent leur écran de podium
     if (mode !== 'new') broadcastToTeams({ type: 'replay' });
@@ -1852,7 +1857,7 @@ function takeUndoSnapshot() {
         tiebreak: tiebreak ? JSON.parse(JSON.stringify(tiebreak)) : null,
         timer: { total: qTimer.total, remaining: timerRemainingMs(), expired: qTimer.expired, manual: qTimer.manualPause },
         outcome: JSON.parse(JSON.stringify(qOutcome)), outcomeKey: qOutcomeKey,
-        jokers: teams.map(t => [t.name, Object.assign({}, t.jokers)]),
+        jokers: teams.map(t => [t.name, Object.assign({}, t.jokersUsed)]),
         sim: currentPhase === 'sim' && typeof simSaveState === 'function' ? simSaveState() : null
     };
     refreshUndoButton();
@@ -1870,7 +1875,7 @@ function undoLast() {
     if (s.tiebreak) tiebreak = s.tiebreak;
     qOutcome = s.outcome || {};
     qOutcomeKey = s.outcomeKey || null;
-    (s.jokers || []).forEach(([name, j]) => { const t = getTeam(name); if (t) t.jokers = j; });
+    (s.jokers || []).forEach(([name, j]) => { const t = getTeam(name); if (t) t.jokersUsed = j; });
 
     // Question simultanée : on revient avant la révélation (réponses gardées)
     if (s.phase === 'sim') {
@@ -2318,7 +2323,7 @@ function handleMasterCommand(data) {
     }
     else if (data.action === 'undo') undoLast();
     else if (data.action === 'pause') togglePause();
-    else if (data.action === 'bonus') toggleBonus();
+    else if (data.action === 'bonus') { if (typeof data.on === 'boolean') setBonus(data.on); else toggleBonus(); }
     else if (data.action === 'media') toggleQuestionMedia();
     else if (data.action === 'sound') toggleSound();
     else if (data.action === 'textVerdict' && typeof data.teamName === 'string') toggleTextVerdict(data.teamName);

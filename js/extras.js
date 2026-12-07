@@ -29,13 +29,14 @@ function onExtrasSettingsChanged() {
 // Fonctions que les téléphones doivent afficher (réactions, jokers, mots)
 function featuresMessage() {
     const s = readSettings();
-    return { type: 'features', reactions: !!s.reactions && !standActive(), jokers: !!s.jokers, solo: words().one === 'joueur' };
+    return { type: 'features', reactions: !!s.reactions && !standActive(), jokers: Object.keys(JOKERS).some(k => jokerAllowed(k)), solo: words().one === 'joueur' };
 }
 
 // Appelé à la fin de chaque renderView
 function afterRenderView() {
     // Écran de transition (nouvelle manche, fin de manche…) : petit « whoosh »
     if (!isRestoring && mainContent.querySelector('.transition-screen')) Sfx.play('whoosh');
+    if (typeof applyPlannedSpecials === 'function') applyPlannedSpecials();
     updateBonusBadge();
     startRevealImages();
     renderStandBadge();
@@ -52,12 +53,28 @@ function questionKey() {
 }
 
 function isBonusQuestion() { const k = questionKey(); return !!k && bonusKey === k; }
+
+// Spéciaux activés dans les paramètres (bonus, paris, duel) ; jamais en mode stand
+function specialOn(kind) {
+    const key = { bonus: 'specialBonus', bets: 'specialBets', duel: 'specialDuel' }[kind];
+    return !!key && !!readSettings()[key] && !standActive();
+}
+// Spécial prévu par le quiz pour la question affichée ('bonus', 'bet' ou '')
+function plannedSpecial() {
+    if (typeof customGame === 'undefined' || !customGame) return '';
+    const q = currentPhase === 'sim' ? (typeof sim !== 'undefined' && sim ? sim.q : null) : currentQuestionObject();
+    return (q && q.special) || '';
+}
 function bonusFactor() { return isBonusQuestion() ? 2 : 1; }
 
-function toggleBonus() {
+function toggleBonus() { setBonus(!isBonusQuestion()); }
+
+// on : true / false (la télécommande envoie l'état voulu, un double appui ne l'inverse pas)
+function setBonus(on) {
     const k = questionKey();
-    if (!k || isAnswerRevealed) return;
-    bonusKey = bonusKey === k ? null : k;
+    if (!k || isAnswerRevealed || on === isBonusQuestion()) return;
+    if (on && !specialOn('bonus')) { showToast('Question bonus désactivée (Paramètres › Jokers et spéciaux).'); return; }
+    bonusKey = on ? k : null;
     updateBonusBadge();
     if (bonusKey) { Sfx.play('bonus'); showToast('Question bonus : points doublés !'); }
     else showToast('Question bonus annulée');
@@ -75,23 +92,34 @@ function updateBonusBadge() {
 }
 
 // ---------------------------------------------------------------------------
-// JOKERS (option) : 50/50 sur un QCM, deuxième chance après une erreur au buzzer
+// JOKERS (réglables un à un) : 50/50 sur un QCM, deuxième chance après une erreur au buzzer
+// Pour en ajouter un : une ligne ici, un réglage dans js/settings-ui.js, son effet ci-dessous.
 // ---------------------------------------------------------------------------
-function jokersOn() { return !!readSettings().jokers && !standActive(); }
+const JOKERS = {
+    fifty: { setting: 'jokerFifty', label: '50/50', icon: '½' },
+    second: { setting: 'jokerSecond', label: 'Deuxième chance', icon: '↺' }
+};
+function jokerAllowed(kind) { return !!JOKERS[kind] && readSettings()[JOKERS[kind].setting] > 0 && !standActive(); }
 
 function teamJokers(team) {
-    if (!team.jokers) team.jokers = freshJokers();
-    return team.jokers;
+    if (!team.jokersUsed) team.jokersUsed = freshJokers();
+    return team.jokersUsed;
 }
+// Jokers qui restent à une équipe (nombre permis - déjà utilisés)
+function jokerLeft(team, kind) {
+    if (!team || !jokerAllowed(kind)) return 0;
+    return Math.max(0, readSettings()[JOKERS[kind].setting] - (teamJokers(team)[kind] || 0));
+}
+function useTeamJoker(team, kind) { const u = teamJokers(team); u[kind] = (u[kind] || 0) + 1; }
 
 function secondChanceAvailable(team) {
-    return jokersOn() && !!team && teamJokers(team).second > 0 && team.blocked && team.blockedLabel !== 'Faux départ'
+    return jokerLeft(team, 'second') > 0 && team.blocked && team.blockedLabel !== 'Faux départ'
         && team.blockedLabel !== 'Départage en cours' && isQuestionActive && !isAnswerRevealed
         && ['p1', 'p3_q'].includes(currentPhase) && !pauseState;
 }
 
 function fiftyAvailable(team) {
-    return jokersOn() && !!team && teamJokers(team).fifty > 0 && !!sim && sim.type === 'qcm' && !sim.closed
+    return jokerLeft(team, 'fifty') > 0 && !!sim && sim.type === 'qcm' && !sim.closed
         && !sim.answers[team.name] && !(sim.fifty && sim.fifty[team.name]) && sim.choiceOrder.length >= 3;
 }
 
@@ -99,7 +127,7 @@ function onJokerRequest(teamName, data) {
     const team = getTeam(teamName);
     if (!team || !data) return;
     if (data.kind === 'second' && secondChanceAvailable(team)) {
-        teamJokers(team).second--;
+        useTeamJoker(team, 'second');
         team.blocked = false;
         team.blockedLabel = '';
         team.falseStart = false;
@@ -114,7 +142,7 @@ function onJokerRequest(teamName, data) {
         const keep = right.concat(wrong).slice(0, Math.max(2, right.length));
         if (!sim.fifty) sim.fifty = {};
         sim.fifty[teamName] = sim.choiceOrder.filter(i => keep.includes(i));
-        teamJokers(team).fifty--;
+        useTeamJoker(team, 'fifty');
         recordJoker(teamName);
         Sfx.play('joker');
         showToast(`🃏 50/50 pour ${team.emoji} ${team.name}`);
@@ -413,7 +441,7 @@ function standTick() {
 
 // Nouvelle partie avec les mêmes équipes
 function standRestart() {
-    teams.forEach(t => { t.score = 0; t.jokers = freshJokers(); t.blocked = false; });
+    teams.forEach(t => { t.score = 0; t.jokersUsed = freshJokers(); t.blocked = false; });
     resetGameStats();
     updateScoreboard();
     currentQuestionIndex = 0;

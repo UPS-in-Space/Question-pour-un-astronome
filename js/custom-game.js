@@ -306,7 +306,8 @@ function toLegacy(q, round) {
         credit: q.credit ? escapeHtml(q.credit) : '',
         // Image qui se dévoile : mode et durée propres à la manche
         reveal: round.type === 'reveal' ? (round.settings.revealMode || 'blur') : null,
-        timer: round.type === 'reveal' ? (round.settings.duration || 30) : null
+        timer: round.type === 'reveal' ? (round.settings.duration || 30) : null,
+        special: q.special || ''   // Bonus ×2 ou question pariée, prévus dans l'éditeur
     };
 }
 
@@ -934,7 +935,7 @@ function simMessageFor(teamName) {
         msg.choices = sim.choiceOrder
             .map((ci, pos) => ({ i: ci, letter: CHOICE_LETTERS_[pos], text: q.choices[ci].text }))
             .filter(c => !kept || kept.includes(c.i));
-        if (!mine && !sim.closed && fiftyAvailable(getTeam(teamName))) msg.joker = 'fifty';
+        if (!mine && !sim.closed && fiftyAvailable(getTeam(teamName))) { msg.joker = 'fifty'; msg.jokerLeft = jokerLeft(getTeam(teamName), 'fifty'); }
     }
     if (sim.type === 'estimate') msg.unit = q.unit;
     if (sim.type === 'order') msg.items = sim.itemOrder.map(i => ({ i, text: sim.items[i] }));
