@@ -24,14 +24,21 @@ const logoFile=fs.existsSync(path.join(ROOT,'assets','ups-in-space.png'));await 
 check(await h.page.evaluate(f=>{const i=document.querySelector('.assoc-head-logo');return f?!!(i&&i.complete&&i.naturalWidth>0):!i;},logoFile),'host: association logo in header'+(logoFile?'':' (file missing: image removed)'));
 await h.page.evaluate(()=>QPA.openAbout());
 check(await h.page.isVisible('#about-overlay >> text=GNU AGPL-3.0'),'About: licence');
-check(await h.page.isVisible('#about-overlay >> text=développé par Nathan'),'About: credit');
+check(await h.page.isVisible('#about-overlay >> text=UPS in Space')&&!(await h.page.evaluate(()=>/Nathan/.test(document.getElementById('about-overlay').textContent))),'About: credit (association only)');
 await h.page.keyboard.press('Escape');check(!(await h.page.isVisible('#about-overlay')),'About closes with Escape');
 
-// Barre de temps : une barre neuve ou qui remonte se place sans animation
-const bars=await h.page.evaluate(()=>{const f=document.createElement('span');f.className='q-timer-fill';f.style.cssText='display:block;width:100px;height:4px;transition:transform 1s linear';document.body.appendChild(f);
-  const m=()=>new DOMMatrix(getComputedStyle(f).transform).a;setTimerBar(f,0.3);const a=m();setTimerBar(f,0.9);const b=m();setTimerBar(f,0.5);const c=m();f.remove();return [a,b,c];});
-check(Math.abs(bars[0]-0.3)<0.01&&Math.abs(bars[1]-0.9)<0.01,'timer bar: new/rising bar jumps without animation');
-check(bars[2]>0.85,'timer bar: decreasing bar animates smoothly');
+// Barre de temps : suit le minuteur à chaque image (pas de transition CSS qui saccade)
+const bars=await h.page.evaluate(async()=>{
+  document.body.insertAdjacentHTML('beforeend','<div id="q-timer" class="q-timer" style="position:fixed;top:0;left:0;right:0"><div class="q-timer-track"><span class="q-timer-fill"></span></div><span class="q-timer-num"></span></div>');
+  const f=document.querySelector('#q-timer .q-timer-fill');
+  const m=()=>new DOMMatrix(getComputedStyle(f).transform).a;
+  setTimerBar(f,0.3);const a=m();setTimerBar(f,0.9);const b=m();
+  qTimer.total=30;qTimer.running=true;qTimer.deadline=performance.now()+15000;
+  const seen=new Set();await new Promise(r=>{const t0=performance.now();(function s(){seen.add(f.style.transform);if(performance.now()-t0<500)requestAnimationFrame(s);else r();})();});
+  const c=m();qTimer.total=0;qTimer.running=false;document.getElementById('q-timer').remove();
+  return {a,b,c,steps:seen.size,trans:getComputedStyle(f).transitionProperty};});
+check(Math.abs(bars.a-0.3)<0.01&&Math.abs(bars.b-0.9)<0.01,'timer bar: set immediately');
+check(bars.c>0.45&&bars.c<0.5&&bars.steps>10&&!/transform/.test(bars.trans),'timer bar: follows the timer frame by frame ('+bars.steps+' steps)');
 
 await h.page.setInputFiles('#quiz-file-input',{name:'v1.quiz.zip',mimeType:'application/zip',buffer:Buffer.from(bytes)});
 await waitFor(()=>h.page.isVisible('.custom-quiz-box >> text=Quiz v1'));await h.page.click('text=Démarrer');

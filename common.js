@@ -7,7 +7,7 @@
 // À changer à chaque mise en ligne (commande : node outils/maj-version.js), en même temps que
 // les « ?v=… » des fichiers .html : un téléphone ou une télécommande restés ouverts avec une
 // ancienne version le voient en se connectant à l'écran, et se rechargent tout seuls.
-const APP_VERSION = '2026.12.07-0007';
+const APP_VERSION = '2026.12.07-0113';
 
 // Appelé par les téléphones et la télécommande avec la version annoncée par l'écran de jeu.
 // Recharge la page une seule fois par version (pas de boucle si l'écran est lui-même en retard).
@@ -38,6 +38,24 @@ const STUN_FALLBACK = [
     { urls: "stun:stun.relay.metered.ca:80" }
 ];
 let iceCache = null;
+
+// Nettoie la liste reçue du relais, pour qu'aucun navigateur ne la refuse :
+// « turns: » (TLS) ne fonctionne qu'en TCP ; une adresse « turns:…?transport=udp » (envoyée par turnix.io)
+// peut faire échouer toute la connexion sur certains navigateurs (Firefox, Safari). Renvoie null si rien d'utilisable.
+function cleanIceServers(list) {
+    if (!Array.isArray(list)) return null;
+    const out = [];
+    list.forEach(s => {
+        if (!s || typeof s !== 'object') return;
+        const urls = [].concat(s.urls || s.url || []).filter(u => typeof u === 'string' &&
+            /^(stun|stuns|turn|turns):/i.test(u) && !/^turns:.*[?&]transport=udp/i.test(u));
+        if (!urls.length) return;
+        const needsAuth = urls.some(u => /^turns?:/i.test(u));
+        if (needsAuth && !(typeof s.username === 'string' && typeof s.credential === 'string')) return;
+        out.push(needsAuth ? { urls, username: s.username, credential: s.credential } : { urls });
+    });
+    return out.length ? out : null;
+}
 
 // Adresse des identifiants TURN : config/asso.js, sinon turn-config.js
 function turnCredentialsUrl() {
@@ -71,14 +89,18 @@ async function runConnectionTest(peerOpen) {
             const res = await fetch(turnCredentialsUrl(), { signal: ctrl.signal, cache: 'no-store' });
             clearTimeout(t);
             if (!res.ok) throw new Error('HTTP ' + res.status);
-            const list = await res.json();
-            if (!Array.isArray(list) || !list.length) throw new Error('réponse vide');
+            const list = cleanIceServers(await res.json());
+            if (!list) throw new Error('réponse vide');
             servers = list;
             iceCache = { at: Date.now(), servers: list };
             turnOk = true;
         } catch (e) {
             turnOk = false;
-            turnDetail = "Impossible d'obtenir les identifiants du relais (" + (e.name === 'AbortError' ? 'délai dépassé' : e.message) + ") : vérifiez l'adresse et le quota du fournisseur TURN.";
+            turnDetail = e instanceof TypeError
+                // Échec réseau ou refus CORS (le navigateur ne distingue pas les deux)
+                ? "Le relais ne répond pas ou refuse ce site. Vérifiez l'adresse du relais, et que « " + location.origin +
+                  " » figure dans ALLOWED_ORIGINS (Worker Cloudflare) ou allowed_origins (turn-credentials.php)."
+                : "Impossible d'obtenir les identifiants du relais (" + (e.name === 'AbortError' ? 'délai dépassé' : e.message) + ") : vérifiez l'adresse et le quota du fournisseur TURN.";
         }
     }
     out.push({ id: 'turnCreds', label: 'Identifiants du relais TURN', ok: turnOk, detail: turnDetail });
@@ -131,8 +153,8 @@ async function getIceServers() {
     try {
         const res = await fetch(turnCredentialsUrl(), { signal: ctrl.signal, cache: 'no-store' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
-        const servers = await res.json();
-        if (!Array.isArray(servers) || servers.length === 0) throw new Error('Réponse invalide');
+        const servers = cleanIceServers(await res.json());
+        if (!servers) throw new Error('Réponse invalide');
         iceCache = { at: Date.now(), servers };
         return servers;
     } catch (e) {

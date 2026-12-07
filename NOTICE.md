@@ -15,8 +15,7 @@ plus de détails.
 En application de l'article 7, paragraphes b) et c), de l'AGPL-3.0, les conditions suivantes
 s'ajoutent à la licence pour toute copie, version modifiée ou mise en ligne de ce programme :
 
-1. **Attribution conservée.** La mention « Questions pour un Astronome - un projet UPS in Space,
-   développé par Nathan »,
+1. **Attribution conservée.** La mention « Questions pour un Astronome - un projet UPS in Space »,
    le lien vers le code source et la mention de la licence AGPL-3.0 doivent rester présents et lisibles
    dans les « Mentions légales appropriées » affichées par le programme (encart « À propos » / crédits
    du site) ainsi que dans ce fichier.

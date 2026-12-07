@@ -15,9 +15,12 @@ Pour retirer un quiz, supprimez son fichier puis relancez `node outils/liste-qui
 
 ## Quiz prêts à jouer
 
-`systeme-solaire`, `missions-spatiales` et `constellations` sont fabriqués par `node outils/quiz-prets.js`
+`systeme-solaire`, `missions-spatiales`, `constellations` et `banc-essai` sont fabriqués par `node outils/quiz-prets.js`
 (questions écrites dans ce script). Après une correction dans le script : relancer `node outils/quiz-prets.js`,
 puis `node outils/liste-quiz.js`. Ils sont aussi proposés dans l'éditeur (« Partir d'un modèle ») pour être adaptés.
+`banc-essai` (« Banc d'essai ») sert à tester le jeu à la main : une manche par type, la réponse écrite dans chaque
+question, une image et un son fabriqués par le script. Pour ne pas le montrer au public, supprimez-le puis relancez
+`node outils/liste-quiz.js`.
 
 ## Quiz privés
 

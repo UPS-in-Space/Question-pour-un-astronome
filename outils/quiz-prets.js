@@ -1,7 +1,8 @@
 // outils/quiz-prets.js : fabrique les quiz prêts à l'emploi du dossier quizzes/
 // ---------------------------------------------------------------------------
 // Usage : node outils/quiz-prets.js   (puis node outils/liste-quiz.js)
-// Écrit quizzes/systeme-solaire.quiz.zip, missions-spatiales.quiz.zip et constellations.quiz.zip
+// Écrit quizzes/systeme-solaire.quiz.zip, missions-spatiales.quiz.zip, constellations.quiz.zip
+// et banc-essai.quiz.zip (une manche par type, pour tester le jeu à la main)
 // à partir des questions ci-dessous. Ils apparaissent dans « Quiz de l'association » sur l'écran
 // d'accueil, et dans l'éditeur (« Partir d'un modèle »). Sans images : ils restent légers.
 // Pour les modifier : changer ce fichier et relancer, ou les ouvrir dans l'éditeur.
@@ -152,18 +153,167 @@ const QUIZZES = [
     }
 ];
 
+// ---------------------------------------------------------------------------
+// Banc d'essai : une manche par type, réponses écrites dans les questions, pour tester le jeu à la main.
+// Image et son fabriqués ici (aucun fichier extérieur, aucun droit à vérifier).
+// ---------------------------------------------------------------------------
+const zlib = require('zlib');
+
+// Image PNG 960 × 540 : Soleil à gauche, planètes alignées, Saturne et ses anneaux
+function benchPng() {
+    const W = 960, H = 540;
+    const bodies = [
+        { x: 90, y: 270, r: 110, c: [255, 205, 60] },     // Soleil (cases de gauche)
+        { x: 260, y: 270, r: 14, c: [170, 160, 150] },    // Mercure
+        { x: 330, y: 270, r: 22, c: [235, 200, 140] },    // Vénus
+        { x: 410, y: 270, r: 24, c: [70, 140, 230] },     // Terre
+        { x: 480, y: 270, r: 18, c: [215, 90, 50] },      // Mars
+        { x: 590, y: 270, r: 55, c: [220, 170, 120] },    // Jupiter
+        { x: 735, y: 270, r: 42, c: [240, 215, 140] },    // Saturne (cible de l'épingle)
+        { x: 860, y: 270, r: 30, c: [130, 210, 220] }     // Uranus
+    ];
+    const raw = Buffer.alloc((W * 3 + 1) * H);
+    for (let y = 0; y < H; y++) {
+        const row = y * (W * 3 + 1);
+        raw[row] = 0;
+        for (let x = 0; x < W; x++) {
+            let c = [20 + (y * 15 / H) | 0, 18, 45 + (x * 20 / W) | 0];
+            if (((x * 7919 + y * 104729) % 977) === 0) c = [255, 255, 255];   // étoiles
+            const dxs = x - 735, dys = (y - 270) * 3.2;
+            const ring = Math.hypot(dxs, dys);
+            if (ring > 55 && ring < 78) c = [200, 180, 130];                  // anneaux de Saturne
+            for (const b of bodies) {
+                const d = Math.hypot(x - b.x, y - b.y);
+                if (d <= b.r) { const k = 1 - 0.35 * (d / b.r); c = b.c.map(v => Math.round(v * k)); }
+            }
+            raw[row + 1 + x * 3] = c[0]; raw[row + 2 + x * 3] = c[1]; raw[row + 3 + x * 3] = c[2];
+        }
+    }
+    const chunk = (type, data) => {
+        const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+        const td = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+        const crc = Buffer.alloc(4); crc.writeUInt32BE(zlib.crc32(td) >>> 0);
+        return Buffer.concat([len, td, crc]);
+    };
+    const ihdr = Buffer.alloc(13);
+    ihdr.writeUInt32BE(W, 0); ihdr.writeUInt32BE(H, 4); ihdr[8] = 8; ihdr[9] = 2; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
+    return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr),
+        chunk('IDAT', zlib.deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
+}
+
+// Son WAV : trois bips montants (1,2 s, 22 kHz, mono)
+function benchWav() {
+    const rate = 22050, notes = [523.25, 659.25, 783.99], dur = 0.4, n = Math.round(rate * dur * notes.length);
+    const data = Buffer.alloc(n * 2);
+    for (let i = 0; i < n; i++) {
+        const t = i / rate, k = Math.floor(t / dur), local = t - k * dur;
+        const env = Math.min(1, local / 0.02) * Math.min(1, (dur - local) / 0.08);
+        data.writeInt16LE(Math.round(Math.sin(2 * Math.PI * notes[k] * t) * env * 0.5 * 32767), i * 2);
+    }
+    const h = Buffer.alloc(44);
+    h.write('RIFF', 0); h.writeUInt32LE(36 + data.length, 4); h.write('WAVE', 8); h.write('fmt ', 12);
+    h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(rate, 24);
+    h.writeUInt32LE(rate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(data.length, 40);
+    return Buffer.concat([h, data]);
+}
+
+function benchRound(type, title, rules, questions, settings = {}) {
+    const r = round(type, title, '', questions, settings);
+    r.rules = rules;
+    return r;
+}
+const IMG = 'images/banc-systeme.png', SON = 'sons/banc-bips.wav';
+const it = (q, a) => `${q} (réponse : ${a})`;
+
+const carte = benchRound('carte', '2 · À la carte', '', [], { perTheme: 2, steal: true });
+carte.themes = [
+    { name: 'Planètes', questions: [buz(it('Planète rouge ?', 'Mars'), 'Mars'), buz(it('Plus grande planète ?', 'Jupiter'), 'Jupiter', '', 2)] },
+    { name: 'Étoiles', questions: [buz(it('Étoile du Système solaire ?', 'le Soleil'), 'Le Soleil'), buz(it('Étoile qui indique le nord ?', 'la Polaire'), "L'étoile Polaire", '', 2)] }
+].map(t => ({ id: '', name: t.name, questions: t.questions.map(q => QF.normalizeQuestion(q, 'carte')) }));
+
+QUIZZES.push({
+    file: 'banc-essai.quiz.zip',
+    title: "Banc d'essai (test du jeu)",
+    description: "Quiz technique : une manche par type de question, avec la réponse écrite dans chaque question, pour vérifier le jeu à la main avant une soirée.",
+    rules: "**Quiz de test.** Chaque manche essaie un type de question ; la bonne réponse est écrite entre parenthèses.\nÀ vérifier : buzzers, réponses sur les téléphones, points, minuteurs, image, son, télécommande.",
+    files: { [IMG]: benchPng(), [SON]: benchWav() },
+    rounds: [
+        benchRound('buzzer', '1 · Buzzer, son et image', "Le premier qui buzze répond. Une question joue un son, une autre montre une image.", [
+            Object.assign(buz(it('Que joue ce son ?', 'trois bips'), 'Trois bips', 'Le son est joué sur l\'écran principal.'), { media: SON }),
+            Object.assign(buz(it('Quelle planète a des anneaux sur cette image ?', 'Saturne'), 'Saturne'), { img: IMG }),
+            buz(it('Combien font 2 + 2 ?', '4'), '4')
+        ]),
+        carte,
+        benchRound('progressive', '3 · Texte progressif', '', [
+            buz(it('Je suis la planète où nous vivons, la troisième à partir du Soleil', 'la Terre'), 'La Terre'),
+            buz(it('Je suis le satellite naturel de la Terre', 'la Lune'), 'La Lune')
+        ]),
+        benchRound('reveal', '4 · Image qui se dévoile', '', [
+            Object.assign(buz(it('Que montre cette image ?', 'des planètes'), 'Le Système solaire'), { img: IMG })
+        ], { duration: 20 }),
+        benchRound('qcm', '5 · QCM', '', [
+            qcm(it('Couleur du Soleil sur l\'image ?', 'jaune'), 'Jaune', ['Bleu', 'Vert', 'Violet']),
+            qcm(it('Combien de lunes a la Terre ?', '1'), '1', ['0', '2', '3'])
+        ], { duration: 15, speedBonus: true }),
+        benchRound('truefalse', '6 · Vrai ou faux', '', [
+            tf(it('La Terre est ronde.', 'vrai'), true),
+            tf(it('La Lune est une étoile.', 'faux'), false)
+        ], { duration: 10 }),
+        benchRound('estimate', '7 · Estimation', '', [
+            est(it('Combien de planètes dans le Système solaire ?', '8'), 8, 'planètes', '', { mode: 'closest' }, 1),
+            est(it('Combien de jours dans une année ?', '365, à 10 près'), 365, 'jours', '', { mode: 'zone', tolerance: 10, toleranceType: 'abs' }, 1)
+        ], { duration: 20 }),
+        benchRound('image', '8 · Placer sur l\'image', '', [
+            Object.assign({ q: it('Touchez la case où se trouve le Soleil', 'cases de gauche'), d: '', difficulty: 1, img: IMG, variant: 'grid', grid: { rows: 3, cols: 4, cells: [0, 4, 8] } }),
+            Object.assign({ q: it('Touchez Saturne', 'la planète à anneaux'), d: '', difficulty: 1, img: IMG, variant: 'pin', pin: { x: 735 / 960, y: 0.5, radius: 0.05, outer: 0.2, aspect: 960 / 540 } })
+        ], { duration: 25 }),
+        benchRound('order', '9 · Remettre dans l\'ordre', '', [
+            ord(it('Du plus proche au plus loin du Soleil', 'Mercure, Vénus, Terre, Mars'), ['Mercure', 'Vénus', 'Terre', 'Mars'], '', 1)
+        ], { duration: 25 }),
+        benchRound('match', '10 · Associer', '', [
+            match(it('Associez chaque planète à sa couleur', 'Mars rouge, Terre bleue, Soleil jaune'), [['Mars', 'Rouge'], ['Terre', 'Bleue'], ['Soleil', 'Jaune']], '', 1)
+        ], { duration: 25 }),
+        benchRound('text', '11 · Réponse libre', '', [
+            Object.assign(buz(it('Nom de notre galaxie ?', 'Voie lactée'), 'La Voie lactée'), { accept: ['Voie lactée', 'Voie lactee', 'Milky Way'] }),
+            buz(it('Planète rouge ? (essayez une faute : « Mras »)', 'Mars'), 'Mars')
+        ], { duration: 20 }),
+        benchRound('intrus', '12 · Intrus', '', [
+            { q: it('Lequel n\'est pas une planète ?', 'la Lune'), d: '', difficulty: 1, choices: [{ text: 'Mars', correct: false }, { text: 'La Lune', correct: true }, { text: 'Vénus', correct: false }, { text: 'Jupiter', correct: false }] }
+        ], { duration: 15 }),
+        benchRound('timeline', '13 · Ligne du temps', '', [
+            { q: it('Premier pas sur la Lune ?', '1969 ; avec curseur'), d: '', difficulty: 1, value: 1969, unit: '', min: 1900, max: 2030, scoring: { mode: 'gradient', tolerance: 20 } },
+            { q: it('Lancement de Spoutnik ?', '1957 ; sans curseur, au clavier'), d: '', difficulty: 1, value: 1957, unit: '', scoring: { mode: 'zone', tolerance: 5 } }
+        ], { duration: 20 }),
+        benchRound('rafale', '14 · Rafale vrai/faux', '', [
+            { q: it('Enchaînez !', 'vrai, faux, vrai, faux'), d: '', difficulty: 1, statements: [
+                { text: 'Le Soleil est une étoile', answer: true }, { text: 'Mars est bleue', answer: false },
+                { text: 'Jupiter est une planète géante', answer: true }, { text: 'La Lune a des anneaux', answer: false }] }
+        ], { duration: 25 }),
+        benchRound('mixed', '15 · Manche mixte', "Un peu de tout : selon la question, on buzze ou on répond sur son téléphone.", [
+            Object.assign(qcm(it('Planète la plus proche du Soleil ?', 'Mercure'), 'Mercure', ['Mars', 'Neptune']), { type: 'qcm' }),
+            Object.assign(buz(it('Couleur de Mars ?', 'rouge'), 'Rouge'), { type: 'buzzer' }),
+            Object.assign(tf(it('Saturne a des anneaux.', 'vrai'), true), { type: 'truefalse' }),
+            Object.assign(est(it('Combien de lunes a Mars ?', '2'), 2, 'lunes', '', { mode: 'closest' }, 1), { type: 'estimate' })
+        ])
+    ]
+});
+
 const dir = path.join(__dirname, '..', 'quizzes');
 for (const def of QUIZZES) {
     const quiz = QF.newQuiz();
     quiz.meta.title = def.title;
     quiz.meta.author = 'Questions pour un Astronome';
     quiz.meta.description = def.description;
+    if (def.rules) quiz.meta.rules = def.rules;
     quiz.rounds = def.rounds;
-    const issues = QF.validateQuiz(quiz, () => true).filter(i => i.level === 'error');
+    const files = def.files || {};
+    const issues = QF.validateQuiz(quiz, f => f in files).filter(i => i.level === 'error');
     if (issues.length) { console.error(`✗ ${def.file} :`, issues.map(i => i.msg).join(' | ')); process.exitCode = 1; continue; }
     const out = JSON.parse(JSON.stringify(quiz));
     out.meta.updated = new Date().toISOString();
-    const zip = fflate.zipSync({ 'quiz.json': [fflate.strToU8(JSON.stringify(out, null, 2)), { level: 6 }] });
+    const entries = { 'quiz.json': [fflate.strToU8(JSON.stringify(out, null, 2)), { level: 6 }] };
+    for (const [name, buf] of Object.entries(files)) entries[name] = [new Uint8Array(buf), { level: name.endsWith('.wav') ? 6 : 0 }];
+    const zip = fflate.zipSync(entries);
     fs.writeFileSync(path.join(dir, def.file), zip);
     console.log(`✓ ${def.file} : ${QF.countQuestions(quiz)} questions`);
 }

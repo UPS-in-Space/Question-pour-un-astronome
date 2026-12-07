@@ -103,7 +103,7 @@
             <div class="about-sheet">
                 <span class="eyebrow">À propos</span>
                 <h2 id="about-title">Questions pour un Astronome</h2>
-                <p class="about-credit">Un projet <strong>UPS in Space</strong><span>développé par Nathan</span></p>
+                <p class="about-credit">Un projet <strong>UPS in Space</strong></p>
                 ${cfg.adaptedBy ? `<p class="about-adapted">Version adaptée par <strong>${esc(cfg.adaptedBy)}</strong></p>` : ''}
                 ${cfg.association.name && cfg.association.name !== 'UPS in Space'
                     ? `<p class="about-adapted">Proposé par ${assoUrl ? `<a href="${esc(assoUrl)}" target="_blank" rel="noopener">${name}</a>` : `<strong>${name}</strong>`}</p>` : ''}

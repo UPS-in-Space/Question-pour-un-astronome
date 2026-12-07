@@ -1003,7 +1003,7 @@ window.quizViewHtml = function () {
     }
     // Accueil : partir d'un modèle, importer un tableur, petite visite guidée
     html = html.replace('<div class="welcome-actions">', `<div class="welcome-actions">
-                <button class="welcome-card" data-act="templates"><strong>${ICON.star} Partir d'un modèle</strong><span>Une structure de soirée à remplir, ou un quiz prêt à jouer.</span></button>
+                <button class="welcome-card" data-act="templates"><strong>${ICON.layout} Partir d'un modèle</strong><span>Une structure de soirée à remplir, ou un quiz prêt à jouer.</span></button>
                 <button class="welcome-card" data-act="csv"><strong>${ICON.plus} Coller des questions</strong><span>Depuis un tableur (CSV) ou en « question ; réponse ».</span></button>`)
         .replace('<p class="hint">Votre travail est enregistré', `<ol class="tour">
                 <li><b>Ajoutez une manche</b> et choisissez son type (buzzer, QCM, estimation…).</li>

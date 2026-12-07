@@ -145,7 +145,7 @@ code { font-size: 0.85em; background: var(--ink); padding: 0.05em 0.35em; border
 .welcome-card:hover { border-color: var(--cream); }
 .welcome-card:active { transform: scale(0.98); }
 .welcome-card strong { display: flex; align-items: center; gap: 0.4rem; color: var(--cream); font-size: 1.02rem; }
-.welcome-card span { color: var(--muted); font-size: 0.85rem; }
+.welcome-card > span { color: var(--muted); font-size: 0.85rem; }
 
 .summary-list { list-style: none; margin: 0 0 1rem; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
 .summary-list li {

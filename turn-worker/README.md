@@ -30,7 +30,7 @@ Le jeton reste chez Cloudflare, jamais dans le dépôt.
 2. **Edit code** : coller le contenu de [`worker.js`](worker.js) et **Deploy**.
 3. **Settings → Variables and Secrets** :
    - `TURNIX_TOKEN` (**Secret**) : le jeton turnix.io
-   - `ALLOWED_ORIGINS` (Text) : `https://loxuskingstar.github.io` (ajouter
+   - `ALLOWED_ORIGINS` (Text) : `https://ups-in-space.github.io` (domaine seul, sans le chemin ; ajouter
      `,http://localhost:5500` pour tester en local)
    - `TURN_TTL` (Text, facultatif) : durée de vie des identifiants en secondes (défaut 21600 = 6 h,
      plus longue qu'une soirée : une connexion ouverte garde ses identifiants jusqu'au bout)

@@ -135,6 +135,8 @@ h3 { font-size: 1.6rem; }
 .rules-intro { text-align: center; font-size: 1.3rem; line-height: 1.6; margin: 0 0 2.5rem; color: var(--white); }
 .rules-intro b { color: var(--cream); }
 .rules-intro span { color: var(--muted); }
+.rules-own { max-width: 980px; margin: -1.2rem auto 2.2rem; padding: 1rem 1.6rem; border-radius: 18px; background: var(--surface); border-left: 5px solid var(--sun); font-size: 1.2rem; line-height: 1.55; text-align: left; }
+.rules-own b, .rules-own strong { color: var(--cream); }
 .rules-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; width: 100%; max-width: 1300px; }
 .rule-card { background: var(--surface); border-radius: var(--radius-lg); padding: 2rem 2rem 1.6rem; }
 .rule-num {
@@ -381,7 +383,7 @@ h3 { font-size: 1.6rem; }
 .q-timer-fill {
     display: block; width: 100%; height: 100%;
     background: var(--cream); border-radius: inherit;
-    transform-origin: left center; transition: transform 0.2s linear, background-color 0.3s ease;
+    transform-origin: left center; transition: background-color 0.3s ease; will-change: transform;
 }
 .q-timer-num { font-family: var(--font-title); font-size: 2rem; color: var(--cream); min-width: 4.5ch; text-align: right; line-height: 1; }
 .q-timer.low .q-timer-fill { background: var(--sun); }
@@ -431,7 +433,7 @@ body.practice { padding-top: 2.6rem; }
 .buzz-timer { display: flex; align-items: center; gap: 0.9rem; width: 100%; margin: -0.3rem 0 1.1rem; }
 .buzz-timer[hidden] { display: none; }
 .buzz-timer-track { flex: 1; height: 8px; border-radius: var(--pill); background: var(--surface-2); overflow: hidden; }
-.buzz-timer-fill { display: block; width: 100%; height: 100%; background: var(--sun); transform-origin: left center; transition: transform 0.2s linear; }
+.buzz-timer-fill { display: block; width: 100%; height: 100%; background: var(--sun); transform-origin: left center; will-change: transform; }
 .buzz-timer-num { font-family: var(--font-title); font-size: 1.7rem; color: var(--sun); min-width: 3.2ch; text-align: right; line-height: 1; }
 .buzz-timer.expired .buzz-timer-num { color: var(--ko); font-family: var(--font-body); font-weight: 700; font-size: 1.1rem; min-width: auto; }
 .buzz-popup.time-up { box-shadow: inset 0 0 0 2px var(--ko), 0 24px 60px rgba(0, 0, 0, 0.55); }

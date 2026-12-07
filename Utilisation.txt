@@ -159,6 +159,10 @@ Jouer un quiz personnalisé :
 - Accueil > « Jouer un quiz personnalisé (.zip) » > choisir le .quiz.zip exporté par l'éditeur.
   Le quiz reste chargé (même après rechargement de la page) jusqu'à « Revenir au quiz de base ».
 - Puis « Démarrer » comme d'habitude : équipes, règles (générées d'après les manches du quiz), puis les manches dans l'ordre.
+  Les règles se modifient dans l'éditeur : « Règles du jeu » (panneau du quiz, bloc affiché sur l'écran des règles) et
+  « Règle de la manche » (dans chaque manche : remplace l'explication automatique, sur l'écran des règles et au début de la manche).
+- Quiz « Banc d'essai (test du jeu) » (accueil > Quiz de l'association) : une manche par type de question, avec la réponse
+  écrite dans chaque question, un son et une image ; pour vérifier le jeu à la main avant une soirée.
   Les réglages du quiz (minuteurs, faux départ) sont appliqués au démarrage ; ils restent modifiables comme d'habitude.
 - Entre deux manches, un écran « Manche terminée » : « Manche suivante » (écran ou télécommande). Après la dernière, le podium.
 - Buzzer classique, À la carte et Texte progressif se jouent comme les manches du quiz de base.

@@ -30,6 +30,7 @@ mon-quiz.quiz.zip
     "title": "Spécial Système solaire",
     "author": "UPS in Space",
     "description": "",
+    "rules": "",                       // règles du jeu écrites par l'auteur (1 500 caractères au plus), écran des règles
     "cover": "images/i3k2.webp",      // ou null
     "playMode": "teams",               // "teams" | "solo" (ne change que les textes)
     "created": "2026-12-06T10:00:00.000Z",
@@ -53,6 +54,7 @@ mon-quiz.quiz.zip
   "type": "buzzer",          // buzzer | carte | progressive | reveal | qcm | truefalse | estimate | image | order | match | text | intrus | timeline | rafale | mixed
   "title": "Qualifications",
   "intro": "Texte affiché avant la manche",
+  "rules": "",               // règle de la manche (400 caractères au plus) ; vide = explication automatique selon le type
   "draw": { "mode": "all", "count": 10, "order": "fixed" },
       // mode : "all" = toutes ; "random" = tirage équilibré de `count` (ignoré pour carte)
       // order : "fixed" = ordre de la liste ; "shuffle" = mélangées à chaque partie (carte : dans chaque thème)
@@ -127,6 +129,7 @@ Le **tirage équilibré** fonctionne comme dans le jeu actuel (`QuizFormat.drawQ
 }
 ```
 
+`meta.rules` et la `rules` d'une manche sont facultatifs (ajoutés en v1.1, `**gras**` et `*italique*` possibles).
 `tags` et `credit` sont facultatifs (ajoutés en v1.1) : un quiz plus ancien reste valide, un lecteur plus ancien les ignore.
 
 - Le texte n'est jamais interprété comme du HTML : `QuizFormat.formatText()` échappe tout, puis applique le gras, l'italique et les retours à la ligne.

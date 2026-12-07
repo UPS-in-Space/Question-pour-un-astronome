@@ -2017,18 +2017,30 @@ function timerChanged() {
 // (nouveau minuteur, fin du temps de lecture) se place sans animation, sinon elle fait un aller-retour.
 function setTimerBar(fill, ratio) {
     if (!fill) return;
-    const v = Math.max(0, Math.min(1, ratio));
-    const prev = parseFloat(fill.dataset.ratio);
-    const value = `scaleX(${v.toFixed(4)})`;
-    if (!(prev >= 0) || v > prev + 0.001) {
-        fill.style.transition = 'none';
-        fill.style.transform = value;
-        void fill.offsetWidth;
-        fill.style.transition = '';
-    } else {
-        fill.style.transform = value;
+    const v = Math.max(0, Math.min(1, ratio)).toFixed(4);
+    if (fill.dataset.ratio === v) return;
+    fill.style.transform = `scaleX(${v})`;
+    fill.dataset.ratio = v;
+    if (!timerBarsLoop) timerBarsLoop = requestAnimationFrame(timerBarsFrame);
+}
+
+// Barres de temps fluides : recalculées à chaque image de l'écran (le texte « 35 s » reste mis à jour par les minuteurs).
+// Une transition CSS entre deux mises à jour de 200 ms donnait des à-coups dès que la page avait du travail.
+// La boucle ne tourne que pendant qu'un minuteur avance (relancée par setTimerBar).
+let timerBarsLoop = 0;
+function timerBarsFrame() {
+    timerBarsLoop = 0;
+    let moving = false;
+    const q = document.getElementById('q-timer');
+    if (q && !q.hidden) {
+        const fill = q.querySelector('.q-timer-fill');
+        if (readingPhase) { setTimerBar(fill, readingRemainingMs() / readingPhase.duration); moving = true; }
+        else if (qTimer.total) { setTimerBar(fill, timerRemainingMs() / (qTimer.total * 1000)); moving = moving || qTimer.running; }
     }
-    fill.dataset.ratio = String(v);
+    const b = document.getElementById('buzz-timer');
+    if (b && !b.hidden && aTimer.total) { setTimerBar(b.querySelector('.buzz-timer-fill'), answerRemainingMs() / (aTimer.total * 1000)); moving = moving || !aTimer.expired; }
+    if (moving && !timerBarsLoop) timerBarsLoop = requestAnimationFrame(timerBarsFrame);
+    else if (!moving && timerBarsLoop) { cancelAnimationFrame(timerBarsLoop); timerBarsLoop = 0; }
 }
 
 function renderTimer() {

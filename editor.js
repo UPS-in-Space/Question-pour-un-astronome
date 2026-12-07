@@ -363,7 +363,7 @@ function quizViewHtml() {
             <div class="welcome-actions">
                 <button class="welcome-card" data-act="add-round"><strong>${ICON.plus} Partir de zéro</strong><span>Choisir le type de la première manche.</span></button>
                 <button class="welcome-card" data-act="open-zip"><strong>${ICON.open} Ouvrir un .zip</strong><span>Modifier un quiz déjà exporté.</span></button>
-                <button class="welcome-card" data-act="import-base"><strong>${ICON.star} Partir du quiz de base</strong><span>Les 3 manches et toutes les questions du jeu actuel.</span></button>
+                <button class="welcome-card" data-act="import-base"><strong>${ICON.list} Partir du quiz de base</strong><span>Les 3 manches et toutes les questions du jeu actuel.</span></button>
             </div>
             <p class="hint">Votre travail est enregistré automatiquement dans ce navigateur. Pour le garder ou le partager, exportez le <b>.zip</b>.</p>
         </section>` : '';
@@ -394,6 +394,9 @@ function quizViewHtml() {
                 </div>
                 <label class="f f-wide"><span class="f-label">Description</span>
                     <textarea class="input" rows="2" ${bind('quiz', '', 'meta.description')} placeholder="Quelques mots sur le quiz (facultatif)" maxlength="500">${esc(m.description)}</textarea></label>
+                <label class="f f-wide"><span class="f-label">Règles du jeu <span class="muted">(affichées sur l'écran des règles avant la partie, facultatif)</span></span>
+                    <textarea class="input" rows="3" ${bind('quiz', '', 'meta.rules')} placeholder="ex. Pas de téléphone pour chercher les réponses ! L'équipe gagnante choisit la question bonus." maxlength="1500">${esc(m.rules || '')}</textarea>
+                    <small class="hint">La règle de chaque manche se change dans la manche. **gras** et *italique* possibles.</small></label>
                 <div class="f f-wide"><span class="f-label">Image de couverture <span class="muted">(facultatif, affichée sur l'écran d'accueil)</span></span>
                     ${imageFieldHtml('quiz', '', 'meta.cover', 'Ajouter une couverture')}</div>
             </div>
@@ -552,6 +555,8 @@ function roundViewHtml(round) {
             <div class="form-grid">
                 <label class="f f-wide"><span class="f-label">Texte d'introduction <span class="muted">(affiché avant la manche, facultatif)</span></span>
                     <textarea class="input" rows="2" ${bind('round', round.id, 'intro')} maxlength="600" placeholder="ex. Attention, chaque bonne réponse rapporte double !">${esc(round.intro)}</textarea></label>
+                <label class="f f-wide"><span class="f-label">Règle de la manche <span class="muted">(écran des règles et début de manche ; vide = explication automatique)</span></span>
+                    <textarea class="input" rows="2" ${bind('round', round.id, 'rules')} maxlength="400" placeholder="ex. Chaque équipe a droit à un seul essai ; une mauvaise réponse coûte 1 point.">${esc(round.rules || '')}</textarea></label>
             </div>
             <div class="form-grid cols-4 settings-row">${settings}</div>
         </section>
@@ -1846,7 +1851,8 @@ const ICON = {
     eye: svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
     image: svg('<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/>'),
     open: svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
-    star: svg('<path d="M12 2c.9 7.2 4.8 9.1 10 10-5.2.9-9.1 2.8-10 10-.9-7.2-4.8-9.1-10-10 5.2-.9 9.1-2.8 10-10z"/>'),
+    layout: svg('<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 9v12"/>'),
+    list: svg('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>'),
     play: svg('<path d="M8 5.5v13l11-6.5z"/>')
 };
 

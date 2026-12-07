@@ -249,6 +249,11 @@ function roundHowTo(r) {
     return '';
 }
 
+// Règle d'une manche : celle écrite dans l'éditeur, sinon l'explication automatique selon le type
+function roundRuleHtml(r) {
+    return r.rules && r.rules.trim() ? QF_().formatText(r.rules) : roundHowTo(r);
+}
+
 function customRulesHtml() {
     const quiz = customGame.quiz;
     const settings = readSettings();
@@ -261,7 +266,7 @@ function customRulesHtml() {
             <h3>${escapeHtml(r.title || QF_().TYPES[r.type].label)}</h3>
             <ul>
                 <li><strong>${roundPlayedLabel(r)}</strong> · ${QF_().TYPES[r.type].label}</li>
-                <li>${roundHowTo(r)}</li>
+                <li>${roundRuleHtml(r)}</li>
             </ul>
         </article>`).join('');
     return `
@@ -271,6 +276,7 @@ function customRulesHtml() {
         </div>
         ${quiz.meta.cover && customGame.urls.has(quiz.meta.cover) ? `<img class="custom-cover" src="${customGame.urls.get(quiz.meta.cover)}" alt="">` : ''}
         ${quiz.meta.description ? `<p class="rules-intro">${QF_().formatText(quiz.meta.description)}</p>` : ''}
+        ${quiz.meta.rules && quiz.meta.rules.trim() ? `<div class="rules-own">${QF_().formatText(quiz.meta.rules)}</div>` : ''}
         ${hasBuzzer ? `<p class="rules-intro"><span>Manches à buzzer : une seule tentative par ${customWords().one} et par question${settings.timer ? `, ${settings.timer} secondes pour buzzer` : ''}, puis <b>${settings.answerTime} secondes</b> pour répondre.</span></p>` : ''}
         <div class="rules-grid rules-custom ${quiz.rounds.length > 6 ? 'rules-many' : ''}">${cards}</div>
         <div class="screen-actions">
@@ -321,7 +327,7 @@ function startCustomRound(index) {
         `Manche ${index + 1} / ${rounds.length} · ${QF_().TYPES[r.type].label}`,
         escapeHtml(r.title || QF_().TYPES[r.type].label),
         'Commencer', 'beginCustomRound()',
-        (r.intro ? QF_().formatText(r.intro) + '<br>' : '') + `<span class="round-howto">${roundHowTo(r)}</span>`));
+        (r.intro ? QF_().formatText(r.intro) + '<br>' : '') + `<span class="round-howto">${roundRuleHtml(r)}</span>`));
     broadcastToTeams({ type: 'lock', winner: 'Nouvelle manche !' });
     notifyPhonesScores();
 }

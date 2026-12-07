@@ -10,7 +10,7 @@
 //                               (celui de https://astro-quiz.metered.live)
 //   METERED_API_KEY  (SECRET) : la clé "apiKey" de l'identifiant TURN créé dans Metered
 //   ALLOWED_ORIGINS  (texte)  : sites autorisés, séparés par des virgules, ex.
-//                               "https://loxuskingstar.github.io,http://localhost:5500"
+//                               "https://ups-in-space.github.io,http://localhost:5500" (domaine seul, sans chemin)
 //
 // Réponse envoyée au jeu : la liste des serveurs au format du navigateur, [{ urls, username, credential }, …]
 //

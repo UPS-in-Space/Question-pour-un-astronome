@@ -160,7 +160,7 @@
         return {
             format: FORMAT,
             version: VERSION,
-            meta: { title: '', author: '', description: '', cover: null, playMode: 'teams', created: t, updated: t },
+            meta: { title: '', author: '', description: '', rules: '', cover: null, playMode: 'teams', created: t, updated: t },
             settings: { timer: 20, stealTimer: 10, answerTime: 5, falseStart: 0 },
             rounds: []
         };
@@ -192,6 +192,7 @@
             type,
             title: TYPES[type].label,
             intro: '',
+            rules: '',
             draw: { mode: 'all', count: 10, order: 'fixed' },
             settings: defaultRoundSettings(type)
         };
@@ -289,6 +290,7 @@
         quiz.meta.title = str(quiz.meta.title);
         quiz.meta.author = str(quiz.meta.author);
         quiz.meta.description = str(quiz.meta.description);
+        quiz.meta.rules = str(quiz.meta.rules).slice(0, 1500);
         quiz.meta.cover = cleanPath(quiz.meta.cover);
         quiz.meta.playMode = quiz.meta.playMode === 'solo' ? 'solo' : 'teams';
 
@@ -311,6 +313,7 @@
         r.type = type;
         r.title = str(raw.title);
         r.intro = str(raw.intro);
+        r.rules = str(raw.rules).slice(0, 400);
         r.draw = Object.assign(base.draw, isPlainObject(raw.draw) ? raw.draw : {});
         r.draw.mode = r.draw.mode === 'random' ? 'random' : 'all';
         r.draw.count = clampInt(r.draw.count, 1, 500, 10);

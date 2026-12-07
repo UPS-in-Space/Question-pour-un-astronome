@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://loxuskingstar.github.io/Question-pour-un-astronome/"><b>▶ Jouer maintenant</b></a>
+  <a href="https://ups-in-space.github.io/Question-pour-un-astronome/"><b>▶ Jouer maintenant</b></a>
 </p>
 
 ---

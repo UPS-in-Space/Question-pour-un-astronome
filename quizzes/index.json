@@ -1,5 +1,14 @@
 [
   {
+    "file": "banc-essai.quiz.zip",
+    "title": "Banc d'essai (test du jeu)",
+    "author": "Questions pour un Astronome",
+    "description": "Quiz technique : une manche par type de question, avec la réponse écrite dans chaque question, pour vérifier le jeu à la main avant une soirée.",
+    "playMode": "teams",
+    "rounds": 15,
+    "questions": 30
+  },
+  {
     "file": "constellations.quiz.zip",
     "title": "Étoiles et constellations",
     "author": "Questions pour un Astronome",
