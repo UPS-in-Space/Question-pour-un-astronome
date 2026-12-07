@@ -12,6 +12,7 @@
 //      return [
 //          'turnix_token'    => 'LE_JETON_API_TURNIX',         // turnix.io (ne jamais le mettre dans le dépôt)
 //          'turn_ttl'        => 21600,                         // facultatif : durée de vie des identifiants (s), défaut 6 h
+//          'turn_region'     => 'eu-central',                  // facultatif : région des serveurs turnix (défaut eu-central)
 //          // ou, pour Metered :
 //          // 'metered_app'     => 'nom-de-l-application',      // le xxx de https://xxx.metered.live
 //          // 'metered_api_key' => 'LA_CLE_API_DE_L_IDENTIFIANT',
@@ -38,6 +39,7 @@ if (!is_readable($secretsFile)) {
 $cfg = require $secretsFile;
 $token = isset($cfg['turnix_token']) ? (string)$cfg['turnix_token'] : '';
 $ttl = isset($cfg['turn_ttl']) ? min(max((int)$cfg['turn_ttl'], 600), 86400) : 21600;
+$region = isset($cfg['turn_region']) && preg_match('/^[a-z]+-[a-z]+$/', (string)$cfg['turn_region']) ? (string)$cfg['turn_region'] : 'eu-central';
 $app = isset($cfg['metered_app']) ? (string)$cfg['metered_app'] : '';
 $key = isset($cfg['metered_api_key']) ? (string)$cfg['metered_api_key'] : '';
 $allowed = isset($cfg['allowed_origins']) && is_array($cfg['allowed_origins']) ? $cfg['allowed_origins'] : [];
@@ -81,7 +83,7 @@ if ($token !== '') {
     $ctx = stream_context_create(['http' => [
         'method' => 'POST',
         'header' => "Authorization: Bearer " . $token . "\r\nContent-Type: application/json\r\n",
-        'content' => json_encode(['ttl' => $ttl]),
+        'content' => json_encode(['ttl' => $ttl, 'preferred_region' => $region]),
         'timeout' => 8, 'ignore_errors' => true]]);
 } else {
     $provider = 'Metered';

@@ -5,6 +5,9 @@
 //   TURNIX_TOKEN     (SECRET) : jeton d'API turnix.io (tableau de bord turnix.io → API)
 //   TURN_TTL         (texte, facultatif) : durée de vie des identifiants turnix en secondes (défaut 21600 = 6 h,
 //                               plus longue qu'une soirée : une connexion ouverte garde ses identifiants)
+//   TURN_REGION      (texte, facultatif) : région des serveurs turnix (défaut "eu-central"). Indispensable :
+//                               sans elle, turnix choisit d'après l'adresse de Cloudflare (souvent "us-west"),
+//                               et ces identifiants ne fonctionnent pas depuis la France.
 //   ou bien, pour Metered :
 //   METERED_APP      (texte)  : nom de ton application Metered, ex. "astro-quiz"
 //                               (celui de https://astro-quiz.metered.live)
@@ -23,7 +26,7 @@ async function turnix(env) {
     const res = await fetch('https://turnix.io/api/v1/credentials/ice', {
         method: 'POST',
         headers: { 'Authorization': 'Bearer ' + env.TURNIX_TOKEN, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ttl })
+        body: JSON.stringify({ ttl, preferred_region: /^[a-z]+-[a-z]+$/.test(env.TURN_REGION || '') ? env.TURN_REGION : 'eu-central' })
     });
     if (!res.ok) throw new Error('Erreur turnix.io (' + res.status + ')');
     const data = await res.json();

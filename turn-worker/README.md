@@ -32,6 +32,8 @@ Le jeton reste chez Cloudflare, jamais dans le dépôt.
    - `TURNIX_TOKEN` (**Secret**) : le jeton turnix.io
    - `ALLOWED_ORIGINS` (Text) : `https://ups-in-space.github.io` (domaine seul, sans le chemin ; ajouter
      `,http://localhost:5500` pour tester en local)
+   - `TURN_REGION` (Text, facultatif) : région des serveurs, `eu-central` par défaut. Sans elle, turnix choisirait
+     d'après l'adresse de Cloudflare (souvent `us-west`), et ces serveurs ne répondent pas depuis la France.
    - `TURN_TTL` (Text, facultatif) : durée de vie des identifiants en secondes (défaut 21600 = 6 h,
      plus longue qu'une soirée : une connexion ouverte garde ses identifiants jusqu'au bout)
 4. Copier l'URL du Worker (`https://astro-turn.<compte>.workers.dev`) dans
