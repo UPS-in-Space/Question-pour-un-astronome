@@ -335,3 +335,53 @@ body.read-only .specials-strip { pointer-events: none; }
 .sp-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
 .sp-row .btn { width: 100%; padding-left: 0.6em; padding-right: 0.6em; }
 .sp-row .btn:only-child { grid-column: 1 / -1; }
+
+/* Règles à l'écran : toutes ou une par une */
+.card-rules { display: flex; flex-direction: column; gap: 0.7rem; }
+.rv-seg-m { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 999px; background: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+.rv-seg-m button { border: 0; background: none; color: var(--muted); font: inherit; font-weight: 700; padding: 0.55em; border-radius: 999px; }
+.rv-seg-m button.on { background: var(--cream); color: var(--navy); }
+.rules-step { display: grid; grid-template-columns: 3.2rem 1fr 3.2rem; align-items: center; gap: 0.6rem; }
+.rules-step .btn { padding: 0.5em 0; font-size: 1.6rem; line-height: 1; }
+.rules-now { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
+.rules-now b { font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.rules-now small { color: var(--muted); }
+
+/* --- Scores : classement et gestion des équipes --- */
+.score-summary { display: block; color: var(--muted); font-size: 0.85rem; font-weight: 600; margin-top: 0.1rem; }
+.score-list { gap: 0.45rem; }
+.score-row { display: block; padding: 0; border-radius: var(--radius); background: var(--surface); box-shadow: inset 0 0 0 1px transparent; transition: box-shadow 0.2s; }
+.score-row.open { box-shadow: inset 0 0 0 1px var(--line); background: var(--surface-2); }
+.score-row.r1 { box-shadow: inset 0 0 0 1.5px rgba(255, 222, 59, 0.55); }
+.score-head { display: flex; align-items: center; gap: 0.55rem; padding: 0.5rem 0.55rem 0.5rem 0.4rem; }
+.score-who {
+    flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.55rem; padding: 0.2rem; border: 0; border-radius: 12px;
+    background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.score-rank {
+    flex: none; width: 2.1rem; height: 2.1rem; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    background: var(--ink); color: var(--muted); font-weight: 800; font-size: 0.9rem;
+}
+.score-row.r1 .score-rank, .score-row.r2 .score-rank, .score-row.r3 .score-rank { background: none; font-size: 1.45rem; }
+.score-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+.score-name { font-weight: 700; font-size: 1.02rem; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; word-break: normal; }
+.score-name.offline { opacity: 0.55; }
+.score-name.offline::after { content: none; }
+.score-sub { font-size: 0.74rem; color: var(--muted); }
+.score-row .score-name.offline + .score-sub { color: var(--ko); font-weight: 700; }
+.score-bar { display: block; height: 4px; border-radius: 4px; background: var(--ink); overflow: hidden; margin-top: 0.15rem; }
+.score-bar::after { content: ''; display: block; height: 100%; width: var(--w, 0%); border-radius: inherit; background: var(--slate-light); transition: width 0.4s ease; }
+.score-row.r1 .score-bar::after { background: var(--sun); }
+.score-pts { font-size: 1.7rem; min-width: 2.4rem; }
+.score-btns { gap: 0.3rem; }
+.score-more { display: flex; flex-direction: column; gap: 0.55rem; padding: 0 0.75rem 0.75rem; }
+.score-more[hidden] { display: none; }
+.score-five { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
+.btn-tiny.wide { width: 100%; }
+.score-more .fd-btn { align-self: stretch; padding: 0.7em; font-size: 0.85rem; }
+.score-acts { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.score-acts .btn-tiny { width: auto; flex: 1 1 auto; padding: 0 0.8rem; font-size: 0.9rem; background: var(--ink); color: var(--cream); }
+.score-acts .btn-tiny.remove { color: var(--ko); background: var(--ink); width: auto; }
+.score-acts .btn-tiny.remove.confirm { background: var(--ko); color: #3A1310; }
+body.read-only .score-more { display: none !important; }
+.score-row.open .btn-tiny.minus, .score-row.open .btn-tiny.plus { background: var(--ink); }

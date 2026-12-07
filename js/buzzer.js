@@ -172,38 +172,46 @@ function reactButton(i) {
     return b;
 }
 
+// Réactions : repliées derrière un seul bouton rond (en bas à droite) ; il déplie toutes les réactions,
+// qui restent ouvertes pour en envoyer plusieurs, jusqu'à toucher ailleurs ou le bouton à nouveau
+function setReactPanel(open) {
+    const panel = document.querySelector('.react-panel');
+    const toggle = document.querySelector('.react-toggle');
+    if (!panel || !toggle) return;
+    panel.hidden = !open;
+    toggle.classList.toggle('open', open);
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.textContent = open ? '✕' : '😊';
+}
 function renderReactionBar() {
     const bar = document.getElementById('react-bar');
     if (!bar) return;
     bar.innerHTML = '';
-    for (let i = 0; i < REACTION_QUICK; i++) bar.appendChild(reactButton(i));
-    const more = document.createElement('button');
-    more.type = 'button';
-    more.className = 'react-btn react-more';
-    more.textContent = '+';
-    more.setAttribute('aria-label', 'Plus de réactions');
-    more.setAttribute('aria-expanded', 'false');
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'react-btn react-toggle';
+    toggle.setAttribute('aria-label', 'Réactions');
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.textContent = '😊';
     const panel = document.createElement('div');
     panel.className = 'react-panel';
     panel.hidden = true;
-    for (let i = REACTION_QUICK; i < REACTION_EMOJIS.length; i++) panel.appendChild(reactButton(i));
-    more.addEventListener('click', e => {
-        e.stopPropagation();
-        panel.hidden = !panel.hidden;
-        more.setAttribute('aria-expanded', String(!panel.hidden));
-        more.classList.toggle('open', !panel.hidden);
-    });
-    bar.appendChild(more);
-    bar.appendChild(panel);
+    const quick = document.createElement('div');
+    quick.className = 'react-quick';
+    for (let i = 0; i < REACTION_QUICK; i++) quick.appendChild(reactButton(i));
+    const all = document.createElement('div');
+    all.className = 'react-all';
+    for (let i = REACTION_QUICK; i < REACTION_EMOJIS.length; i++) all.appendChild(reactButton(i));
+    panel.append(quick, all);
+    toggle.addEventListener('click', e => { e.stopPropagation(); setReactPanel(panel.hidden); });
+    bar.append(panel, toggle);
     updateReactionBar();
 }
-// Toucher ailleurs ferme la liste des réactions
+// Toucher ailleurs replie les réactions
 document.addEventListener('click', e => {
     const panel = document.querySelector('.react-panel');
     if (!panel || panel.hidden || e.target.closest('.react-bar')) return;
-    panel.hidden = true;
-    const more = document.querySelector('.react-more');
-    if (more) { more.classList.remove('open'); more.setAttribute('aria-expanded', 'false'); }
+    setReactPanel(false);
 });
 
 // Pari : l'équipe choisit sa mise avant la question (bonne réponse + mise, mauvaise − mise)
@@ -270,6 +278,7 @@ const JOKER_CONFIRM = {
     steal: 'prendre la main sans buzzer',
     shield: 'récupérer les points perdus'
 };
+const JOKER_CARD = { time: ['Temps', '+10 s'], hint: ['Indice', '−1 pt'], steal: ['Vol', 'prendre la main'], shield: ['Bouclier', 'récupérer'] };
 let jokerBarKey = '';
 function renderJokerBar(data) {
     const offers = Array.isArray(data.offers) ? data.offers.filter(o => o && o.left > 0 && JOKER_CONFIRM[o.kind]) : [];
@@ -286,8 +295,15 @@ function renderJokerBar(data) {
             b.className = 'joker-chip' + (o.ready ? ' ready' : '');
             b.disabled = !o.ready;
             b.dataset.kind = o.kind;
-            const label = o.kind === 'shield' && o.ready && data.shieldPts ? `${o.label} +${data.shieldPts}` : o.label;
-            b.textContent = `${o.icon} ${label}${o.left > 1 ? ' ×' + o.left : ''}`;
+            // Carte : icône, nom, ce que ça fait (ou « plus tard » quand le joker ne peut pas servir), nombre restant
+            const [name, what] = JOKER_CARD[o.kind] || [o.label, ''];
+            const sub = o.kind === 'shield' && o.ready && data.shieldPts ? `+${data.shieldPts} pt${data.shieldPts > 1 ? 's' : ''}` : o.ready ? what : 'plus tard';
+            const ico = askEl('span', 'jk-ico', o.icon);
+            const txt = askEl('span', 'jk-txt');
+            txt.append(askEl('b', '', name), askEl('small', '', sub));
+            b.append(ico, txt);
+            if (o.left > 1) b.appendChild(askEl('em', 'jk-left', '×' + o.left));
+            b.setAttribute('aria-label', `Joker ${o.label}${o.ready ? '' : ' (pas maintenant)'}, il en reste ${o.left}`);
             b.addEventListener('click', () => {
                 if (confirm(`Joker ${o.label} : ${JOKER_CONFIRM[o.kind]} ? (${o.left > 1 ? `il vous en reste ${o.left}` : 'votre dernier'})`)) useJoker(o.kind);
             });

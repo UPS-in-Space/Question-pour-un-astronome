@@ -63,13 +63,18 @@ Faux départ (option, désactivée par défaut, réglable depuis la télécomman
 - Ouvrir les buzzers plus tôt : bouton « Ouvrir les buzzers » sur la télécommande, ou touche O sur l'écran de jeu.
 - Pas de lecture pour le vol de la manche 2 ni pour le jeu décisif.
 - Réglage par équipe (en cas de souci avec une équipe, ex. téléphone qui buzze tout seul, enfants…) :
-  télécommande > Scores > bouton « Faux départ » sous le nom de l'équipe. Chaque appui passe au mode suivant :
+  télécommande > Scores > toucher l'équipe > bouton « Faux départ ». Chaque appui passe au mode suivant :
   général (le réglage de la partie) → désactivé → doux → strict → général. Un mode propre à l'équipe apparaît en jaune.
   Désactivé : ses appuis pendant la lecture sont simplement ignorés, sans pénalité. Repasser hors strict débloque l'équipe.
   La lecture a lieu dès qu'au moins une équipe a le faux départ actif (même si le réglage général est désactivé).
 
 Animateur :
-- Retirer une équipe (en cas de souci) : télécommande > Scores > ✕ puis « Retirer ? » dans les 4 secondes.
+- Scores de la télécommande : classement (🥇 🥈 🥉, puis le rang), avatar, score, écart avec la tête et une barre de
+  progression ; en haut, le nombre d'équipes et de téléphones connectés. −1 / +1 directement sur chaque ligne.
+  Toucher une équipe déplie sa gestion : −5 / +5, faux départ, ✎ Renommer, 🔔 Buzzer pour elle (sans téléphone),
+  ✕ Retirer. Elle reste dépliée pendant que les scores changent.
+- Retirer une équipe (en cas de souci) : télécommande > Scores > toucher l'équipe > « ✕ Retirer » puis « Retirer ? »
+  dans les 4 secondes.
   Le téléphone de l'équipe revient à l'accueil et ne se reconnecte pas tout seul (il peut rejoindre la partie volontairement).
   Si l'équipe avait la main, la question continue sans elle ; en manche 2, on passe à l'équipe suivante.
 - Annuler la décision : après un « Vrai » ou « Faux », le bouton « Annuler la décision » (écran, télécommande, ou Ctrl + Z)
@@ -209,6 +214,10 @@ Jouer un quiz personnalisé :
   « Règle de la manche » (dans chaque manche : remplace l'explication automatique, sur l'écran des règles et au début de la manche).
   « Voir l'écran des règles » (sous « Règles du jeu ») l'ouvre tel qu'il sera projeté. Une règle de manche trop longue
   est signalée (plus de 220 caractères, ou 120 au-delà de 6 manches : les cartes deviennent petites).
+- Écran des règles (quiz de base ou personnalisé) : « Toutes » (la grille) ou « Une par une » : la carte d'une manche
+  au centre, en grand, les voisines sur les côtés. Changer de carte : flèches ‹ › au-dessus, touches ← →, clic sur une
+  carte voisine, ou télécommande (carte « Règles à l'écran » : Toutes / Une par une, ‹ ›, nom de la manche affichée).
+  Le choix est gardé sur l'ordinateur ; pratique avec beaucoup de manches, ou une salle où l'écran est loin.
 - Jokers et spéciaux dans l'éditeur :
   - Panneau du quiz, « Jokers et spéciaux » : nombre de jokers par équipe pour chacun des six (50/50, deuxième
     chance, temps, indice, vol, bouclier ; ou « Réglage de l'animateur »), le grand pari final (oui / non / réglage de
@@ -314,8 +323,9 @@ Jokers et spéciaux (Paramètres > sections « Jokers » et « Spéciaux », sur
     main directement, sans course au buzzer.
   - Joker bouclier : juste après une erreur qui a coûté des points (points négatifs, tout ou rien), sur la même
     question : l'équipe récupère ces points. Ne rembourse pas une mise perdue.
-  - Ces quatre jokers apparaissent dans une barre au-dessus des réactions du téléphone : un bouton par joker (avec le
-    nombre restant), en jaune quand il peut servir, grisé sinon ; une confirmation est demandée.
+  - Ces quatre jokers apparaissent en cartes en bas du téléphone, à gauche du bouton des réactions : petite carte grise
+    (icône et nom) tant qu'il ne peut pas servir ; grande carte jaune quand il peut servir (icône, nom, effet, nombre
+    restant s'il en reste plusieurs). Une confirmation est demandée.
   - Question bonus ×2, Tout ou rien ×3, Paris, Duel, Mort subite, Rattrapage : interrupteurs (activés par défaut).
     Désactivés, leurs boutons et touches ne font plus rien et ce que le quiz avait prévu est ignoré.
   - Grand pari final : interrupteur (désactivé par défaut). Les paris s'ouvrent tout seuls sur la dernière question
@@ -342,8 +352,9 @@ Question bonus (touche B, ou télécommande > ✦ Spéciaux > « Doubler cette q
 - Question marquée « Bonus ×2 » dans l'éditeur : doublée automatiquement quand elle s'affiche.
 
 Réactions (Paramètres > Ambiance > « Réactions », actif par défaut) :
-- Barre d'emojis en bas des téléphones ; ils montent sur l'écran avec le nom de l'équipe. Le « + » au bout de la barre
-  ouvre tous les autres emojis (fête, pouce, fusée, planète…) ; toucher ailleurs le referme.
+- Bouton rond 😊 en bas à droite des téléphones : il déplie les réactions (les 6 favorites en haut, puis toutes les
+  autres : fête, pouce, fusée, planète…). Elles restent ouvertes pour en envoyer plusieurs ; ✕ ou toucher ailleurs les
+  replie. Les emojis montent sur l'écran avec le nom de l'équipe.
 - Délai entre deux réactions d'une même équipe : Paramètres > Ambiance > « Délai entre deux réactions » (aucun : rafales
   permises, 0,5 s par défaut, 1, 2 ou 5 s). Pendant ce délai, la barre du téléphone pâlit un instant. L'écran affiche
   30 emojis au plus à la fois.
@@ -405,7 +416,7 @@ Consommation du relais TURN (turnix.io) :
 
 Animateur, outils en plus :
 - Minuteur en direct : +10 s / -10 s (touches + et -, ou boutons de la télécommande).
-- Renommer une équipe : double-clic sur son nom à l'inscription, ou télécommande > Scores > ✎.
+- Renommer une équipe : double-clic sur son nom à l'inscription, ou télécommande > Scores > toucher l'équipe > ✎ Renommer.
 - Équipes sans téléphone : ajoutées à la main à l'inscription ; l'animateur buzze pour elles (touches 1 à 9, ou 🔔 dans
   les scores de la télécommande).
 - Points retirés après une mauvaise réponse au buzzer : réglage général, ou propre à une manche (éditeur).

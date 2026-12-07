@@ -19,7 +19,8 @@
 | Erreur de validation | **Annuler la décision** (bouton, télécommande ou `Ctrl + Z`) |
 | Question ratée, mal formulée, image qui ne s'affiche pas | **Passer la question** (deux appuis) : aucun point |
 | Tout le monde répond sur son téléphone (QCM…) | Attendre les réponses, puis **Révéler** |
-| Ajouter ou retirer un point à la main | Télécommande : liste des scores, boutons **+1 / −1** |
+| Ajouter ou retirer un point à la main | Télécommande : Scores, **+1 / −1** sur la ligne ; toucher l'équipe pour **+5 / −5** |
+| Règles une manche à la fois | Écran : « Une par une » puis **← →** ; télécommande : carte « Règles à l'écran » |
 | Le son ou la vidéo ne se lance pas | Touche **L**, ou cliquer sur **▶ Lire** à l'écran |
 | Pause, entracte | Touche **E** ou bouton **⏸ Pause** en bas à droite (le minuteur s'arrête) |
 | Télécommande connectée : l'écran n'a plus de boutons | Normal (écran épuré) : tout se fait sur la télécommande. Le petit bouton **📱 Télécommande connectée** les réaffiche |

@@ -6,8 +6,8 @@
     <title>Aide - Questions pour un Astronome</title>
     <link rel="icon" type="image/png" href="assets/logo.png">
     <link rel="manifest" href="manifest.webmanifest">
-    <link href="vendor/fonts/fonts.css?v=2026.12.07-1531" rel="stylesheet">
-    <link rel="stylesheet" href="css/theme.css?v=2026.12.07-1531">
+    <link href="vendor/fonts/fonts.css?v=2026.12.07-1542" rel="stylesheet">
+    <link rel="stylesheet" href="css/theme.css?v=2026.12.07-1542">
     <style>
         body { margin: 0; background: var(--navy, #191631); color: var(--white, #fff); font-family: var(--font-body, "Josefin Sans", sans-serif); line-height: 1.55; }
         .wrap { max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
@@ -84,7 +84,8 @@
         <ul>
             <li>Il faut le code du salon <b>et</b> le code télécommande (4 chiffres, touche <kbd>P</kbd> sur l'écran de jeu).</li>
             <li>Vous y voyez la question, la réponse, vos notes et l'équipe qui a la main ; vous validez Vrai / Faux et passez à la suite.</li>
-            <li>Outils : pause, son, scores (renommer, retirer une équipe, buzzer pour une équipe sans téléphone).</li>
+            <li>Outils : pause, son, scores (classement, ±1 sur chaque ligne ; toucher une équipe pour ±5, faux départ, renommer, buzzer pour elle, retirer).</li>
+            <li>Écran des règles : « Toutes » ou « Une par une » (cartes qui défilent, ‹ ›), aussi depuis l'écran de jeu (flèches ← →).</li>
             <li><b>✦ Spéciaux</b> : bonus ×2, tout ou rien ×3, paris, duel, manche spéciale en cours et jokers restants, dans un panneau à part. Annuler un pari ou finir un duel demande un second appui ; une bande au-dessus des commandes montre ce qui est en cours.</li>
             <li>En bas : la quantité de données échangées et le nombre de téléphones passant par le relais.</li>
         </ul>
@@ -119,7 +120,7 @@
         <h3>Jokers et spéciaux</h3>
         <p>Paramètres › « Jokers » et « Spéciaux » : chacun se règle à part. Jokers 50/50, deuxième chance, temps, indice, vol et bouclier : de « Aucun » à 3 par équipe. Question bonus ×2, tout ou rien ×3, paris, duel, mort subite, rattrapage et grand pari final : un interrupteur chacun. Un quiz personnalisé peut les prévoir (éditeur) ; désactivés ici, ils sont ignorés.</p>
         <h3>Jokers sur le téléphone</h3>
-        <p>Les jokers temps, indice, vol et bouclier s'affichent au-dessus des réactions, en jaune quand ils peuvent servir :</p>
+        <p>Les jokers temps, indice, vol et bouclier s'affichent en cartes en bas du téléphone : petites et grises tant qu'ils ne servent pas, grandes et jaunes quand ils peuvent servir :</p>
         <ul>
             <li><b>⏱ Temps +10 s</b> : question où chacun répond sur son téléphone ; elle reste ouverte 10 s de plus pour l'équipe.</li>
             <li><b>💡 Indice</b> : l'indice écrit dans le quiz (éditeur) s'affiche sur le téléphone, contre 1 point.</li>
@@ -135,7 +136,7 @@
         <h3>Duel</h3>
         <p>Télécommande › ✦ Spéciaux, ou touche <kbd>D</kbd> : seules les deux équipes choisies peuvent buzzer ou répondre, les autres regardent. Une manche « en duel » dans l'éditeur oppose les 2 premiers, les 2 derniers, ou deux équipes choisies par l'animateur.</p>
         <h3>Réactions</h3>
-        <p>Les joueurs envoient des emojis depuis la barre en bas de leur téléphone ; le « + » ouvre tous les autres. Le délai entre deux réactions d'une équipe se règle dans Paramètres › Ambiance (aucun, rafales permises, à 5 s ; 0,5 s par défaut).</p>
+        <p>Les joueurs envoient des emojis avec le bouton 😊 en bas à droite de leur téléphone : il déplie les 6 favoris puis tous les autres, et reste ouvert pour en envoyer plusieurs. Le délai entre deux réactions d'une équipe se règle dans Paramètres › Ambiance (aucun, rafales permises, à 5 s ; 0,5 s par défaut).</p>
         <h3>Version enfants</h3>
         <p>Minuteurs 50 % plus longs, jamais de points négatifs, textes plus gros sur les téléphones.</p>
         <h3>Éviter les questions déjà jouées</h3>

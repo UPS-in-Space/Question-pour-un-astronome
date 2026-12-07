@@ -249,72 +249,90 @@ function requestRemoveTeam(name){
 
 const FS_LABELS = ['désactivé', 'doux', 'strict'];
 
+// Scores et équipes : classement lisible (rang, avatar, score, écart), ±1 d'un appui ;
+// toucher une équipe déplie sa gestion (±5, faux départ, renommer, buzzer pour elle, retirer)
+const scoreOpen = new Set();
 function renderScoreList(teamsList){
     if(!teamsList) return;
     const sList = document.getElementById('score-list');
-    sList.innerHTML = '';
     const sorted = [...teamsList].sort((a,b)=>b.score-a.score);
-    sorted.forEach(t => {
+    [...scoreOpen].forEach(n => { if (!teamsList.some(t => t.name === n)) scoreOpen.delete(n); });
+    const top = sorted.length ? Math.max(1, sorted[0].score) : 1;
+    const online = teamsList.filter(t => t.online !== false).length;
+    const sum = document.getElementById('score-summary');
+    if (sum) sum.textContent = teamsList.length ? `${teamsList.length} équipe${teamsList.length > 1 ? 's' : ''} · ${online} connectée${online > 1 ? 's' : ''}` : 'Aucune équipe pour le moment';
+    sList.innerHTML = '';
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    let rank = 0, prev = null;
+    sorted.forEach((t, i) => {
+        if (prev === null || t.score < prev) rank = i + 1;
+        prev = t.score;
+        const open = scoreOpen.has(t.name);
+        const confirming = pendingRemoval && pendingRemoval.name === t.name && Date.now() < pendingRemoval.until;
         // Construit avec le DOM (et pas innerHTML) : un nom comme « L'Étoile » ne casse rien
-        const row = document.createElement('div');
-        row.className = 'score-row';
+        const row = el('div', 'score-row' + (open ? ' open' : '') + (rank <= 3 && t.score > 0 ? ' r' + rank : ''));
+        row.classList.toggle('removing', !!confirming);
+        const head = el('div', 'score-head');
+        const who = el('button', 'score-who');
+        who.type = 'button';
+        who.setAttribute('aria-expanded', String(open));
+        who.setAttribute('aria-label', (open ? 'Replier' : 'Gérer') + ' ' + t.name);
+        who.append(el('span', 'score-rank', rank <= 3 && t.score > 0 ? ['🥇', '🥈', '🥉'][rank - 1] : String(rank)));
+        const main = el('span', 'score-main');
+        const name = el('span', 'score-name' + (t.online === false ? ' offline' : ''), (t.emoji ? t.emoji + ' ' : '') + t.name);
+        const gap = sorted[0].score - t.score;
+        const sub = el('span', 'score-sub', t.online === false ? 'hors ligne' : i === 0 ? (sorted.length > 1 && sorted[1].score === t.score ? 'ex æquo en tête' : 'en tête') : (gap ? `à ${gap} pt${gap > 1 ? 's' : ''} de la tête` : 'ex æquo en tête'));
+        const bar = el('span', 'score-bar');
+        bar.style.setProperty('--w', Math.max(0, Math.min(100, t.score / top * 100)) + '%');
+        main.append(name, sub, bar);
+        who.append(main);
+        who.addEventListener('click', () => { if (open) scoreOpen.delete(t.name); else scoreOpen.add(t.name); renderScoreList(lastSync ? lastSync.teamsList : teamsList); });
+        const pts = el('span', 'score-pts', String(t.score));
+        const quick = el('div', 'score-btns');
+        [[-1, 'minus', '−1'], [1, 'plus', '+1']].forEach(([delta, cls, label]) => {
+            const b = el('button', 'btn-tiny ' + cls, label);
+            b.setAttribute('aria-label', (delta > 0 ? 'Ajouter un point à ' : 'Retirer un point à ') + t.name);
+            b.addEventListener('click', () => sendScoreCmd(t.name, delta));
+            quick.appendChild(b);
+        });
+        head.append(who, pts, quick);
+        row.appendChild(head);
 
-        const name = document.createElement('span');
-        name.className = 'score-name' + (t.online === false ? ' offline' : '');
-        name.textContent = t.name;
-
+        const more = el('div', 'score-more');
+        more.hidden = !open;
+        const five = el('div', 'score-five');
+        [[-5, 'minus', '−5'], [5, 'plus', '+5']].forEach(([delta, cls, label]) => {
+            const b = el('button', 'btn-tiny wide ' + cls, label);
+            b.setAttribute('aria-label', (delta > 0 ? 'Ajouter 5 points à ' : 'Retirer 5 points à ') + t.name);
+            b.addEventListener('click', () => sendScoreCmd(t.name, delta));
+            five.appendChild(b);
+        });
         // Faux départ propre à l'équipe : un appui passe au mode suivant (général → désactivé → doux → strict)
-        const main = document.createElement('div');
-        main.className = 'score-main';
-        const fd = document.createElement('button');
-        const own = t.falseStartMode != null;
+        const fd = el('button', 'fd-btn' + (t.falseStartMode != null ? ' own' : ''));
         const general = lastSync && lastSync.settings ? lastSync.settings.falseStart : 0;
-        fd.className = 'fd-btn' + (own ? ' own' : '');
-        fd.textContent = 'Faux départ : ' + (own ? FS_LABELS[t.falseStartMode] : 'général (' + FS_LABELS[general] + ')');
+        fd.textContent = 'Faux départ : ' + (t.falseStartMode != null ? FS_LABELS[t.falseStartMode] : 'général (' + FS_LABELS[general] + ')');
         fd.setAttribute('aria-label', 'Changer le mode de faux départ de ' + t.name);
         fd.addEventListener('click', () => {
             const next = t.falseStartMode == null ? 0 : (t.falseStartMode === 2 ? null : t.falseStartMode + 1);
             if (masterSend({ type: 'master_cmd', action: 'setTeamFalseStart', teamName: t.name, mode: next }) && navigator.vibrate) navigator.vibrate(30);
         });
-        main.append(name, fd);
-
-        const pts = document.createElement('span');
-        pts.className = 'score-pts';
-        pts.textContent = t.score;
-
-        const btns = document.createElement('div');
-        btns.className = 'score-btns';
-        [[-1, 'minus', '−1'], [1, 'plus', '+1']].forEach(([delta, cls, label]) => {
-            const b = document.createElement('button');
-            b.className = 'btn-tiny ' + cls;
-            b.textContent = label;
-            b.setAttribute('aria-label', (delta > 0 ? 'Ajouter un point à ' : 'Retirer un point à ') + t.name);
-            b.addEventListener('click', () => sendScoreCmd(t.name, delta));
-            btns.appendChild(b);
-        });
-        const ren = document.createElement('button');
-        ren.className = 'btn-tiny rename';
-        ren.textContent = '✎';
+        const acts = el('div', 'score-acts');
+        const ren = el('button', 'btn-tiny rename', '✎ Renommer');
         ren.setAttribute('aria-label', "Renommer l'équipe " + t.name);
         ren.addEventListener('click', () => requestRename(t.name));
-        btns.appendChild(ren);
+        acts.appendChild(ren);
         if (t.online === false) {
-            const bz = document.createElement('button');
-            bz.className = 'btn-tiny buzzfor';
-            bz.textContent = '🔔';
+            const bz = el('button', 'btn-tiny buzzfor', '🔔 Buzzer pour elle');
             bz.setAttribute('aria-label', 'Buzzer pour ' + t.name);
             bz.addEventListener('click', () => sendBuzzFor(t.name));
-            btns.appendChild(bz);
+            acts.appendChild(bz);
         }
-        const confirming = pendingRemoval && pendingRemoval.name === t.name && Date.now() < pendingRemoval.until;
-        const del = document.createElement('button');
-        del.className = 'btn-tiny remove' + (confirming ? ' confirm' : '');
-        del.textContent = confirming ? 'Retirer ?' : '✕';
+        const del = el('button', 'btn-tiny remove' + (confirming ? ' confirm' : ''), confirming ? 'Retirer ?' : '✕ Retirer');
         del.setAttribute('aria-label', confirming ? 'Confirmer le retrait de ' + t.name : "Retirer l'équipe " + t.name);
         del.addEventListener('click', () => requestRemoveTeam(t.name));
-        btns.appendChild(del);
-        row.classList.toggle('removing', !!confirming);
-        row.append(main, pts, btns);
+        acts.appendChild(del);
+        more.append(five, fd, acts);
+        row.appendChild(more);
         sList.appendChild(row);
     });
 }
@@ -382,6 +400,7 @@ function updateMasterUI(data){
     document.getElementById('ctrl-extra').style.display = (showTimerBtn || showOpenNow) && !transitionAction ? 'flex' : 'none';
     document.getElementById('ctrl-danger').style.display = (data.canUndo || showDiscard) && !transitionAction ? 'flex' : 'none';
     renderTeamStrip(data);
+    renderRulesNav(data.extras && data.extras.rules);
     renderBuzzFor(data.buzzFor);
     renderNextPreview(data.nextPreview);
     renderRoundOrder(data.rounds);
@@ -548,6 +567,19 @@ function updateTools(data) {
     snd.classList.toggle('active', !data.sound);
     document.getElementById('paused-banner').style.display = data.paused ? 'block' : 'none';
     updateExtrasTools(data);
+}
+
+// Règles du jeu à l'écran : toutes, ou une manche à la fois (cartes qui défilent)
+function renderRulesNav(r) {
+    const box = document.getElementById('rules-nav');
+    box.hidden = !r;
+    if (!r) return;
+    document.getElementById('rules-grid-btn').classList.toggle('on', !r.carousel);
+    document.getElementById('rules-car-btn').classList.toggle('on', !!r.carousel);
+    document.getElementById('rules-title').textContent = r.carousel ? r.title : `${r.count} manche${r.count > 1 ? 's' : ''}`;
+    document.getElementById('rules-count').textContent = r.carousel ? `${r.index + 1} / ${r.count}` : 'Toutes les règles affichées';
+    document.getElementById('rules-prev').disabled = r.carousel && r.index === 0;
+    document.getElementById('rules-next').disabled = r.carousel && r.index >= r.count - 1;
 }
 
 // Équipes d'un coup d'œil : score, a buzzé, a répondu, hors ligne (toucher = fenêtre des scores)

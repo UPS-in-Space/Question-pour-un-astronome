@@ -2411,7 +2411,7 @@ function handleMasterCommand(data) {
     else if (data.action === 'moveRound') moveCustomRound(Number(data.index), Number(data.dir) > 0 ? 1 : -1);
     else if (data.action === 'updateScore') {
         const delta = Number(data.delta);
-        if (delta === 1 || delta === -1) addPoints(data.teamName, delta);
+        if ([1, -1, 5, -5].includes(delta)) addPoints(data.teamName, delta);
     }
     else if (data.action === 'updateSettings') {
         // Les réglages qui fixent la partie ne changent plus une fois la partie lancée

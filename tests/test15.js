@@ -41,7 +41,7 @@ await v.page.evaluate(()=>client.send({type:'master_cmd',action:'moveRound',inde
 check(await h.page.evaluate(()=>customGame.quiz.rounds[0].title==='Buzz'),'viewer commands are ignored');
 
 // Renommer
-await m.page.click('text=Scores');await m.page.click('#score-list .score-row:has-text("Alpha") .rename');
+await m.page.click('text=Scores');await m.page.click('#score-list .score-row:has-text("Alpha") .score-who');await m.page.click('#score-list .score-row:has-text("Alpha") .rename');
 check(await waitFor(()=>h.page.evaluate(()=>!!getTeam('Nouveau Nom')&&!getTeam('Alpha'))),'team renamed from the remote');
 check(await waitFor(()=>a.page.evaluate(()=>document.getElementById('my-team-name').textContent.includes('Nouveau Nom'))),'phone shows new name');
 check(await a.page.evaluate(()=>JSON.parse(localStorage.getItem('qpa_player_session')).teamName==='Nouveau Nom'),'phone keeps new name for reconnection');

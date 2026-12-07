@@ -64,6 +64,7 @@ check(await waitFor(async()=>(await a.page.getAttribute('#big-buzzer','class'))=
 
 // --- Retrait d'équipe (double appui)
 await m.page.click('text=Scores');
+await m.page.locator('.score-row',{hasText:'Gamma'}).locator('.score-who').click();
 const rm=()=>m.page.locator('.score-row',{hasText:'Gamma'}).locator('.btn-tiny.remove');
 await rm().click();
 await sleep(400);

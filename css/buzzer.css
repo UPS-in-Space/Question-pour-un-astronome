@@ -358,31 +358,38 @@ body[class^="rank-"] .decor { display: none; }
 .joker-btn[hidden] { display: none; }
 #btn-joker-second { align-self: center; background: var(--sun); color: var(--navy); box-shadow: none; }
 
-/* --- Réactions --- */
+/* --- Réactions : un bouton rond en bas à droite, qui déplie toutes les réactions --- */
 .react-bar {
-    position: fixed; left: 50%; bottom: max(0.6rem, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 20;
-    display: flex; gap: 0.3rem; background: rgba(34, 31, 64, 0.92); border-radius: 999px; padding: 0.3rem;
-    box-shadow: inset 0 0 0 1px var(--line);
+    position: fixed; right: max(0.7rem, env(safe-area-inset-right)); bottom: max(0.7rem, env(safe-area-inset-bottom)); z-index: 55;
+    display: flex; flex-direction: column; align-items: flex-end;
 }
 .react-bar[hidden] { display: none; }
 .react-btn { width: 2.6rem; height: 2.6rem; border: 0; border-radius: 50%; background: transparent; font-size: 1.4rem; cursor: pointer; touch-action: manipulation; }
 .react-btn:active { transform: scale(0.85); }
 .react-btn.sent { animation: react-sent 0.5s ease-out; }
-.react-more { font: 700 1.5rem/1 var(--font-body); color: var(--cream); box-shadow: inset 0 0 0 1px var(--line); }
-.react-more.open { background: var(--sun); color: var(--navy); box-shadow: none; }
-/* Délai entre deux réactions : la barre pâlit puis revient */
-.react-bar.cooling > .react-btn:not(.react-more), .react-bar.cooling .react-panel .react-btn { animation: react-cool var(--react-wait, 500ms) linear; }
-@keyframes react-cool { from { opacity: 0.35; } to { opacity: 1; } }
+.react-toggle {
+    width: 3.2rem; height: 3.2rem; font-size: 1.55rem; line-height: 1;
+    background: rgba(34, 31, 64, 0.95); box-shadow: inset 0 0 0 1px var(--line), 0 8px 22px rgba(0, 0, 0, 0.35);
+}
+.react-toggle.open { background: var(--cream); color: var(--navy); font: 700 1.2rem/1 var(--font-body); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35); }
 .react-panel {
-    position: absolute; bottom: calc(100% + 0.5rem); left: 50%; transform: translateX(-50%);
-    width: min(19rem, 92vw); max-height: 45vh; overflow-y: auto; overscroll-behavior: contain;
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(2.6rem, 1fr)); gap: 0.2rem; padding: 0.5rem;
-    background: rgba(34, 31, 64, 0.97); border-radius: 18px; box-shadow: inset 0 0 0 1px var(--line), 0 10px 30px rgba(0, 0, 0, 0.4);
+    position: absolute; right: 0; bottom: calc(100% + 0.6rem);
+    width: min(20rem, calc(100vw - 1.4rem)); max-height: 50vh; overflow-y: auto; overscroll-behavior: contain;
+    display: flex; flex-direction: column; gap: 0.4rem; padding: 0.6rem;
+    background: rgba(34, 31, 64, 0.98); border-radius: 20px; box-shadow: inset 0 0 0 1px var(--line), 0 14px 36px rgba(0, 0, 0, 0.45);
+    transform-origin: bottom right; animation: react-open 0.18s ease-out;
 }
 .react-panel[hidden] { display: none; }
-.react-panel .react-btn { width: 100%; }
+@keyframes react-open { from { opacity: 0; transform: translateY(8px) scale(0.96); } }
+.react-quick { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.2rem; padding-bottom: 0.4rem; border-bottom: 1px solid var(--line); }
+.react-quick .react-btn { width: 100%; height: 2.9rem; font-size: 1.7rem; }
+.react-all { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.6rem, 1fr)); gap: 0.15rem; }
+.react-all .react-btn { width: 100%; }
+/* Délai entre deux réactions : les boutons pâlissent puis reviennent */
+.react-bar.cooling .react-panel .react-btn { animation: react-cool var(--react-wait, 500ms) linear; }
+@keyframes react-cool { from { opacity: 0.35; } to { opacity: 1; } }
 @keyframes react-sent { 40% { transform: translateY(-10px) scale(1.3); } }
-body:has(.react-bar:not([hidden])) .screen { padding-bottom: 4.2rem; }
+body:has(.react-bar:not([hidden])) .screen, body:has(#joker-bar) .screen { padding-bottom: 4.6rem; }
 
 /* --- Grille posée sur l'image allégée --- */
 .ask-grid-board { position: relative; width: 100%; border-radius: 12px; overflow: hidden; }
@@ -546,15 +553,31 @@ body.kids .buzzer-btn, body.kids #buzzer-btn { transform: scale(1.05); }
 /* Conseil de connexion (diagnostic quand la reconnexion traîne) */
 .conn-hint { max-width: 26rem; margin: 0.4rem auto 0; padding: 0.6rem 0.9rem; border-radius: 12px; background: rgba(242, 163, 154, 0.15); color: #F2C4BD; font-size: 0.9rem; line-height: 1.4; text-align: center; }
 
-/* ---------- Jokers temps, indice, vol, bouclier (au-dessus des réactions) */
-.joker-bar { position: fixed; left: 0.5rem; right: 0.5rem; bottom: calc(max(0.6rem, env(safe-area-inset-bottom)) + 3.6rem); z-index: 21;
-    display: flex; flex-wrap: wrap; justify-content: center; gap: 0.35rem; pointer-events: none; }
-.joker-bar > * { pointer-events: auto; }
-.joker-chip { border: 1px solid var(--line); background: rgba(34, 31, 64, 0.92); color: var(--muted, #A3A2C4); border-radius: 999px;
-    padding: 0.35rem 0.75rem; font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; touch-action: manipulation; }
-.joker-chip:disabled { opacity: 0.45; cursor: default; }
-.joker-chip.ready { color: var(--navy, #191631); background: var(--sun, #FFDE3B); border-color: var(--sun, #FFDE3B); animation: joker-ready 1.6s ease-in-out infinite; }
-@keyframes joker-ready { 50% { box-shadow: 0 0 0 6px rgba(255, 222, 59, 0.18); } }
+/* ---------- Jokers temps, indice, vol, bouclier : des cartes en bas, à gauche du bouton des réactions */
+.joker-bar {
+    position: fixed; left: max(0.6rem, env(safe-area-inset-left)); right: 4.6rem; bottom: max(0.7rem, env(safe-area-inset-bottom)); z-index: 21;
+    display: flex; gap: 0.4rem; overflow-x: auto; scrollbar-width: none; padding: 2px;
+}
+.joker-bar::-webkit-scrollbar { display: none; }
+body:has(.react-bar[hidden]) .joker-bar { right: max(0.6rem, env(safe-area-inset-right)); }
+.joker-chip {
+    position: relative; flex: 0 0 auto; display: flex; align-items: center; gap: 0.45rem; min-height: 3.2rem;
+    padding: 0.35rem 0.75rem 0.35rem 0.45rem; border-radius: 16px; border: 0; font: inherit; text-align: left;
+    background: rgba(34, 31, 64, 0.95); color: var(--cream); box-shadow: inset 0 0 0 1px var(--line);
+    cursor: pointer; touch-action: manipulation;
+}
+.jk-ico { width: 2.2rem; height: 2.2rem; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 12px; background: var(--ink); font-size: 1.2rem; }
+.jk-txt { display: flex; flex-direction: column; line-height: 1.15; }
+.jk-txt b { font-size: 0.86rem; }
+.jk-txt small { font-size: 0.68rem; color: var(--muted, #A3A2C4); }
+.jk-left { position: absolute; top: -5px; right: -4px; font-style: normal; font-size: 0.66rem; font-weight: 800; padding: 1px 5px; border-radius: 999px; background: var(--cream); color: var(--navy); }
+.joker-chip:disabled { cursor: default; }
+.joker-chip:disabled .jk-ico, .joker-chip:disabled .jk-txt { opacity: 0.45; }
+.joker-chip.ready { background: var(--sun, #FFDE3B); color: var(--navy, #191631); box-shadow: none; animation: joker-ready 1.6s ease-in-out infinite; }
+.joker-chip.ready .jk-ico { background: rgba(25, 22, 49, 0.12); }
+.joker-chip.ready .jk-txt small { color: rgba(25, 22, 49, 0.7); }
+.joker-chip:active:not(:disabled) { transform: scale(0.96); }
+@keyframes joker-ready { 50% { box-shadow: 0 0 0 6px rgba(255, 222, 59, 0.2); } }
 .hint-box { position: fixed; left: 50%; top: max(0.6rem, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 56; max-width: calc(100vw - 1.5rem);
     background: var(--surface, #24204a); border: 1px solid var(--sun, #FFDE3B); border-radius: 14px; padding: 0.55rem 0.9rem; font-weight: 700; text-align: center; }
 @media (prefers-reduced-motion: reduce) { .joker-chip.ready { animation: none; } }
@@ -578,3 +601,10 @@ body.kids .buzzer-btn, body.kids #buzzer-btn { transform: scale(1.05); }
 .ask-geo-names.z1 span { font-size: 0.4rem; }
 .ask-geo-names.z2 span { font-size: 0.52rem; }
 .ask-geo-names.z4 span { font-size: 0.66rem; }
+body.kbd-open #joker-bar { display: none; }
+
+/* Joker pas encore utilisable : carte compacte (icône et nom) ; prêt : carte complète, en jaune */
+.joker-chip:disabled { flex-direction: column; justify-content: center; gap: 0.1rem; min-width: 3.5rem; padding: 0.3rem 0.35rem; }
+.joker-chip:disabled .jk-ico { width: 1.7rem; height: 1.7rem; font-size: 1rem; background: none; }
+.joker-chip:disabled .jk-txt b { font-size: 0.64rem; font-weight: 700; }
+.joker-chip:disabled .jk-txt small { display: none; }

@@ -7,16 +7,16 @@
     <title>Télécommande · Questions pour un Astronome</title>
     <link rel="icon" type="image/png" href="assets/logo.png">
     <link rel="manifest" href="manifest.webmanifest">
-    <link href="vendor/fonts/fonts.css?v=2026.12.07-1531" rel="stylesheet">
-    <link rel="stylesheet" href="css/theme.css?v=2026.12.07-1531">
-    <link rel="stylesheet" href="css/master.css?v=2026.12.07-1531">
-    <script src="js/compat.js?v=2026.12.07-1531" data-webrtc="1"></script>
-    <script src="config/asso.js?v=2026.12.07-1531"></script>
-    <script src="js/about.js?v=2026.12.07-1531"></script>
-    <script src="vendor/peerjs.min.js?v=2026.12.07-1531"></script>
-    <script src="config/turn-config.js?v=2026.12.07-1531"></script>
-    <script src="js/common.js?v=2026.12.07-1531"></script>
-    <script src="js/settings-ui.js?v=2026.12.07-1531"></script>
+    <link href="vendor/fonts/fonts.css?v=2026.12.07-1542" rel="stylesheet">
+    <link rel="stylesheet" href="css/theme.css?v=2026.12.07-1542">
+    <link rel="stylesheet" href="css/master.css?v=2026.12.07-1542">
+    <script src="js/compat.js?v=2026.12.07-1542" data-webrtc="1"></script>
+    <script src="config/asso.js?v=2026.12.07-1542"></script>
+    <script src="js/about.js?v=2026.12.07-1542"></script>
+    <script src="vendor/peerjs.min.js?v=2026.12.07-1542"></script>
+    <script src="config/turn-config.js?v=2026.12.07-1542"></script>
+    <script src="js/common.js?v=2026.12.07-1542"></script>
+    <script src="js/settings-ui.js?v=2026.12.07-1542"></script>
 </head>
 <body>
 
@@ -84,6 +84,18 @@
             <div id="next-preview" class="card card-next" hidden>
                 <div class="eyebrow">Question suivante</div>
                 <div class="desc-text" id="next-preview-text"></div>
+            </div>
+            <div id="rules-nav" class="card card-rules" hidden>
+                <div class="eyebrow">Règles à l'écran</div>
+                <div class="rv-seg-m" role="group" aria-label="Affichage des règles">
+                    <button type="button" id="rules-grid-btn" onclick="sendCmd('rulesView', null, { carousel: false })">Toutes</button>
+                    <button type="button" id="rules-car-btn" onclick="sendCmd('rulesView', null, { carousel: true })">Une par une</button>
+                </div>
+                <div class="rules-step">
+                    <button type="button" class="btn btn-secondary" id="rules-prev" onclick="sendCmd('rulesStep', null, { delta: -1 })" aria-label="Manche précédente">‹</button>
+                    <div class="rules-now"><b id="rules-title"></b><small id="rules-count"></small></div>
+                    <button type="button" class="btn btn-secondary" id="rules-next" onclick="sendCmd('rulesStep', null, { delta: 1 })" aria-label="Manche suivante">›</button>
+                </div>
             </div>
             <div id="round-order" class="card" hidden>
                 <div class="eyebrow">Ordre des manches · modifiable jusqu'au lancement</div>
@@ -182,11 +194,11 @@
     <div id="score-overlay" class="overlay" onclick="if(event.target === this) closeOverlay('score-overlay')">
         <div class="sheet">
             <div class="sheet-head">
-                <h2>Scores</h2>
+                <div><h2>Scores</h2><small id="score-summary" class="score-summary"></small></div>
                 <button class="btn btn-ghost" onclick="closeOverlay('score-overlay')">Fermer</button>
             </div>
             <div id="score-list" class="score-list"></div>
-            <p class="sheet-note">✎ renommer · ✕ retirer (appuyez puis confirmez) · 🔔 buzzer pour une équipe sans téléphone.</p>
+            <p class="sheet-note">Touchez une équipe pour la gérer : ±5 points, faux départ, renommer, buzzer pour elle (sans téléphone), retirer (deux appuis).</p>
         </div>
     </div>
 
@@ -254,6 +266,6 @@
         </div>
     </div>
 
-    <script src="js/master.js?v=2026.12.07-1531"></script>
+    <script src="js/master.js?v=2026.12.07-1542"></script>
 </body>
 </html>
