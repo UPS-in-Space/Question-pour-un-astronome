@@ -46,6 +46,8 @@ Les bibliothèques et polices du dossier `vendor/` gardent leur propre licence :
 | canvas-confetti | ISC |
 | Données de la carte du ciel (`vendor/sky-data.js`, tirées de d3-celestial) | BSD 3-Clause (voir `vendor/d3-celestial.LICENSE`) |
 | Polices Chau Philomene One et Josefin Sans | SIL Open Font License 1.1 |
+| Cartes `assets/maps/lune.jpg` (NASA SVS, LRO / LROC), `mars.jpg` (USGS Astrogeology, Viking MDIM 2.1), `terre.jpg` (NASA Visible Earth, Blue Marble) | Domaine public (œuvres du gouvernement des États-Unis) |
+| `assets/maps/systeme-solaire.svg` (schéma dessiné pour le projet) | Même licence que le code |
 
 ## Contenu des quiz
 

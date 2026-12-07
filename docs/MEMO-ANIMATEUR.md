@@ -28,6 +28,7 @@
 | Question bonus ×2 | Touche **B** avant la question, ou télécommande **✦ Spéciaux** |
 | Tout ou rien ×3 (points triplés, une erreur coûte autant) | Touche **X**, ou télécommande **✦ Spéciaux** (deux appuis) |
 | Paris, duel | Touches **J** / **D**, ou télécommande **✦ Spéciaux** (les actions qui annulent demandent un second appui) |
+| Mort subite, rattrapage en direct | Télécommande **✦ Spéciaux** › « Cette question » ou « Toute la manche » (deux appuis), « Arrêter » |
 | Jokers temps, indice, vol, bouclier | Rien à faire : les équipes les prennent sur leur téléphone (bouton jaune quand il sert) |
 
 **Raccourcis :** `S` paramètres · `T` pause du minuteur · `O` ouvrir les buzzers · `M` son · `P` code télécommande · `Espace` dévoiler (jeu décisif).

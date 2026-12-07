@@ -263,3 +263,37 @@ setInterval(() => {
     if (busy || document.hidden || !animOn('animDecor') || (typeof pauseState !== 'undefined' && pauseState)) return;
     fxSpan('fx-shoot', '', { x: rand(20, 90) + '%', y: rand(4, 40) + '%' }, 1800);
 }, 1000);
+
+// ---------------------------------------------------------------------------
+// BONNE OU MAUVAISE RÉPONSE : la fenêtre du buzz s'illumine en vert ou en rouge, puis s'efface
+// (une copie de la fenêtre : la vraie se ferme tout de suite, le jeu continue sans attendre)
+// ---------------------------------------------------------------------------
+function showBuzzVerdict(ok) {
+    const pop = document.getElementById('buzz-popup');
+    if (!pop || pop.style.display === 'none' || !animOn('animVerdict')) return;
+    document.querySelectorAll('.fx-verdict').forEach(e => e.remove());
+    const r = pop.getBoundingClientRect();
+    if (!r.width) return;
+    const ghost = pop.cloneNode(true);
+    ghost.removeAttribute('id');
+    ghost.removeAttribute('role');
+    ghost.removeAttribute('aria-live');
+    ghost.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
+    ghost.querySelectorAll('.buzz-actions, .buzz-timer, button').forEach(e => e.remove());
+    const eyebrow = ghost.querySelector('.eyebrow');
+    if (eyebrow) eyebrow.textContent = ok ? 'Bonne réponse !' : 'Mauvaise réponse';
+    const mark = document.createElement('span');
+    mark.className = 'fx-verdict-mark';
+    mark.textContent = ok ? '✓' : '✗';
+    ghost.insertBefore(mark, ghost.firstChild);
+    ghost.className = 'buzz-popup fx-verdict ' + (ok ? 'ok' : 'ko');
+    ghost.setAttribute('aria-hidden', 'true');
+    Object.assign(ghost.style, { display: 'flex', left: r.left + r.width / 2 + 'px', top: r.top + 'px', bottom: 'auto', minWidth: r.width + 'px' });
+    document.body.appendChild(ghost);
+    // Lueur de la couleur sur le bord de l'écran
+    fxSpan('fx-verdict-glow ' + (ok ? 'ok' : 'ko'), '', null, 1300);
+    setTimeout(() => ghost.remove(), 1300);
+}
+gameHooks.before('resolveBuzz', function (isCorrect) {
+    if (currentBuzzedTeam && getTeam(currentBuzzedTeam)) showBuzzVerdict(!!isCorrect);
+});

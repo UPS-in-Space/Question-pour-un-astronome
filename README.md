@@ -134,6 +134,7 @@ Pour jouer le quiz : sur l'accueil du jeu, **Ouvrir un quiz (.zip)**, puis chois
 | Texte progressif | Estimation (le plus proche gagne) |
 | Image qui se dévoile (flou ou zoom) | Placer sur l'image (grille ou épingle) |
 | | Carte du ciel (placer une étoile, une constellation, un objet Messier ou NGC) |
+| | Géolocalisation (situer une photo ou une vidéo sur la Lune, Mars, la Terre, le Système solaire ou sa propre carte) |
 | | Remettre dans l'ordre |
 | | Associer |
 | | Réponse libre (fautes de frappe tolérées, correction possible par l'animateur) |
@@ -268,7 +269,7 @@ tests/                                 Tests de bout en bout (npm test)
 vendor/                                Bibliothèques et polices embarquées (aucun CDN)
 ```
 
-Bibliothèques utilisées : [PeerJS](https://peerjs.com/) (connexions), [fflate](https://github.com/101arrowz/fflate) (fichiers zip), [qrcode](https://github.com/davidshimjs/qrcodejs) (QR code), [canvas-confetti](https://github.com/catdad/canvas-confetti) (podium). Carte du ciel : données de [d3-celestial](https://github.com/ofrohn/d3-celestial) (Olaf Frohn, BSD 3-Clause : étoiles jusqu'à la magnitude 6, constellations, Voie lactée, Messier, NGC / IC), converties par `outils/sky-data.js`.
+Bibliothèques utilisées : [PeerJS](https://peerjs.com/) (connexions), [fflate](https://github.com/101arrowz/fflate) (fichiers zip), [qrcode](https://github.com/davidshimjs/qrcodejs) (QR code), [canvas-confetti](https://github.com/catdad/canvas-confetti) (podium). Carte du ciel : données de [d3-celestial](https://github.com/ofrohn/d3-celestial) (Olaf Frohn, BSD 3-Clause : étoiles jusqu'à la magnitude 6, constellations, Voie lactée, Messier, NGC / IC), converties par `outils/sky-data.js`. Géolocalisation : cartes de la Lune (NASA LRO / SVS), de Mars (USGS, mosaïque Viking MDIM 2.1) et de la Terre (NASA Blue Marble), domaine public, dans `assets/maps/`.
 
 ---
 

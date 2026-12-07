@@ -409,7 +409,7 @@ function csvHeaderMap(row) {
     return hits >= 1 && 'question' in map ? map : null;
 }
 
-const TYPE_ALIASES = { buzzer: 'buzzer', qcm: 'qcm', 'vrai/faux': 'truefalse', 'vrai faux': 'truefalse', vraifaux: 'truefalse', truefalse: 'truefalse', estimation: 'estimate', estimate: 'estimate', ordre: 'order', order: 'order', associer: 'match', association: 'match', match: 'match', libre: 'text', 'reponse libre': 'text', text: 'text', devoilement: 'reveal', reveal: 'reveal', image: 'image', intrus: 'intrus', frise: 'timeline', 'ligne du temps': 'timeline', timeline: 'timeline', date: 'timeline', ciel: 'sky', 'carte du ciel': 'sky', sky: 'sky' };
+const TYPE_ALIASES = { buzzer: 'buzzer', qcm: 'qcm', 'vrai/faux': 'truefalse', 'vrai faux': 'truefalse', vraifaux: 'truefalse', truefalse: 'truefalse', estimation: 'estimate', estimate: 'estimate', ordre: 'order', order: 'order', associer: 'match', association: 'match', match: 'match', libre: 'text', 'reponse libre': 'text', text: 'text', devoilement: 'reveal', reveal: 'reveal', image: 'image', intrus: 'intrus', frise: 'timeline', 'ligne du temps': 'timeline', timeline: 'timeline', date: 'timeline', ciel: 'sky', 'carte du ciel': 'sky', sky: 'sky', geo: 'geo', geolocalisation: 'geo', 'ou est-ce': 'geo' };
 
 function parseBool(v) {
     const s = fold(v).trim();
@@ -715,6 +715,7 @@ function convertQuestion(q, fromType, toType, inMixed) {
     if (toType === 'order' && fromType === 'order') { n.items = q.items.slice(); n.scoring = QF.clone(q.scoring); }
     if (toType === 'match' && fromType === 'match') { n.pairs = QF.clone(q.pairs); n.scoring = QF.clone(q.scoring); }
     if (toType === 'image' && fromType === 'image') ['variant', 'grid', 'pin', 'phoneImg', 'scoring'].forEach(k => { n[k] = QF.clone(q[k]); });
+    if (toType === 'geo' && fromType === 'geo') ['map', 'mapImg', 'place', 'showNames', 'pin', 'scoring'].forEach(k => { n[k] = QF.clone(q[k]); });
     return n;
 }
 
@@ -1055,7 +1056,7 @@ window.imageFieldHtml = function (scope, id, path, emptyLabel) {
 const TYPE_SKETCH = {
     buzzer: ['Question lue', 'BUZZ'], carte: ['Thèmes au choix', 'Choisir · BUZZ'], progressive: ['Texte lettre à lettre', 'BUZZ'],
     qcm: ['Question + A B C D', 'A B / C D'], truefalse: ['Affirmation', 'Vrai / Faux'], estimate: ['Question + unité', '123 ▸ Valider'],
-    image: ['Image + grille', 'Case / épingle'], order: ['Éléments mélangés', '1 · 2 · 3'], match: ['Deux colonnes', 'A ↔ 1'],
+    image: ['Image + grille', 'Case / épingle'], geo: ['Photo ou vidéo à situer', 'Carte · épingle'], order: ['Éléments mélangés', '1 · 2 · 3'], match: ['Deux colonnes', 'A ↔ 1'],
     text: ['Question', 'Taper la réponse'], reveal: ['Image floue → nette', 'BUZZ'], mixed: ['Tous les types', 'Selon la question'],
     intrus: ['4 éléments, 1 intrus', 'A B / C D'], timeline: ['Frise + dates', '◀ année ▶'], rafale: ['Affirmations en série', 'Vrai / Faux ×10']
 };
@@ -1419,6 +1420,7 @@ resetUndo();
 // =====================================================================
 function extraTypeBlockHtml(q, type) {
     const B = (path, kind, extra) => bind('question', q.id, path, kind, extra);
+    if (type === 'geo') return geoBlockHtml(q);
     if (type === 'intrus') {
         const rows = q.choices.map((c, i) => `
             <div class="choice c${i} ${c.correct ? 'correct' : ''}">
@@ -1506,6 +1508,7 @@ window.phoneMockHtml = function (q, type) {
 };
 
 function extraPreviewMiddle(q, type, reveal) {
+    if (type === 'geo') return geoPreviewMiddle(q, reveal);
     if (type === 'intrus') return `<div class="pv-choices">${q.choices.map((c, i) => c.text.trim() ? `<div class="pv-choice c${i} ${reveal ? (c.correct ? 'right' : 'wrong') : ''}"><span class="choice-letter">${CHOICE_LETTERS[i]}</span>${esc(c.text)}</div>` : '').join('')}</div>`;
     if (type === 'timeline') {
         const lo = q.min != null ? q.min : (q.value != null ? q.value - 100 : 1900), hi = q.max != null ? q.max : (q.value != null ? q.value + 100 : 2030);
@@ -1515,3 +1518,204 @@ function extraPreviewMiddle(q, type, reveal) {
     if (type === 'rafale') return `<ol class="pv-seq">${q.statements.filter(x => x.text.trim()).map(x => `<li>${esc(x.text)}${reveal ? ` <b>${x.answer ? 'Vrai' : 'Faux'}</b>` : ''}</li>`).join('')}</ol>`;
     return '';
 }
+
+// =====================================================================
+// GÉOLOCALISATION : la photo ou la vidéo à situer, la carte (intégrée ou importée), le bon endroit
+// =====================================================================
+function geoMapSrc(q) {
+    const map = geoMapOf(q);
+    return map.custom ? (q.mapImg ? imageUrl(q.mapImg) : '') : map.src;
+}
+
+function geoBlockHtml(q) {
+    const B = (path, kind, extra) => bind('question', q.id, path, kind, extra);
+    const map = geoMapOf(q);
+    const p = q.pin;
+    const mode = q.scoring.mode;
+    const pts = QF.questionPoints(q);
+    const placed = p.x != null && p.y != null;
+    const clue = `
+        <div class="f f-half"><span class="f-label">Photo à situer <span class="muted">(écran principal)</span></span>
+            ${imageFieldHtml('question', q.id, 'img', 'Ajouter la photo')}</div>
+        <div class="f f-half"><span class="f-label">… ou vidéo <span class="muted">(facultatif)</span></span>
+            ${mediaFieldHtml(q)}</div>`;
+    const mapSeg = `
+        <div class="f f-wide"><span class="f-label">Carte des joueurs</span>
+            <div class="seg">
+                ${Object.entries(GEO_MAPS).map(([k, m]) => segBtn('question', q.id, 'map', k, m.label, q.map)).join('')}
+                ${segBtn('question', q.id, 'map', 'custom', 'Ma carte', q.map)}
+            </div>
+            <small class="hint">${map.custom ? "Votre propre carte (image) : une version allégée est envoyée une fois à chaque téléphone."
+                : 'Carte intégrée au site (NASA / USGS) : chaque téléphone la charge lui-même, rien ne passe par le relais.'}</small></div>`;
+    if (map.custom && !q.mapImg) {
+        return `${clue}${mapSeg}
+            <div class="f f-wide"><span class="f-label">Votre carte</span>
+                ${imageFieldHtml('question', q.id, 'mapImg', 'Importer la carte (image)')}</div>`;
+    }
+    const places = map.places || [];
+    const picker = places.length ? `
+        <label class="f"><span class="f-label">Lieu connu <span class="muted">(place l'épingle)</span></span>
+            <select class="input" data-geo-place="${q.id}">
+                <option value="">Choisir un lieu…</option>
+                ${places.map((pl, i) => `<option value="${i}" ${pl.n === q.place && placed && Math.abs(pl.x - p.x) < 1e-3 ? 'selected' : ''}>${esc(pl.n)}</option>`).join('')}
+            </select></label>` : '';
+    const radiusHint = mode === 'zone' ? 'Toute épingle dans le cercle marque.'
+        : mode === 'gradient' ? `${pts} pt${pts > 1 ? 's' : ''} dans ce cercle.` : 'Indicatif : montré au tableau avec la réponse.';
+    return `${clue}${mapSeg}
+        <div class="f f-wide"><span class="f-label">Le bon endroit <span class="muted">(cliquez sur la carte)</span>
+            ${map.custom ? `<span class="tools inline-tools">
+                <button type="button" class="btn btn-ghost btn-xs" data-act="img-pick" data-scope="question" data-id="${q.id}" data-path="mapImg">Changer de carte</button></span>` : ''}</span>
+            <div class="board-wrap"><div class="board geo-edit-board" id="board-${q.id}">
+                <img src="${esc(geoMapSrc(q))}" alt="" draggable="false">
+                ${q.showNames ? `<div class="geo-names">${places.map(pl => `<span style="left:${pl.x * 100}%;top:${pl.y * 100}%">${esc(pl.n)}</span>`).join('')}</div>` : ''}
+                <div class="pin-overlay" data-act="pin-place" data-id="${q.id}">
+                    ${placed ? pinCirclesHtml(q) : '<span class="pin-help">Cliquez à l\'endroit où la photo a été prise</span>'}
+                </div></div></div></div>
+        ${picker}
+        <label class="f"><span class="f-label">Nom du lieu <span class="muted">(montré avec la réponse)</span></span>
+            <input class="input" ${B('place', 'str', 'data-refresh="head"')} value="${valueAttr(q.place)}" maxlength="80" placeholder="ex. Cratère Gale"></label>
+        ${places.length ? `<label class="f check f-wide"><input type="checkbox" ${B('showNames', 'bool', 'data-refresh="card"')} ${q.showNames ? 'checked' : ''}>
+            <span><b>Afficher les noms des lieux sur la carte</b><small class="hint">Plus facile : les joueurs voient les cratères, volcans, sites d'atterrissage… mais pas lequel est le bon.</small></span></label>` : ''}
+        <div class="f f-wide"><span class="f-label">Qui marque ?</span>
+            <div class="seg">
+                ${segBtn('question', q.id, 'scoring.mode', 'gradient', 'Dégradé de points', mode)}
+                ${segBtn('question', q.id, 'scoring.mode', 'zone', 'Tous dans le cercle', mode)}
+                ${segBtn('question', q.id, 'scoring.mode', 'closest', 'Le plus proche', mode)}
+            </div>
+            ${mode === 'gradient' ? `<small class="hint">Tous les points (${pts}) dans le petit cercle, puis de moins en moins jusqu'à 0 au bord du grand.${pts < 3 ? ' <b>Mettez des points libres (ex. 10) pour un dégradé fin.</b>' : ''}</small>` : ''}</div>
+        <label class="f"><span class="f-label">${mode === 'gradient' ? 'Cercle des points max' : 'Rayon du cercle'} : <b data-radius-label="${q.id}">${pctLabel(p.radius)}</b></span>
+            <input type="range" min="0.2" max="15" step="0.1" ${B('pin.radius', 'pct', 'data-live="pin"')} value="${p.radius * 100}">
+            <small class="hint">${radiusHint} En % de la largeur de la carte.</small></label>
+        ${mode === 'gradient' ? `
+        <label class="f"><span class="f-label">Cercle du dégradé : <b data-outer-label="${q.id}">${pctLabel(p.outer)}</b></span>
+            <input type="range" min="0.5" max="40" step="0.5" ${B('pin.outer', 'pct', 'data-live="pin"')} value="${p.outer * 100}">
+            <small class="hint">Au-delà : 0 point.</small></label>` : ''}`;
+}
+
+// Lieu connu choisi dans la liste : épingle et nom
+document.addEventListener('change', e => {
+    const sel = e.target.closest && e.target.closest('select[data-geo-place]');
+    if (!sel || sel.value === '') return;
+    const found = findQuestion(sel.dataset.geoPlace);
+    if (!found) return;
+    const q = found.q;
+    const pl = (geoMapOf(q).places || [])[Number(sel.value)];
+    if (!pl) return;
+    q.pin.x = pl.x;
+    q.pin.y = pl.y;
+    q.pin.aspect = geoMapOf(q).aspect || q.pin.aspect;
+    q.place = pl.n;
+    touch();
+    rerenderCard(q.id);
+});
+
+// Aperçu (grand écran) et téléphone
+function geoPreviewMiddle(q, reveal) {
+    const src = geoMapSrc(q);
+    if (!src) return '';
+    const p = q.pin;
+    const overlay = reveal && p.x != null ? `<div class="pin-overlay static">${pinCirclesHtml(q)}</div>` : '';
+    return reveal ? `<div class="board-wrap"><div class="board geo-edit-board"><img src="${esc(src)}" alt="">${overlay}</div></div>`
+        : `<p class="hint">Les joueurs placent l'épingle sur la carte (${esc(geoMapOf(q).label)}) de leur téléphone.</p>`;
+}
+
+// =====================================================================
+// MANCHE MIXTE : aperçu d'un type de question au survol des boutons « Ajouter une question »
+// =====================================================================
+const PEEK_SAMPLES = {
+    buzzer: { q: 'Quelle planète possède la Grande Tache rouge ?' },
+    reveal: { q: 'Quel est cet objet ?' },
+    qcm: { q: 'Quelle est la plus grande planète ?', choices: ['Jupiter', 'Saturne', 'Neptune', 'Mars'] },
+    truefalse: { q: 'La Lune possède une atmosphère épaisse.' },
+    estimate: { q: 'Distance moyenne Terre-Lune ?', unit: 'km' },
+    image: { q: 'Où se trouve la Grande Tache rouge ?' },
+    sky: { q: 'Placez Bételgeuse sur la carte du ciel.' },
+    geo: { q: 'Où cette photo a-t-elle été prise ?' },
+    order: { q: 'Du plus proche au plus loin du Soleil :', items: ['Mercure', 'Vénus', 'Terre'] },
+    match: { q: 'Associez chaque planète à sa lune :', pairs: [['Terre', 'Lune'], ['Mars', 'Phobos'], ['Jupiter', 'Io']] },
+    text: { q: 'Qui a marché le premier sur la Lune ?' },
+    intrus: { q: "Trouvez l'intrus :", choices: ['Io', 'Europe', 'Titan', 'Callisto'] },
+    timeline: { q: 'En quelle année a eu lieu Apollo 11 ?' },
+    rafale: { q: 'Vrai ou faux, le plus vite possible !', statements: ['Mars est rouge', 'Vénus a des lunes', 'Saturne a des anneaux'] }
+};
+
+function peekSampleQuestion(type) {
+    const s = PEEK_SAMPLES[type] || { q: '' };
+    const q = QF.newQuestion(type);
+    q.q = s.q;
+    if (s.choices) q.choices = s.choices.map((text, i) => ({ text, correct: type === 'intrus' ? i === 2 : i === 0 }));
+    if (s.unit) q.unit = s.unit;
+    if (s.items) q.items = s.items.slice();
+    if (s.pairs) q.pairs = s.pairs.map(([left, right]) => ({ left, right }));
+    if (s.statements) q.statements = s.statements.map((text, i) => ({ text, answer: i !== 1 }));
+    if (type === 'image') q.variant = 'pin';
+    if (type === 'timeline') { q.min = 1950; q.max = 2000; }
+    return q;
+}
+
+// Ce que montre l'écran principal, en miniature
+function peekScreenExtra(type, q) {
+    switch (type) {
+        case 'qcm': case 'intrus': return `<span class="peek-choices">${q.choices.map((c, i) => `<i class="c${i}">${esc(c.text)}</i>`).join('')}</span>`;
+        case 'truefalse': return '<span class="peek-choices two"><i class="c2">Vrai</i><i class="c3">Faux</i></span>';
+        case 'reveal': return '<span class="peek-art peek-blur"></span>';
+        case 'image': return '<span class="peek-art peek-photo"></span>';
+        case 'sky': return '<span class="peek-art peek-stars"></span>';
+        case 'geo': return '<span class="peek-art peek-photo"><em>📷</em></span>';
+        case 'order': return `<span class="peek-list">${q.items.slice().reverse().map(x => `<i>${esc(x)}</i>`).join('')}</span>`;
+        case 'match': return `<span class="peek-list">${q.pairs.map(p => `<i>${esc(p.left)} ↔ ?</i>`).join('')}</span>`;
+        case 'timeline': return '<span class="peek-axis"><b>1950</b><i></i><b>2000</b></span>';
+        case 'rafale': return '<span class="peek-list"><i>10 affirmations à enchaîner</i></span>';
+        case 'buzzer': return '<span class="peek-list"><i>La première équipe qui buzze répond</i></span>';
+        default: return '';
+    }
+}
+
+function typePeekHtml(type) {
+    const q = peekSampleQuestion(type);
+    let phone = '';
+    try { phone = window.phoneMockHtml(q, type); } catch (e) { phone = ''; }
+    if (!phone) phone = `<span class="ph-note">${esc((TYPE_SKETCH[type] || ['', ''])[1])}</span>`;
+    return `<div class="peek-head"><span class="type-chip type-${type}">${esc(TYPES[type].short)}</span><b>${esc(TYPES[type].label)}</b></div>
+        <div class="peek-body">
+            <div class="peek-screen"><span class="peek-q">${esc(q.q)}</span>${peekScreenExtra(type, q)}</div>
+            <div class="phone peek-phone">${phone}</div>
+        </div>
+        <p class="peek-desc">${esc(TYPES[type].desc)}</p>`;
+}
+
+let peekTimer = null;
+function hideTypePeek() {
+    clearTimeout(peekTimer);
+    const el = document.getElementById('type-peek');
+    if (el) el.remove();
+}
+function showTypePeek(chip) {
+    hideTypePeek();
+    const type = chip.dataset.qtype;
+    if (!TYPES[type]) return;
+    const el = document.createElement('div');
+    el.id = 'type-peek';
+    el.className = 'type-peek';
+    el.setAttribute('role', 'tooltip');
+    el.innerHTML = typePeekHtml(type);
+    document.body.appendChild(el);
+    const r = chip.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
+    const left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+    const top = r.top - h - 10 >= 8 ? r.top - h - 10 : Math.min(window.innerHeight - h - 8, r.bottom + 10);
+    el.style.left = left + 'px';
+    el.style.top = top + 'px';
+}
+document.addEventListener('mouseover', e => {
+    const chip = e.target.closest && e.target.closest('.add-q-types .type-chip[data-qtype], .type-switch .type-chip[data-qtype]');
+    if (!chip) return;
+    if (chip.title) { chip.dataset.title = chip.title; chip.removeAttribute('title'); }   // Pas de double infobulle
+    clearTimeout(peekTimer);
+    peekTimer = setTimeout(() => { if (chip.isConnected && chip.matches(':hover')) showTypePeek(chip); }, 220);
+});
+document.addEventListener('mouseout', e => {
+    const chip = e.target.closest && e.target.closest('.type-chip[data-qtype]');
+    if (chip && !(e.relatedTarget && chip.contains(e.relatedTarget))) hideTypePeek();
+});
+document.addEventListener('click', hideTypePeek, true);
+window.addEventListener('scroll', () => { const el = document.getElementById('type-peek'); if (el) el.remove(); }, true);

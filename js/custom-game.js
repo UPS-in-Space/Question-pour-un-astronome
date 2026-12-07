@@ -21,9 +21,19 @@ let customGame = null;
 let sim = null;
 
 const QF_ = () => window.QuizFormat;
-const SIM_TYPES = ['qcm', 'truefalse', 'estimate', 'image', 'sky', 'order', 'match', 'text', 'intrus', 'timeline', 'rafale'];
+const SIM_TYPES = ['qcm', 'truefalse', 'estimate', 'image', 'sky', 'geo', 'order', 'match', 'text', 'intrus', 'timeline', 'rafale'];
 // Types joués avec le moteur d'un autre : l'intrus est un QCM, la ligne du temps une estimation (sim.kind garde le vrai type)
-const SIM_ENGINE = { intrus: 'qcm', timeline: 'estimate' };
+const SIM_ENGINE = { intrus: 'qcm', timeline: 'estimate', geo: 'image' };
+
+// Géolocalisation : jouée comme « placer une épingle » sur la carte ; la photo ou la vidéo à situer
+// reste affichée sur l'écran (clueImg, media)
+function geoSimQuestion(q) {
+    const map = typeof geoMapOf === 'function' ? geoMapOf(q) : { src: null, places: [] };
+    return Object.assign({}, q, {
+        variant: 'pin', img: map.src, clueImg: q.img || null, mapBuiltin: !map.custom,
+        mapPlaces: map.places || [], grid: { rows: 1, cols: 1, cells: [], phone: false }
+    });
+}
 const CHOICE_LETTERS_ = ['A', 'B', 'C', 'D'];
 
 // Manche en cours. Dans une manche mixte, c'est le « segment » en cours : une suite de questions
@@ -259,6 +269,7 @@ function roundHowTo(r) {
         case 'estimate': return `${w.Each} donne une valeur sur son téléphone : le plus proche gagne.`;
         case 'image': return `${w.Each} place sa réponse sur l'image depuis son téléphone : le plus proche gagne.`;
         case 'sky': return `${w.Each} place l'objet demandé sur la carte du ciel de son téléphone : plus on est près, plus on gagne.`;
+        case 'geo': return `Une photo ou une vidéo s'affiche : ${w.each} place sur la carte de son téléphone l'endroit où elle a été faite. Plus on est près, plus on gagne.`;
         case 'order': return `${w.Each} remet les éléments dans l'ordre sur son téléphone.`;
         case 'match': return `${w.Each} associe les éléments deux à deux sur son téléphone.`;
         case 'text': return `${w.Each} tape sa réponse sur son téléphone. Les petites fautes sont pardonnées.`;
@@ -494,6 +505,7 @@ function renderSimQuestion(saved) {
         fifty: restore ? restore.fifty || null : null,
         phoneImg: null
     };
+    if (r.type === 'geo') sim.q = geoSimQuestion(q);
     // Ordre / association : éléments remplis, et ordre (mélangé) dans lequel ils sont proposés
     if (r.type === 'order') sim.items = q.items.map(s => s.trim()).filter(Boolean);
     if (r.type === 'match') sim.pairs = q.pairs.filter(p => p.left.trim() && p.right.trim());
@@ -584,7 +596,7 @@ function toggleTextVerdict(teamName) {
     syncMaster();
 }
 
-const SIM_LABELS = { qcm: 'QCM', truefalse: 'Vrai ou faux', estimate: 'Estimation', image: "Placer sur l'image", sky: 'Carte du ciel', order: "Remettre dans l'ordre", match: 'Associer', text: 'Réponse libre', intrus: 'Intrus', timeline: 'Ligne du temps', rafale: 'Vrai/faux en rafale' };
+const SIM_LABELS = { qcm: 'QCM', truefalse: 'Vrai ou faux', estimate: 'Estimation', image: "Placer sur l'image", sky: 'Carte du ciel', geo: 'Géolocalisation', order: "Remettre dans l'ordre", match: 'Associer', text: 'Réponse libre', intrus: 'Intrus', timeline: 'Ligne du temps', rafale: 'Vrai/faux en rafale' };
 
 function simScreenHtml() {
     const { q, round, type } = sim;
@@ -592,8 +604,8 @@ function simScreenHtml() {
     return `
         ${questionMetaHtml(customRoundTitle(''), currentQuestionIndex, customGame.simList.length, QF.questionPoints(q), `<span class="q-team">${SIM_LABELS[sim.kind] || SIM_LABELS[type]}</span>`)}
         ${timerHtml()}
-        <div class="question-box sim-box">
-            ${type !== 'image' ? imageHtml(q.img) : ''}
+        <div class="question-box sim-box ${sim.kind === 'geo' ? 'geo-box' : ''}">
+            ${type !== 'image' ? imageHtml(q.img) : imageHtml(q.clueImg, 'q-img geo-clue')}
             ${mediaHtml(q.media)}
             <div>${QF.formatText(q.q)}</div>
             <div id="sim-stage" class="sim-stage">${simStageHtml(false)}</div>
@@ -632,6 +644,7 @@ function simValueLabel(value) {
 
 function simAnswerText() {
     const q = sim.q;
+    if (sim.kind === 'geo') return [q.place, q.a].filter(Boolean).join(' · ');
     if (sim.type === 'image') {
         if (q.variant === 'grid') return (q.grid.cells.length > 1 ? 'Cases ' : 'Case ') + q.grid.cells.map(i => cellName(i, q.grid.cols)).join(', ') + (q.a ? ' · ' + q.a : '');
         return q.a || '';   // L'épingle sur l'image suffit
@@ -733,6 +746,7 @@ function simStageHtml(reveal) {
         return rows.length ? `<ol class="sim-ranking sim-text">${rows.join('')}</ol><p class="sim-hint">Cliquez ✓ / ✗ pour corriger une réponse.</p>` : '<p class="sim-hint">Aucune réponse.</p>';
     }
 
+    if (sim.kind === 'geo' && !reveal) return `<p class="sim-hint">${customWords().Each} place sur la carte (${escapeHtml(geoMapOf(q).label)}) de son téléphone l'endroit où ${q.media && !q.clueImg ? 'la vidéo a été tournée' : 'la photo a été prise'}.</p>`;
     if (sim.type === 'image') {
         if (!q.img) return '';
         let overlay = '';
@@ -755,8 +769,10 @@ function simStageHtml(reveal) {
                 const r = results[t];
                 return `<span class="team-pin ${r && r.points > 0 ? 'win' : ''}" style="left:${v.x * 100}%;top:${v.y * 100}%" title="${escapeHtml(t)}">${getTeam(t) ? getTeam(t).emoji : '•'}</span>`;
             }).join('');
-            overlay = `<div class="pin-overlay">${outer}<span class="pin-zone" style="${pos};width:${p.radius * 200}%"></span><span class="pin-mark" style="${pos}"></span>${marks}</div>`;
+            const label = sim.kind === 'geo' && q.place ? `<span class="geo-label" style="${pos}">${escapeHtml(q.place)}</span>` : '';
+            overlay = `<div class="pin-overlay">${outer}<span class="pin-zone" style="${pos};width:${p.radius * 200}%"></span><span class="pin-mark" style="${pos}"></span>${label}${marks}</div>`;
         }
+        if (sim.kind === 'geo') return `<div class="board geo-board"><img src="${resolveImg(q.img)}" alt="">${q.showNames ? geoNamesHtml(q.mapPlaces) : ''}${overlay}</div>`;
         return `<div class="board"><img src="${resolveImg(q.img)}" alt="">${overlay}</div>`;
     }
     return '';
@@ -1019,6 +1035,7 @@ function simMessageFor(teamName) {
         msg.right = sim.itemOrder.map(i => ({ i, text: sim.pairs[i].right }));
     }
     if (sim.type === 'sky') msg.sky = { view: q.view, show: q.show };
+    if (sim.kind === 'geo' && q.showNames) msg.places = q.mapPlaces;
     if (sim.type === 'image') {
         msg.variant = q.variant;
         if (q.variant === 'grid') msg.grid = { rows: q.grid.rows, cols: q.grid.cols };
@@ -1049,6 +1066,8 @@ function blobToDataUrl(blob) {
 async function prepareSimPhoneImage(s) {
     const q = s.q;
     if (s.type !== 'image' || !q.img) return;
+    // Carte intégrée : chaque téléphone la charge lui-même depuis le site (rien ne passe par le relais)
+    if (s.kind === 'geo' && q.mapBuiltin) { s.phoneImg = q.img; s.phoneImgKey = 'map'; return; }
     // Grille : image allégée seulement si l'auteur ne l'a pas désactivée (les cases restent lisibles sans)
     if (q.variant === 'grid' && q.grid.phone === false) return;
     const quality = q.variant === 'pin' ? q.pin.quality : (q.grid.phoneQuality || 'tiny');
@@ -1111,9 +1130,10 @@ function randomSimAnswer(s) {
 function simMasterInfo() {
     if (!sim) return null;
     const answered = Object.keys(sim.answers).length;
-    if (sim.q.img) sendMasterThumb(sim.q.img);
+    const thumb = sim.kind === 'geo' ? sim.q.clueImg : sim.q.img;
+    if (thumb) sendMasterThumb(thumb);
     return {
-        img: sim.q.img && masterThumbs.get(sim.q.img) ? sim.q.img : null,
+        img: thumb && masterThumbs.get(thumb) ? thumb : null,
         // Réponse libre révélée : la télécommande peut corriger chaque réponse
         textReview: sim.type === 'text' && sim.results
             ? Object.keys(sim.answers).map(t => ({ team: t, answer: String(sim.answers[t].value), ok: !!(sim.results[t] && sim.results[t].correct) }))
@@ -1242,4 +1262,9 @@ function rafaleStageHtml(reveal) {
         return `<li><span>${escapeHtml(st.text)}</span><b class="${st.answer ? 'tf-true' : 'tf-false'}">${st.answer ? 'Vrai' : 'Faux'}</b>${teamsWith.length ? `<em>${ok}/${teamsWith.length}</em>` : ''}</li>`;
     }).join('');
     return `<ol class="rafale-list">${rows}</ol>`;
+}
+
+// Noms des lieux connus, posés sur la carte (option « afficher les noms »)
+function geoNamesHtml(places) {
+    return `<div class="geo-names">${(places || []).map(p => `<span style="left:${p.x * 100}%;top:${p.y * 100}%">${escapeHtml(p.n)}</span>`).join('')}</div>`;
 }

@@ -58,7 +58,7 @@ mon-quiz.quiz.zip
 ```jsonc
 {
   "id": "r8f2k1x",
-  "type": "buzzer",          // buzzer | carte | progressive | reveal | qcm | truefalse | estimate | image | order | match | text | intrus | timeline | rafale | mixed
+  "type": "buzzer",          // buzzer | carte | progressive | reveal | qcm | truefalse | estimate | image | sky | geo | order | match | text | intrus | timeline | rafale | mixed
   "title": "Qualifications",
   "intro": "Texte affiché avant la manche",
   "rules": "",               // règle de la manche (400 caractères au plus) ; vide = explication automatique selon le type
@@ -82,6 +82,8 @@ mon-quiz.quiz.zip
 | `truefalse`   | `duration` (s), `speedBonus`                        | `questions`    |
 | `estimate`    | `duration` (s)                                      | `questions`    |
 | `image`       | `duration` (s)                                      | `questions`    |
+| `sky`         | `duration` (s)                                      | `questions`    |
+| `geo`         | `duration` (s)                                      | `questions`    |
 | `order`       | `duration` (s)                                      | `questions`    |
 | `match`       | `duration` (s)                                      | `questions`    |
 | `text`        | `duration` (s)                                      | `questions`    |
@@ -97,7 +99,7 @@ mon-quiz.quiz.zip
 `reveal` (image qui se dévoile) se joue au buzzer comme `buzzer` ; `img` est obligatoire. L'image est nette à la fin de `duration`.
 
 **Manche mixte (`mixed`)** : chaque question porte en plus un champ `"type"` parmi `buzzer`, `reveal`, `qcm`, `truefalse`,
-`estimate`, `image`, `order`, `match`, `text`, `intrus`, `timeline`, `rafale` (`carte` et `progressive` sont exclus ; type absent ou inconnu = `buzzer`).
+`estimate`, `image`, `sky`, `geo`, `order`, `match`, `text`, `intrus`, `timeline`, `rafale` (`carte` et `progressive` sont exclus ; type absent ou inconnu = `buzzer`).
 Les champs de la question sont ceux de son type. Pendant la partie, les questions consécutives d'un même type forment
 un « segment » joué comme une manche de ce type, sans écran « Manche terminée » entre deux segments.
 `QuizFormat.questionType(question, manche)` donne le type effectif d'une question, et
@@ -225,6 +227,23 @@ question normale).
 - La distance est l'angle sur la sphère céleste entre la réponse et `target`
   (`QuizFormat.skyScore(question, {ra, dec})` la renvoie avec les points gagnés).
 - `closest`, `zone`, `gradient` : comme l'épingle, avec `radius` et `outer` en degrés.
+
+**`geo`** (géolocalisation : situer une photo ou une vidéo sur une carte)
+```jsonc
+"img": "images/i8f2.jpg",            // la photo à situer (ou "media": une vidéo), comme pour toute question
+"map": "mars",                       // "lune" | "mars" | "terre" | "systeme-solaire" | "custom"
+"mapImg": null,                      // "custom" : la carte importée (images/…)
+"place": "Cratère Gale (Curiosity)", // nom du lieu, montré avec la réponse
+"showNames": false,                  // noms des lieux connus dessinés sur la carte des joueurs
+"pin": { "x": 0.8818, "y": 0.5255, "radius": 0.02, "outer": 0.1, "aspect": 0.5, "quality": "light" },
+"scoring": { "mode": "gradient" },   // "closest" | "zone" | "gradient", comme l'épingle
+"duration": null
+```
+- Cartes intégrées : `assets/maps/` (projection équirectangulaire, longitude 0 au centre ; `x` = (longitude + 180) / 360,
+  `y` = (90 - latitude) / 180). Les lieux connus sont dans `js/geo-maps.js`. Chaque téléphone charge la carte depuis
+  le site : rien n'est envoyé par la connexion de la partie.
+- `custom` : la carte est une image du zip ; une version allégée (`pin.quality`) est mise dans `phone/…` à l'export.
+- `pin` et `scoring` : comme l'épingle de `image` (même calcul, `QuizFormat.pinScore`).
 
 **`order`** (remettre dans l'ordre)
 ```jsonc

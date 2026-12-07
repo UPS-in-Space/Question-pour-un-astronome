@@ -648,6 +648,7 @@ function cardHeadInner(q, i, round) {
     if (q.special === 'allin') badges.push('<span class="badge badge-special">×3 Tout ou rien</span>');
     if (q.hint) badges.push('<span class="badge badge-special">💡</span>');
     if (round.type === 'image') badges.push(`<span class="badge">${q.variant === 'pin' ? 'Épingle' : `Grille ${q.grid.rows}×${q.grid.cols}`}</span>`);
+    if (round.type === 'geo' && typeof geoMapOf === 'function') badges.push(`<span class="badge">⌖ ${esc(geoMapOf(q).label)}${q.place ? ' · ' + esc(q.place) : ''}</span>`);
     if (round.type === 'sky' && q.view) badges.push(`<span class="badge">✦ ${q.view.mode === 'fixed' ? 'Champ fixe ' + q.view.fov + '°' : 'Carte libre'}</span>`);
     (q.tags || []).slice(0, 3).forEach(t => badges.push(`<span class="badge badge-tag">#${esc(t)}</span>`));
     if (iss.errors) badges.push(`<span class="badge badge-error">${plural(iss.errors, 'erreur')}</span>`);
@@ -764,7 +765,7 @@ function questionFormHtml(q, round) {
             </div>
             <small class="hint">Sert au tirage équilibré${round.themes ? '' : ' et aux points'}.</small></div>
         <label class="f"><span class="f-label">Points libres <span class="muted">(facultatif)</span></span>
-            <input class="input" type="number" min="0" max="1000" ${B('points', 'intnull', type === 'image' ? 'data-refresh="card"' : 'data-refresh="head"')} value="${valueAttr(q.points)}" placeholder="= ${q.difficulty} (difficulté)">
+            <input class="input" type="number" min="0" max="1000" ${B('points', 'intnull', type === 'image' || type === 'geo' ? 'data-refresh="card"' : 'data-refresh="head"')} value="${valueAttr(q.points)}" placeholder="= ${q.difficulty} (difficulté)">
             <small class="hint">Remplace la difficulté pour le score.</small></label>
         <div class="f"><span class="f-label">Spécial</span>
             <div class="seg">
@@ -781,7 +782,7 @@ function questionFormHtml(q, round) {
                 <input class="input" type="number" min="3" max="300" ${B('duration', 'intnull')} value="${valueAttr(q.duration)}" placeholder="${round.settings.duration} (manche)"></label>`);
     }
 
-    if (type !== 'image') {
+    if (type !== 'image' && type !== 'geo') {
         parts.push(`
             <div class="f f-half"><span class="f-label">${type === 'reveal' ? 'Image à dévoiler' : 'Image de la question'} <span class="muted">(écran principal)</span></span>
                 ${imageFieldHtml('question', q.id, 'img', type === 'reveal' ? "Ajouter l'image à deviner" : 'Ajouter une image')}</div>`);
@@ -789,7 +790,7 @@ function questionFormHtml(q, round) {
     parts.push(`
         <div class="f f-half"><span class="f-label">Image de la réponse <span class="muted">(montrée avec la réponse)</span></span>
             ${imageFieldHtml('question', q.id, 'imgAnswer', 'Ajouter une image')}</div>`);
-    if (type !== 'progressive') {
+    if (type !== 'progressive' && type !== 'geo') {
         parts.push(`
             <div class="f f-wide"><span class="f-label">Son ou vidéo <span class="muted">(joué sur l'écran principal, facultatif)</span></span>
                 ${mediaFieldHtml(q)}</div>`);
@@ -1379,6 +1380,7 @@ function phoneMockHtml(q, type) {
     if (type === 'text') return '<div class="ph-estimate"><span class="ph-input">Votre réponse</span></div><span class="ph-btn">Valider</span>';
     if (type === 'order') return `<span class="ph-note">Toucher les éléments dans l'ordre</span><div class="ph-choices">${q.items.filter(s => s.trim()).map(s => `<span class="pv-choice c1">${esc(s)}</span>`).reverse().join('')}</div><span class="ph-btn">Valider</span>`;
     if (type === 'match') return `<div class="ph-choices">${q.pairs.filter(p => p.left.trim()).map(p => `<span class="pv-choice c0">${esc(p.left)} → …</span>`).join('')}</div><span class="ph-btn">Valider</span>`;
+    if (type === 'geo' && typeof geoMapSrc === 'function') return `${geoMapSrc(q) ? `<img class="ph-img" src="${esc(geoMapSrc(q))}" alt="">` : ''}<span class="ph-note">Toucher la carte pour placer l'épingle, zoom ×2 / ×4</span><span class="ph-btn">Valider</span>`;
     if (type === 'sky') return `<div class="ph-sky"></div><span class="ph-note">${q.view.mode === 'fixed' ? 'Toucher la carte pour placer' : 'Glisser, pincer, puis toucher pour placer'}</span><span class="ph-btn">Valider</span>`;
     if (type === 'image') {
         if (q.variant === 'grid') {
@@ -2022,7 +2024,19 @@ async function buildExportZip() {
     // Images allégées pour l'épingle, générées à partir de l'image du plateau
     const tasks = [];
     QF.forEachQuestion(quiz, (q, round) => {
-        if (QF.questionType(q, round) !== 'image') return;
+        const qt = QF.questionType(q, round);
+        if (qt === 'geo') {
+            // Carte importée : version allégée pour les téléphones (les cartes intégrées sont sur le site)
+            q.phoneImg = null;
+            if (q.map === 'custom' && q.mapImg && images.has(q.mapImg)) {
+                tasks.push(phoneImageFor(q.mapImg, q.pin.quality).then(res => {
+                    q.phoneImg = `phone/${q.id}.${res.ext}`;
+                    images.set(q.phoneImg, res.blob);
+                }));
+            }
+            return;
+        }
+        if (qt !== 'image') return;
         q.phoneImg = null;
         if (q.variant === 'pin' && q.img && images.has(q.img)) {
             tasks.push(phoneImageFor(q.img, q.pin.quality).then(res => {

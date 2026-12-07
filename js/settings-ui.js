@@ -103,6 +103,8 @@ const SETTINGS_SCHEMA = [
               hint: "La bonne réponse sort du flou, avec un reflet de lumière." },
             { key: 'animBuzz', label: 'Buzz et bonne réponse', type: 'toggle', def: 1, inFold: true, dependsOn: 'animAll',
               hint: "Onde de choc quand une équipe buzze, éclat sur une bonne réponse, annonce de l'équipe qui choisit." },
+            { key: 'animVerdict', label: 'Bonne ou mauvaise réponse', type: 'toggle', def: 1, inFold: true, dependsOn: 'animAll',
+              hint: "La fenêtre du buzz s'illumine en vert (bonne réponse) ou en rouge (mauvaise réponse) avant de disparaître." },
             { key: 'animScores', label: 'Scores', type: 'toggle', def: 1, inFold: true, dependsOn: 'animAll',
               hint: "Points qui montent ou descendent, équipes qui changent de place dans le classement." },
             { key: 'animTimer', label: 'Fin du minuteur', type: 'toggle', def: 1, inFold: true, dependsOn: 'animAll',

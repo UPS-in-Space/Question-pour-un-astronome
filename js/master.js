@@ -615,10 +615,10 @@ function renderSpecials(data, playing) {
     const sp = x.specials || {};
     const list = data.teamsList || [];
     const jokers = x.jokerKinds || [];
-    const anyOn = sp.bonus || sp.bets || sp.duel || sp.allin || jokers.length;
+    const anyOn = sp.bonus || sp.bets || sp.duel || sp.allin || sp.sudden || sp.catchup || jokers.length;
     const tool = document.getElementById('tool-specials');
-    tool.style.display = (playing && anyOn) || x.bets || x.duel || data.bonus ? 'inline-flex' : 'none';
-    const active = (data.bonus ? 1 : 0) + (x.allin ? 1 : 0) + (x.bets ? 1 : 0) + (x.duel ? 1 : 0);
+    tool.style.display = (playing && anyOn) || x.bets || x.duel || data.bonus || x.sudden || x.catchup ? 'inline-flex' : 'none';
+    const active = (data.bonus ? 1 : 0) + (x.allin ? 1 : 0) + (x.bets ? 1 : 0) + (x.duel ? 1 : 0) + (x.sudden ? 1 : 0) + (x.catchup ? 1 : 0);
     const count = document.getElementById('specials-count');
     count.hidden = !active && !x.duelPick;
     count.textContent = x.duelPick ? '!' : String(active);
@@ -630,8 +630,8 @@ function renderSpecials(data, playing) {
     else if (x.planned === 'bonus') pills.push('<span class="sp-pill dim">×2 prévu (désactivé)</span>');
     if (x.allin) pills.push('<span class="sp-pill alert">×3 Tout ou rien</span>');
     else if (x.planned === 'allin' && !sp.allin) pills.push('<span class="sp-pill dim">×3 prévu (désactivé)</span>');
-    if (x.sudden) pills.push(`<span class="sp-pill">💀 Mort subite${x.eliminated && x.eliminated.length ? ' · ' + x.eliminated.length + ' éliminé' + (x.eliminated.length > 1 ? 's' : '') : ''}</span>`);
-    if (x.catchup) pills.push('<span class="sp-pill">🛟 Rattrapage</span>');
+    if (x.sudden) pills.push(`<span class="sp-pill alert">💀 Mort subite${x.suddenScope === 'question' ? ' (question)' : ''}${x.eliminated && x.eliminated.length ? ' · ' + x.eliminated.length + ' éliminé' + (x.eliminated.length > 1 ? 's' : '') : ''}</span>`);
+    if (x.catchup) pills.push(`<span class="sp-pill">🛟 Rattrapage${x.catchupScope === 'question' ? ' (question)' : ''}</span>`);
     if (x.bets) pills.push(`<span class="sp-pill">${x.finalBet ? 'Grand pari final · ' : ''}${x.bets.open ? `🎲 Paris ouverts · ${x.bets.count} / ${list.length}` : '🎲 Question pariée'}</span>`);
     else if (x.planned === 'bet') pills.push(`<span class="sp-pill dim">🎲 Pari prévu${sp.bets ? '' : ' (désactivé)'}</span>`);
     if (x.duel) pills.push(`<span class="sp-pill">⚔ ${escapeHtml(x.duel[0])} / ${escapeHtml(x.duel[1])}</span>`);
@@ -665,12 +665,19 @@ function renderSpecials(data, playing) {
     ab.onclick = () => x.allin ? sendCmd('allin', null, { on: false })
         : armConfirm(ab, 'Tout ou rien sur cette question', 'Confirmer : tout ou rien ×3 ?', () => sendCmd('allin', null, { on: true }));
 
-    // Mort subite, rattrapage (prévus par le quiz pour la manche)
-    const roundNotes = [];
-    if (x.sudden) roundNotes.push('💀 Mort subite : ' + (x.eliminated && x.eliminated.length ? 'éliminés : ' + x.eliminated.join(', ') : "personne n'est éliminé") + '.');
-    if (x.catchup) roundNotes.push('🛟 Rattrapage : seules ' + x.catchup.join(', ') + ' jouent.');
-    $('sp-rounds').hidden = !roundNotes.length;
-    $('sp-rounds-note').textContent = roundNotes.join(' ');
+    // Mort subite, rattrapage : prévus par le quiz, ou lancés ici sur la question ou toute la manche
+    liveSpecialCard('sudden', x, playing, {
+        on: !!x.sudden, scope: x.suddenScope, enabled: !!sp.sudden, minTeams: 2, teams: list.length,
+        idle: "Une erreur et l'équipe ne joue plus : sur la question affichée ou jusqu'à la fin de la manche.",
+        active: (x.suddenScope === 'question' ? 'Sur cette question. ' : x.suddenScope === 'plan' ? 'Prévue par le quiz pour la manche. ' : 'Toute la manche. ')
+            + (x.eliminated && x.eliminated.length ? 'Éliminés : ' + x.eliminated.join(', ') + '.' : "Personne n'est éliminé.")
+    });
+    liveSpecialCard('catchup', x, playing, {
+        on: !!x.catchup, scope: x.catchupScope, enabled: !!sp.catchup, minTeams: 3, teams: list.length, blocked: !!(x.duel || x.duelPick),
+        idle: 'Seule la moitié la moins bien classée joue : les autres regardent (au moins 3 équipes).',
+        active: (x.catchupScope === 'question' ? 'Sur cette question. ' : x.catchupScope === 'plan' ? 'Prévu par le quiz pour la manche. ' : 'Toute la manche. ')
+            + (x.catchup ? 'Jouent : ' + x.catchup.join(', ') + '.' : '')
+    });
 
     // Paris
     $('sp-bets').hidden = !sp.bets && !x.bets;
@@ -723,6 +730,28 @@ function renderSpecials(data, playing) {
         const left = (x.jokers || {})[t.name] || {};
         return `<li><span>${escapeHtml((t.emoji || '') + ' ' + t.name)}</span><b>${jokers.map(j => `<em class="${left[j.kind] ? '' : 'used'}" title="${escapeHtml(j.label)}">${j.icon} ${escapeHtml(j.label)} ×${left[j.kind] || 0}</em>`).join(' ')}</b></li>`;
     }).join('');
+}
+
+// Carte « Mort subite » ou « Rattrapage » : lancer sur la question ou la manche (second appui pour confirmer), arrêter
+function liveSpecialCard(kind, x, playing, o) {
+    const $ = id => document.getElementById(id);
+    const name = kind === 'sudden' ? 'Mort subite' : 'Rattrapage';
+    $('sp-' + kind).hidden = !o.enabled && !o.on;
+    $('sp-' + kind + '-state').textContent = o.on ? 'Activé' : '';
+    const enough = o.teams >= o.minTeams;
+    $('sp-' + kind + '-note').textContent = o.on ? o.active : !enough ? `Il faut au moins ${o.minTeams} équipes.` : o.blocked ? 'Impossible pendant un duel.' : o.idle;
+    const box = $('sp-' + kind + '-actions');
+    box.innerHTML = '';
+    const mk = (label, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ' + cls; b.textContent = label; b.onclick = () => fn(b); box.appendChild(b); return b; };
+    if (o.on) {
+        mk('Arrêter', 'btn-ghost', b => armConfirm(b, 'Arrêter', `Confirmer : arrêter ?`, () => sendCmd(kind, null, { on: false })));
+        return;
+    }
+    const can = playing && enough && !o.blocked;
+    const q = mk('Cette question', 'btn-secondary', b => armConfirm(b, 'Cette question', `Confirmer : ${name.toLowerCase()} sur la question ?`, () => sendCmd(kind, null, { on: true, scope: 'question' })));
+    const r = mk('Toute la manche', 'btn-secondary', b => armConfirm(b, 'Toute la manche', `Confirmer : ${name.toLowerCase()} sur la manche ?`, () => sendCmd(kind, null, { on: true, scope: 'round' })));
+    q.disabled = !can;
+    r.disabled = !can || !x.liveRound;
 }
 
 const btnP3 = document.getElementById('btn-p3-anim');

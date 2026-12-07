@@ -104,6 +104,10 @@ L'interface commune de banque est définie (serveur/BANQUE-INTERFACE.md) ; conne
 ----------
 - [Fait] Carte du ciel : type de question « Carte du ciel » (champ fixe ou carte libre, catalogue étoiles / constellations / Messier / NGC, dégradé de points).
 - [Idées] Carte du ciel : planètes et Lune à une date donnée ; horizon d'un lieu et d'une heure (ciel du soir).
+- [Fait] Géolocalisation : situer une photo ou une vidéo sur la Lune, Mars, la Terre, le Système solaire ou sa propre carte (lieux connus, noms affichables, dégradé de points).
+- [Idées] Géolocalisation : autres cartes (Mercure, Io, Europe, Titan…) ; carte zoomable en tuiles pour plus de détail.
+- [Fait] Mort subite et rattrapage lancés en direct depuis la télécommande, sur une question ou toute la manche.
+- [Fait] Animation verte / rouge sur la fenêtre du buzz selon la réponse ; aperçu des types au survol dans la manche mixte.
 - [Idées] Sons pour la manche « Son mystère » (modèle prêt) : enregistrements libres de droits à trouver (pulsar, décollage, Spoutnik).
 
 

@@ -330,3 +330,8 @@ body.read-only .m-phase::after { content: 'Lecture seule'; margin-left: 0.5rem; 
 
 /* Lecture seule : on voit les spéciaux en cours sans pouvoir les changer */
 body.read-only .specials-strip { pointer-events: none; }
+
+/* Mort subite, rattrapage : deux boutons côte à côte (question / manche) */
+.sp-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.sp-row .btn { width: 100%; padding-left: 0.6em; padding-right: 0.6em; }
+.sp-row .btn:only-child { grid-column: 1 / -1; }

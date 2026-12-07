@@ -24,6 +24,9 @@ let shieldOffer = {};                              // { équipe: { key, pts } } 
 let eliminated = new Set();                        // Mort subite : équipes qui ne jouent plus de la manche
 let suddenRound = false;
 let catchupTeams = null;                           // Rattrapage : seules ces équipes jouent la manche
+// Lancés en direct (télécommande) : sur la question affichée ou sur toute la manche ; 'plan' : prévu par le quiz
+let suddenScope = null, suddenKey = null;
+let catchupScope = null, catchupKey = null;
 
 function resetSpecialsPlus() {
     allinKey = null;
@@ -33,10 +36,11 @@ function resetSpecialsPlus() {
     eliminated = new Set();
     suddenRound = false;
     catchupTeams = null;
+    suddenScope = suddenKey = catchupScope = catchupKey = null;
     renderPlusBanner();
 }
 function specialsPlusState() {
-    return { allinKey, hintUsed, failedOn, shieldOffer, eliminated: [...eliminated], suddenRound, catchupTeams };
+    return { allinKey, hintUsed, failedOn, shieldOffer, eliminated: [...eliminated], suddenRound, catchupTeams, suddenScope, suddenKey, catchupScope, catchupKey };
 }
 function restoreSpecialsPlus(s) {
     resetSpecialsPlus();
@@ -48,6 +52,10 @@ function restoreSpecialsPlus(s) {
     eliminated = new Set(Array.isArray(s.eliminated) ? s.eliminated : []);
     suddenRound = !!s.suddenRound;
     catchupTeams = Array.isArray(s.catchupTeams) ? s.catchupTeams : null;
+    suddenScope = suddenRound ? s.suddenScope || 'plan' : null;
+    suddenKey = suddenRound ? s.suddenKey || null : null;
+    catchupScope = catchupTeams ? s.catchupScope || 'plan' : null;
+    catchupKey = catchupTeams ? s.catchupKey || null : null;
     renderPlusBanner();
 }
 
@@ -190,8 +198,10 @@ gameHooks.after('startCustomRound', function (index) {
     catchupTeams = null;
     if (r) {
         const lines = [];
+        suddenScope = suddenKey = catchupScope = catchupKey = null;
         if (r.sudden && specialOn('sudden') && teams.length > 1) {
             suddenRound = true;
+            suddenScope = 'plan';
             lines.push(`💀 Mort subite : une erreur et l${words().one === 'joueur' ? 'e joueur' : "'équipe"} ne joue plus de la manche`);
         }
         if (r.catchup && specialOn('catchup') && !duel && !duelPick) {
@@ -199,6 +209,7 @@ gameHooks.after('startCustomRound', function (index) {
             else {
                 const ranks = computeRanks().map(x => x.name);
                 catchupTeams = ranks.slice(-Math.max(1, Math.floor(teams.length / 2)));
+                catchupScope = 'plan';
                 lines.push(`🛟 Manche de rattrapage : seules ${catchupTeams.join(', ')} jouent`);
             }
         }
@@ -218,9 +229,11 @@ gameHooks.after('startCustomRound', function (index) {
 // Fin de la manche (pas le simple passage d'une partie à l'autre d'une manche mixte)
 gameHooks.after('roundEndScreen', function () {
     if (currentScreen !== 'c_end') return;
+    releaseEliminated();
     eliminated = new Set();
     suddenRound = false;
     catchupTeams = null;
+    suddenScope = suddenKey = catchupScope = catchupKey = null;
     renderPlusBanner();
     syncMaster();
 });
@@ -228,8 +241,8 @@ gameHooks.after('roundEndScreen', function () {
 function renderPlusBanner() {
     let el = document.getElementById('plus-banner');
     const parts = [];
-    if (suddenRound) parts.push(`💀 <b>Mort subite</b> · ${eliminated.size ? 'éliminés : ' + [...eliminated].map(escapeHtml).join(', ') : 'personne n’est éliminé'}`);
-    if (catchupTeams) parts.push(`🛟 <b>Rattrapage</b> · ${catchupTeams.map(escapeHtml).join(', ')}`);
+    if (suddenRound) parts.push(`💀 <b>Mort subite${suddenScope === 'question' ? ' (cette question)' : ''}</b> · ${eliminated.size ? 'éliminés : ' + [...eliminated].map(escapeHtml).join(', ') : 'personne n’est éliminé'}`);
+    if (catchupTeams) parts.push(`🛟 <b>Rattrapage${catchupScope === 'question' ? ' (cette question)' : ''}</b> · ${catchupTeams.map(escapeHtml).join(', ')}`);
     if (!parts.length) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.id = 'plus-banner'; el.className = 'duel-banner plus-banner'; document.body.appendChild(el); }
     el.innerHTML = parts.join(' <span>·</span> ');
@@ -435,6 +448,8 @@ gameHooks.after('renderBetBanner', function () {
 const handleMasterCommandPlusBase = handleMasterCommand;
 window.handleMasterCommand = function (data) {
     if (data && data.action === 'allin') { setAllin(typeof data.on === 'boolean' ? data.on : !isAllinQuestion()); return; }
+    if (data && data.action === 'sudden') { setLiveSudden(!!data.on, data.scope === 'question' ? 'question' : 'round'); return; }
+    if (data && data.action === 'catchup') { setLiveCatchup(!!data.on, data.scope === 'question' ? 'question' : 'round'); return; }
     return handleMasterCommandPlusBase(data);
 };
 const extrasMasterInfoPlusBase = extrasMasterInfo;
@@ -445,6 +460,12 @@ window.extrasMasterInfo = function () {
     info.eliminated = [...eliminated];
     info.sudden = suddenRound;
     info.catchup = catchupTeams;
+    info.specials.sudden = specialOn('sudden');
+    info.specials.catchup = specialOn('catchup');
+    info.suddenScope = suddenRound ? suddenScope : null;
+    info.catchupScope = catchupTeams ? catchupScope : null;
+    info.liveRound = !!liveRoundId();
+    info.liveQuestion = !!questionKey() && !isAnswerRevealed;
     info.finalBet = !!(bets && bets.final);
     return info;
 };
@@ -456,3 +477,104 @@ document.addEventListener('keydown', e => {
     e.preventDefault();
     setAllin(!isAllinQuestion());
 });
+
+// ---------------------------------------------------------------------------
+// MORT SUBITE ET RATTRAPAGE EN DIRECT (télécommande › Spéciaux) : sur la question affichée ou toute la manche
+// ---------------------------------------------------------------------------
+// Manche en cours : la manche du quiz, ou la phase du quiz de base (1, 2, 3, départage)
+function liveRoundId() {
+    if (customGame && customGame.roundIndex != null && currentPhase && currentPhase !== 'podium') return 'c' + customGame.roundIndex;
+    const ph = String(currentPhase || '').split('_')[0];
+    return ['p1', 'p2', 'p3', 'tiebreak', 'sim'].includes(ph) ? ph : null;
+}
+// Clé de portée : la question (si elle n'est pas encore affichée, ce sera la prochaine) ou la manche
+function liveScopeKey(scope) { return scope === 'question' ? (isAnswerRevealed ? null : questionKey()) : liveRoundId(); }
+
+// Les équipes éliminées ne restent pas bloquées quand la mort subite s'arrête
+function releaseEliminated() {
+    eliminated.forEach(name => {
+        const t = getTeam(name);
+        if (t && t.blockedLabel === '💀 Éliminé de la manche') { t.blocked = false; t.blockedLabel = ''; }
+    });
+}
+function refreshAfterLive() {
+    renderPlusBanner();
+    if (typeof connections === 'object') Object.keys(connections).forEach(n => { try { sendStateTo(n); } catch (e) { } });
+    saveGameState();
+    syncMaster();
+}
+
+function setLiveSudden(on, scope) {
+    if (!on) {
+        if (!suddenRound) return false;
+        releaseEliminated();
+        eliminated = new Set();
+        suddenRound = false;
+        suddenScope = suddenKey = null;
+        showToast('💀 Mort subite arrêtée');
+        refreshAfterLive();
+        return true;
+    }
+    if (!specialOn('sudden')) { showToast('Mort subite désactivée (Paramètres › Spéciaux).'); return false; }
+    if (teams.length < 2) { showToast('Mort subite : il faut au moins 2 équipes.'); return false; }
+    if (scope === 'round' && !liveRoundId()) { showToast('Mort subite : lancez-la pendant une manche.'); return false; }
+    releaseEliminated();
+    eliminated = new Set();
+    suddenRound = true;
+    suddenScope = scope;
+    suddenKey = liveScopeKey(scope);
+    Sfx.play('bonus');
+    showToast(`💀 Mort subite ${scope === 'question' ? (suddenKey ? 'sur cette question' : 'sur la prochaine question') : 'pour toute la manche'} : une erreur et l${words().one === 'joueur' ? 'e joueur' : "'équipe"} ne joue plus !`);
+    refreshAfterLive();
+    return true;
+}
+
+function setLiveCatchup(on, scope) {
+    if (!on) {
+        if (!catchupTeams) return false;
+        catchupTeams = null;
+        catchupScope = catchupKey = null;
+        showToast('🛟 Rattrapage arrêté : tout le monde rejoue');
+        refreshAfterLive();
+        return true;
+    }
+    if (!specialOn('catchup')) { showToast('Rattrapage désactivé (Paramètres › Spéciaux).'); return false; }
+    if (teams.length < 3) { showToast('Rattrapage : il faut au moins 3 équipes.'); return false; }
+    if (duel || duelPick) { showToast('Rattrapage impossible pendant un duel.'); return false; }
+    if (scope === 'round' && !liveRoundId()) { showToast('Rattrapage : lancez-le pendant une manche.'); return false; }
+    const ranks = computeRanks().map(x => x.name);
+    catchupTeams = ranks.slice(-Math.max(1, Math.floor(teams.length / 2)));
+    catchupScope = scope;
+    catchupKey = liveScopeKey(scope);
+    // Une équipe qui a la main sans être du rattrapage la garde : la décision en cours n'est pas annulée
+    Sfx.play('bonus');
+    showToast(`🛟 Rattrapage ${scope === 'question' ? (catchupKey ? 'sur cette question' : 'sur la prochaine question') : 'pour toute la manche'} : seules ${catchupTeams.join(', ')} jouent`);
+    refreshAfterLive();
+    return true;
+}
+
+// Fin automatique : question suivante, ou autre manche
+function expireLiveSpecials() {
+    let changed = false;
+    const check = (scope, key) => {
+        if (scope === 'question') {
+            const k = questionKey();
+            if (!key) return k && !isAnswerRevealed ? { bind: k } : null;
+            return k === key ? null : { end: true };
+        }
+        if (scope === 'round') return liveRoundId() === key ? null : { end: true };
+        return null;
+    };
+    if (suddenRound) {
+        const r = check(suddenScope, suddenKey);
+        if (r && r.bind) suddenKey = r.bind;
+        else if (r && r.end) { releaseEliminated(); eliminated = new Set(); suddenRound = false; suddenScope = suddenKey = null; changed = true; }
+    }
+    if (catchupTeams) {
+        const r = check(catchupScope, catchupKey);
+        if (r && r.bind) catchupKey = r.bind;
+        else if (r && r.end) { catchupTeams = null; catchupScope = catchupKey = null; changed = true; }
+    }
+    if (changed) refreshAfterLive();
+}
+gameHooks.after('afterRenderView', expireLiveSpecials);

@@ -147,7 +147,8 @@ Charte graphique :
 - Sert à créer des quiz personnalisés (voir « Jouer un quiz personnalisé » plus bas). Le quiz de base reste inchangé.
 - Un quiz = une suite de manches. Types de manche : Buzzer classique, À la carte (thèmes), Texte progressif,
   QCM rapide, Vrai ou faux, Estimation, Placer sur l'image (grille ou épingle), Remettre dans l'ordre, Associer,
-  Réponse libre, Image qui se dévoile, Intrus, Ligne du temps, Vrai/faux en rafale, Carte du ciel, Manche mixte.
+  Réponse libre, Image qui se dévoile, Intrus, Ligne du temps, Vrai/faux en rafale, Carte du ciel, Géolocalisation,
+  Manche mixte.
 - Pour commencer : « Partir de zéro », « Ouvrir un .zip » (modifier un quiz déjà exporté, ou glisser le .zip sur la page),
   ou « Importer le quiz de base » (les 3 manches et toutes les questions de js/questions.js).
 - Chaque question : texte (**gras**, *italique*), réponse, anecdote, difficulté (1 à 3, sert au tirage équilibré),
@@ -171,6 +172,20 @@ Charte graphique :
     catalogue Messier, catalogue NGC / IC, magnitude limite des étoiles (3 à 6). Moins d'informations = plus difficile.
   - Qui marque : le plus proche, tous dans la zone juste, ou dégradé de points (comme l'épingle, rayons en degrés).
   - À la révélation, l'écran de jeu montre l'objet, la zone, les réponses des équipes et leur écart en degrés.
+- Géolocalisation (façon « où a été prise cette photo ? ») : une photo ou une vidéo s'affiche sur l'écran de jeu, chacun
+  place sur la carte de son téléphone l'endroit où elle a été faite.
+  - Photo ou vidéo à situer : en haut de la question (la vidéo se lance avec la touche L ou la télécommande).
+  - Carte : Lune, Mars, Terre (cartes NASA / USGS intégrées au site : chaque téléphone la charge lui-même, rien ne passe
+    par le relais), Système solaire (schéma des planètes), ou « Ma carte » pour importer sa propre image (une version
+    allégée est envoyée une fois à chaque téléphone).
+  - Le bon endroit : cliquer sur la carte, ou choisir un lieu connu dans la liste (sites Apollo, cratères, mers lunaires,
+    Olympus Mons, cratère Gale / Curiosity, Jezero / Perseverance, bases de lancement, observatoires…), qui remplit aussi
+    le nom du lieu montré avec la réponse.
+  - « Afficher les noms des lieux sur la carte » : plus facile, les joueurs voient les noms mais pas lequel est le bon.
+  - Qui marque : dégradé de points (par défaut), tous dans le cercle, ou le plus proche (rayons en % de la largeur).
+  - À la révélation : la carte, le cercle, le nom du lieu et l'épingle de chaque équipe.
+- Manche mixte : passer la souris sur un bouton « Ajouter une question » (QCM, Image, Géo…) montre un aperçu du type :
+  ce qu'affichent l'écran de jeu et le téléphone, avec un exemple.
 - Chaque manche : questions « Dans l'ordre » ou « Aléatoire » (mélangées à chaque partie), en plus du tirage au sort.
   QCM : option « Mélanger les propositions ».
 - Mode de jeu par quiz : « Par équipes » ou « Chacun pour soi » (textes « joueur » sur l'écran et les téléphones,
@@ -255,7 +270,8 @@ Animations (Paramètres > Animations, gardées sur cet ordinateur d'une partie �
 - « Animations » : tout couper d'un coup (ordinateur lent, vidéoprojecteur qui saccade, personnes sensibles aux
   mouvements). Les réactions des téléphones s'affichent alors sur place, sans bouger.
 - « Choisir une par une » (bloc dépliable) : Apparition des écrans (chaque bloc arrive l'un après l'autre),
-  Révélation de la réponse (sort du flou, reflet de lumière), Buzz et bonne réponse (onde de choc), Scores (points qui
+  Révélation de la réponse (sort du flou, reflet de lumière), Buzz et bonne réponse (onde de choc), Bonne ou mauvaise
+  réponse (la fenêtre du buzz s'illumine en vert avec ✓, ou en rouge et tremble avec ✗, avant de disparaître), Scores (points qui
   montent, équipes qui changent de place), Fin du minuteur (les 5 dernières secondes battent), Vainqueur du duel,
   Rafales de réactions, Podium et confettis, Décor animé (étoiles, logo qui flotte, étoile filante entre les questions).
 - Rafales de réactions : quand le même emoji arrive au moins 7 fois en 3 secondes (toutes équipes confondues), une
@@ -311,10 +327,15 @@ Tout ou rien ×3 (touche X, ou télécommande > ✦ Spéciaux > « Tout ou rien 
   perte en mode enfants). Remplace le bonus ×2 s'il était mis. Annoncé sur l'écran et les téléphones.
 - Question marquée « Tout ou rien ×3 » dans l'éditeur : activée automatiquement quand elle s'affiche.
 
-Manches spéciales (prévues dans l'éditeur, annoncées au début de la manche, rappelées par un bandeau en bas) :
-- Mort subite : une erreur et l'équipe ne joue plus jusqu'à la fin de la manche (téléphone « Éliminé de la manche »).
-- Rattrapage (au moins 3 équipes) : seule la moitié la moins bien classée au début de la manche joue ; les autres
-  regardent. La question se clôt dès que les équipes qui jouent ont répondu.
+Mort subite et rattrapage (prévus dans l'éditeur pour une manche, ou lancés en direct depuis la télécommande ;
+rappelés par un bandeau en bas) :
+- Mort subite : une erreur et l'équipe ne joue plus (téléphone « Éliminé de la manche »).
+- Rattrapage (au moins 3 équipes) : seule la moitié la moins bien classée joue ; les autres regardent. La question se
+  clôt dès que les équipes qui jouent ont répondu.
+- En direct : télécommande > ✦ Spéciaux > « Mort subite » ou « Rattrapage » > « Cette question » ou « Toute la manche »
+  (second appui pour confirmer). « Cette question » s'arrête seule à la question suivante (si aucune question n'est
+  affichée, ce sera la prochaine), « Toute la manche » à la fin de la manche. « Arrêter » les coupe à tout moment ; les
+  équipes éliminées rejouent aussitôt.
 
 Question bonus (touche B, ou télécommande > ✦ Spéciaux > « Doubler cette question ») :
 - Double les points de la question affichée (badge « Bonus ×2 »). À activer avant la réponse ; une seule question.

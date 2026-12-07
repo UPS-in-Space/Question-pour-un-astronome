@@ -76,6 +76,11 @@
             desc: "Une carte du ciel : chacun place l'objet demandé (étoile, constellation, galaxie…) sur son téléphone. Carte libre ou champ fixe.",
             perQuestionTime: true
         },
+        geo: {
+            label: 'Géolocalisation', short: 'Géo',
+            desc: "Une photo ou une vidéo (prise sur la Lune, sur Mars, depuis l'espace…) : chacun place sur la carte de son téléphone l'endroit où elle a été faite.",
+            perQuestionTime: true
+        },
         order: {
             label: "Remettre dans l'ordre", short: 'Ordre',
             desc: "Des éléments à classer (dates, tailles, distances…). Chacun remet l'ordre sur son téléphone.",
@@ -118,11 +123,13 @@
         }
     };
     // Types de question possibles dans une manche mixte (pas « À la carte » ni « Texte progressif »)
-    const MIX_TYPES = ['buzzer', 'reveal', 'qcm', 'truefalse', 'estimate', 'image', 'sky', 'order', 'match', 'text', 'intrus', 'timeline', 'rafale'];
+    const MIX_TYPES = ['buzzer', 'reveal', 'qcm', 'truefalse', 'estimate', 'image', 'sky', 'geo', 'order', 'match', 'text', 'intrus', 'timeline', 'rafale'];
     // Carte du ciel : vue libre (le joueur se déplace et zoome) ou champ fixe ; ce qui est dessiné ; points
     const SKY_VIEWS = { free: 'Carte libre', fixed: 'Champ fixe' };
     const SKY_SHOW = { lines: 'Tracés des constellations', conNames: 'Noms des constellations', starNames: 'Noms des étoiles', grid: 'Quadrillage', milkyway: 'Voie lactée', messier: 'Catalogue Messier', ngc: 'Catalogue NGC / IC' };
     const SKY_MAGS = [3, 4, 5, 6];
+    // « Où est-ce ? » : cartes intégrées (js/geo-maps.js) ou carte importée dans le quiz
+    const GEO_MAP_KEYS = ['lune', 'mars', 'terre', 'systeme-solaire', 'custom'];
     const REVEAL_MODES = { blur: 'Flou', zoom: 'Zoom' };
     // Spéciaux prévus dans le quiz : question bonus ou pariée, manche en duel
     const QUESTION_SPECIALS = { '': 'Normale', bonus: 'Bonus ×2', bet: 'Pariée', allin: 'Tout ou rien ×3' };
@@ -191,6 +198,7 @@
             case 'rafale': return { duration: 30 };
             case 'image': return { duration: 30 };
             case 'sky': return { duration: 40 };
+            case 'geo': return { duration: 45 };
             case 'order': return { duration: 30 };
             case 'match': return { duration: 40 };
             case 'text': return { duration: 30 };
@@ -281,6 +289,18 @@
                 q.view = { mode: 'free', ra: 90, dec: 20, fov: 100 };
                 q.show = { lines: true, conNames: true, starNames: false, grid: false, milkyway: true, messier: false, ngc: false, mag: 5 };
                 q.scoring = { mode: 'gradient', radius: 4, outer: 25 };
+                q.duration = null;
+                break;
+            case 'geo':
+                // Carte (intégrée ou importée : mapImg), lieu à trouver (épingle en fraction de la carte) ;
+                // la photo ou la vidéo à situer : img et media, comme toute question
+                q.map = 'lune';
+                q.mapImg = null;
+                q.place = '';
+                q.showNames = false;
+                q.pin = { x: null, y: null, radius: 0.02, outer: 0.1, aspect: 0.5, quality: 'light' };
+                q.phoneImg = null;
+                q.scoring = { mode: 'gradient' };
                 q.duration = null;
                 break;
             case 'order':
@@ -504,6 +524,27 @@
                 q.scoring = { mode: sc.mode, radius: sc.radius, outer: sc.outer };
                 break;
             }
+            case 'geo': {
+                q.map = GEO_MAP_KEYS.includes(raw.map) ? raw.map : 'lune';
+                q.mapImg = cleanPath(raw.mapImg);
+                q.place = str(raw.place).slice(0, 80);
+                q.showNames = raw.showNames === true;
+                const p = Object.assign(base.pin, isPlainObject(raw.pin) ? raw.pin : {});
+                p.x = normCoord(p.x);
+                p.y = normCoord(p.y);
+                const rad = Number(p.radius);
+                p.radius = Number.isFinite(rad) ? Math.min(0.5, Math.max(0.002, rad)) : 0.02;
+                const out = Number(p.outer);
+                p.outer = Number.isFinite(out) ? Math.min(1, Math.max(0.005, out)) : 0.1;
+                const asp = Number(p.aspect);
+                p.aspect = Number.isFinite(asp) && asp > 0 ? asp : (q.map === 'custom' ? null : 0.5);
+                p.quality = PHONE_QUALITY[p.quality] ? p.quality : 'light';
+                q.pin = p;
+                q.phoneImg = cleanPath(raw.phoneImg);
+                const mode = isPlainObject(raw.scoring) ? raw.scoring.mode : '';
+                q.scoring = { mode: ['zone', 'closest'].includes(mode) ? mode : 'gradient' };
+                break;
+            }
             case 'order':
                 q.items = (Array.isArray(raw.items) ? raw.items : base.items).map(str).slice(0, 8);
                 while (q.items.length < 2) q.items.push('');
@@ -580,6 +621,7 @@
             if (q.imgAnswer) paths.add(q.imgAnswer);
             if (q.phoneImg) paths.add(q.phoneImg);
             if (q.media) paths.add(q.media);
+            if (q.mapImg) paths.add(q.mapImg);
         });
         return paths;
     }
@@ -721,6 +763,7 @@
             case 'order': return (q.items || []).filter(s => s.trim()).join(' → ');
             case 'match': return (q.pairs || []).filter(p => p.left.trim() && p.right.trim()).map(p => p.left + ' = ' + p.right).join(' · ');
             case 'sky': return [q.target && q.target.name, q.a].filter(Boolean).join(' · ');
+            case 'geo': return [q.place, q.a].filter(Boolean).join(' · ');
             default: return q.a;
         }
     }
@@ -898,6 +941,16 @@
                 else if (q.view.mode === 'fixed' && skyDistance(q.view, q.target) > q.view.fov / 2) warn("l'objet à placer est hors du champ affiché : les joueurs ne pourront pas le trouver.");
                 if (q.scoring.mode === 'gradient') {
                     if (q.scoring.outer <= q.scoring.radius) err('le cercle du dégradé doit être plus grand que la zone juste.');
+                    if (questionPoints(q) < 2) warn('avec 1 point, le dégradé ne donne que 1 ou 0 : mettez des points libres (ex. 10).');
+                }
+                break;
+            case 'geo':
+                if (q.map === 'custom' && !q.mapImg) err('il faut importer la carte (ou choisir une carte intégrée).', 'mapImg');
+                else if (q.mapImg && q.map === 'custom' && !hasImage(q.mapImg)) err('la carte importée est introuvable.', 'mapImg');
+                if (!q.img && !q.media) warn('ajoutez la photo ou la vidéo à situer (sinon seule la question est affichée).', 'img');
+                if (q.pin.x == null || q.pin.y == null) err("le bon endroit n'est pas placé sur la carte.");
+                if (q.scoring.mode === 'gradient') {
+                    if (q.pin.outer <= q.pin.radius) err('le cercle du dégradé doit être plus grand que le cercle des points max.');
                     if (questionPoints(q) < 2) warn('avec 1 point, le dégradé ne donne que 1 ou 0 : mettez des points libres (ex. 10).');
                 }
                 break;
@@ -1120,7 +1173,7 @@
         newQuiz, newRound, newTheme, newQuestion,
         normalizeQuiz, normalizeRound, normalizeQuestion,
         forEachQuestion, roundQuestions, countQuestions, collectImagePaths,
-        questionPoints, playedCount, drawQuestions, orderQuestions, choiceOrder, pinScore, skyScore, skyDistance, SKY_VIEWS, SKY_SHOW, SKY_MAGS,
+        questionPoints, playedCount, drawQuestions, orderQuestions, choiceOrder, pinScore, skyScore, skyDistance, SKY_VIEWS, SKY_SHOW, SKY_MAGS, GEO_MAP_KEYS,
         questionType, subRound, effectiveRound,
         escapeHtml, formatText, plainText, hasMarkup, answerText, formatNumber, formatBytes,
         validateQuiz, validateQuestion,

@@ -914,7 +914,31 @@ function renderAsk(data) {
             body.append(askEl('p', 'ask-note', "Chargement de l'image…"));
             return;
         }
+        // Image envoyée par l'écran de jeu, ou carte du site (géolocalisation)
+        if (!/^data:image\//.test(data.img) && !/^assets\/maps\/[\w-]+\.(jpg|png|svg)$/.test(data.img)) return;
         renderAskPin(body, data.img);
+        if (data.label && /^assets\/maps\//.test(data.img) || Array.isArray(data.places)) {
+            const note = body.querySelector('.ask-note');
+            if (note) note.textContent = 'Touchez la carte pour placer votre réponse (×2, ×4 pour zoomer), puis validez.';
+        }
+        // Noms des lieux connus sur la carte (si l'auteur du quiz les affiche)
+        if (Array.isArray(data.places)) {
+            const board = body.querySelector('.ask-pin-board');
+            const names = askEl('div', 'ask-geo-names');
+            data.places.slice(0, 60).forEach(p => {
+                if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return;
+                const s = askEl('span', '', String(p.n || '').slice(0, 60));
+                s.style.left = (p.x * 100) + '%';
+                s.style.top = (p.y * 100) + '%';
+                names.appendChild(s);
+            });
+            if (board) board.insertBefore(names, board.querySelector('.ask-pin-mark'));
+            // Taille des noms selon le zoom (×1 : petits, pour qu'ils ne se chevauchent pas)
+            const sizeNames = () => { names.className = 'ask-geo-names z' + (askState.zoom || 1); };
+            const zooms = body.querySelector('.ask-zooms');
+            if (zooms) zooms.addEventListener('click', () => setTimeout(sizeNames, 0));
+            sizeNames();
+        }
     }
 }
 
