@@ -71,6 +71,11 @@
             desc: "Une image sur l'écran : chacun choisit une case de la grille ou place une épingle sur son téléphone.",
             perQuestionTime: true
         },
+        sky: {
+            label: 'Carte du ciel', short: 'Ciel',
+            desc: "Une carte du ciel : chacun place l'objet demandé (étoile, constellation, galaxie…) sur son téléphone. Carte libre ou champ fixe.",
+            perQuestionTime: true
+        },
         order: {
             label: "Remettre dans l'ordre", short: 'Ordre',
             desc: "Des éléments à classer (dates, tailles, distances…). Chacun remet l'ordre sur son téléphone.",
@@ -113,7 +118,11 @@
         }
     };
     // Types de question possibles dans une manche mixte (pas « À la carte » ni « Texte progressif »)
-    const MIX_TYPES = ['buzzer', 'reveal', 'qcm', 'truefalse', 'estimate', 'image', 'order', 'match', 'text', 'intrus', 'timeline', 'rafale'];
+    const MIX_TYPES = ['buzzer', 'reveal', 'qcm', 'truefalse', 'estimate', 'image', 'sky', 'order', 'match', 'text', 'intrus', 'timeline', 'rafale'];
+    // Carte du ciel : vue libre (le joueur se déplace et zoome) ou champ fixe ; ce qui est dessiné ; points
+    const SKY_VIEWS = { free: 'Carte libre', fixed: 'Champ fixe' };
+    const SKY_SHOW = { lines: 'Tracés des constellations', conNames: 'Noms des constellations', starNames: 'Noms des étoiles', grid: 'Quadrillage', milkyway: 'Voie lactée', messier: 'Catalogue Messier', ngc: 'Catalogue NGC / IC' };
+    const SKY_MAGS = [3, 4, 5, 6];
     const REVEAL_MODES = { blur: 'Flou', zoom: 'Zoom' };
     // Spéciaux prévus dans le quiz : question bonus ou pariée, manche en duel
     const QUESTION_SPECIALS = { '': 'Normale', bonus: 'Bonus ×2', bet: 'Pariée', allin: 'Tout ou rien ×3' };
@@ -181,6 +190,7 @@
             case 'timeline': return { duration: 30 };
             case 'rafale': return { duration: 30 };
             case 'image': return { duration: 30 };
+            case 'sky': return { duration: 40 };
             case 'order': return { duration: 30 };
             case 'match': return { duration: 40 };
             case 'text': return { duration: 30 };
@@ -263,6 +273,14 @@
                 q.pin = { x: null, y: null, radius: 0.06, outer: 0.2, aspect: null, quality: 'tiny' };
                 q.phoneImg = null;
                 q.scoring = { mode: 'closest' };
+                q.duration = null;
+                break;
+            case 'sky':
+                // Position en degrés (ascension droite 0–360, déclinaison −90–90) ; `name` : objet choisi dans le catalogue
+                q.target = { ra: null, dec: null, name: '' };
+                q.view = { mode: 'free', ra: 90, dec: 20, fov: 100 };
+                q.show = { lines: true, conNames: true, starNames: false, grid: false, milkyway: true, messier: false, ngc: false, mag: 5 };
+                q.scoring = { mode: 'gradient', radius: 4, outer: 25 };
                 q.duration = null;
                 break;
             case 'order':
@@ -463,6 +481,29 @@
                 q.grid.phone = q.grid.phone !== false;
                 break;
             }
+            case 'sky': {
+                const t = isPlainObject(raw.target) ? raw.target : {};
+                const ra = Number(t.ra), dec = Number(t.dec);
+                const ok = t.ra != null && t.dec != null && t.ra !== '' && t.dec !== '' && Number.isFinite(ra) && Number.isFinite(dec);
+                q.target = { ra: ok ? round2(((ra % 360) + 360) % 360) : null, dec: ok ? round2(Math.max(-90, Math.min(90, dec))) : null, name: str(t.name).slice(0, 80) };
+                const v = Object.assign(base.view, isPlainObject(raw.view) ? raw.view : {});
+                v.mode = SKY_VIEWS[v.mode] ? v.mode : 'free';
+                v.ra = Number.isFinite(Number(v.ra)) ? round2(((Number(v.ra) % 360) + 360) % 360) : 90;
+                v.dec = Number.isFinite(Number(v.dec)) ? round2(Math.max(-90, Math.min(90, Number(v.dec)))) : 20;
+                v.fov = clampInt(v.fov, 10, 180, 100);
+                q.view = v;
+                const sh = Object.assign(base.show, isPlainObject(raw.show) ? raw.show : {});
+                Object.keys(SKY_SHOW).forEach(k => { sh[k] = sh[k] === true; });
+                sh.mag = SKY_MAGS.includes(Number(sh.mag)) ? Number(sh.mag) : 5;
+                Object.keys(sh).forEach(k => { if (!(k in SKY_SHOW) && k !== 'mag') delete sh[k]; });
+                q.show = sh;
+                const sc = Object.assign(base.scoring, isPlainObject(raw.scoring) ? raw.scoring : {});
+                sc.mode = ['zone', 'closest'].includes(sc.mode) ? sc.mode : 'gradient';
+                sc.radius = clampInt(sc.radius, 1, 60, 4);
+                sc.outer = clampInt(sc.outer, 2, 120, 25);
+                q.scoring = { mode: sc.mode, radius: sc.radius, outer: sc.outer };
+                break;
+            }
             case 'order':
                 q.items = (Array.isArray(raw.items) ? raw.items : base.items).map(str).slice(0, 8);
                 while (q.items.length < 2) q.items.push('');
@@ -480,6 +521,8 @@
         }
         return q;
     }
+
+    function round2(n) { return Math.round(n * 100) / 100; }
 
     function normCoord(v) {
         if (v === null || v === undefined || v === '') return null;
@@ -614,6 +657,27 @@
         return { distance, points };
     }
 
+    // Carte du ciel : distance angulaire (degrés) entre la réponse et la bonne position, et points
+    // (« closest » : à départager entre joueurs, donc points = null ici)
+    function skyDistance(a, b) {
+        const R = Math.PI / 180;
+        const c = Math.sin(a.dec * R) * Math.sin(b.dec * R) + Math.cos(a.dec * R) * Math.cos(b.dec * R) * Math.cos((a.ra - b.ra) * R);
+        return Math.acos(Math.max(-1, Math.min(1, c))) / R;
+    }
+    function skyScore(q, guess) {
+        const distance = skyDistance(q.target, guess);
+        const full = questionPoints(q);
+        const { mode, radius, outer } = q.scoring;
+        let points = null;
+        if (mode === 'zone') points = distance <= radius ? full : 0;
+        else if (mode === 'gradient') {
+            if (distance <= radius) points = full;
+            else if (distance >= outer || outer <= radius) points = 0;
+            else points = Math.round(full * (outer - distance) / (outer - radius));
+        }
+        return { distance, points };
+    }
+
     // Tirage équilibré : 1/3 de chaque difficulté, complété au hasard, puis mélangé
     function drawQuestions(list, count) {
         count = Math.min(count, list.length);
@@ -656,6 +720,7 @@
             case 'rafale': { const n = (q.statements || []).filter(x => x.text.trim()).length; return n ? `${n} affirmation${n > 1 ? 's' : ''}` : ''; }
             case 'order': return (q.items || []).filter(s => s.trim()).join(' → ');
             case 'match': return (q.pairs || []).filter(p => p.left.trim() && p.right.trim()).map(p => p.left + ' = ' + p.right).join(' · ');
+            case 'sky': return [q.target && q.target.name, q.a].filter(Boolean).join(' · ');
             default: return q.a;
         }
     }
@@ -826,6 +891,14 @@
                         if (q.pin.outer <= q.pin.radius) err('le cercle du dégradé doit être plus grand que le cercle des points max.');
                         if (questionPoints(q) < 2) warn('avec 1 point, le dégradé ne donne que 1 ou 0 : mettez des points libres (ex. 10).');
                     }
+                }
+                break;
+            case 'sky':
+                if (q.target.ra == null || q.target.dec == null) err("l'objet à placer n'est pas choisi (catalogue ou clic sur la carte).", 'target');
+                else if (q.view.mode === 'fixed' && skyDistance(q.view, q.target) > q.view.fov / 2) warn("l'objet à placer est hors du champ affiché : les joueurs ne pourront pas le trouver.");
+                if (q.scoring.mode === 'gradient') {
+                    if (q.scoring.outer <= q.scoring.radius) err('le cercle du dégradé doit être plus grand que la zone juste.');
+                    if (questionPoints(q) < 2) warn('avec 1 point, le dégradé ne donne que 1 ou 0 : mettez des points libres (ex. 10).');
                 }
                 break;
             case 'order': {
@@ -1047,7 +1120,7 @@
         newQuiz, newRound, newTheme, newQuestion,
         normalizeQuiz, normalizeRound, normalizeQuestion,
         forEachQuestion, roundQuestions, countQuestions, collectImagePaths,
-        questionPoints, playedCount, drawQuestions, orderQuestions, choiceOrder, pinScore,
+        questionPoints, playedCount, drawQuestions, orderQuestions, choiceOrder, pinScore, skyScore, skyDistance, SKY_VIEWS, SKY_SHOW, SKY_MAGS,
         questionType, subRound, effectiveRound,
         escapeHtml, formatText, plainText, hasMarkup, answerText, formatNumber, formatBytes,
         validateQuiz, validateQuestion,

@@ -142,7 +142,7 @@ Charte graphique :
 - Sert à créer des quiz personnalisés (voir « Jouer un quiz personnalisé » plus bas). Le quiz de base reste inchangé.
 - Un quiz = une suite de manches. Types de manche : Buzzer classique, À la carte (thèmes), Texte progressif,
   QCM rapide, Vrai ou faux, Estimation, Placer sur l'image (grille ou épingle), Remettre dans l'ordre, Associer,
-  Réponse libre, Image qui se dévoile, Intrus, Ligne du temps, Vrai/faux en rafale, Manche mixte.
+  Réponse libre, Image qui se dévoile, Intrus, Ligne du temps, Vrai/faux en rafale, Carte du ciel, Manche mixte.
 - Pour commencer : « Partir de zéro », « Ouvrir un .zip » (modifier un quiz déjà exporté, ou glisser le .zip sur la page),
   ou « Importer le quiz de base » (les 3 manches et toutes les questions de js/questions.js).
 - Chaque question : texte (**gras**, *italique*), réponse, anecdote, difficulté (1 à 3, sert au tirage équilibré),
@@ -155,6 +155,17 @@ Charte graphique :
   - « Dégradé de points » (épingle) : tous les points dans le petit cercle, puis de moins en moins jusqu'à 0 au bord
     du grand cercle. Le maximum est la difficulté (ou les points libres : mettre par ex. 10 pour un dégradé plus fin).
   - En cas d'égalité, toutes les équipes à égalité marquent.
+- Carte du ciel (placer un objet du ciel sur une carte interactive, dessinée sur chaque appareil, aucune image à fournir) :
+  - Objet à placer : chercher dans le catalogue (étoiles nommées, constellations, Messier, NGC / IC : « Véga », « Orion »,
+    « M42 », « NGC 7000 », « andromede »…) ou cliquer directement sur la carte (position libre). Sur la carte de l'éditeur :
+    glisser pour se déplacer, molette pour zoomer, clic pour placer.
+  - Vue du joueur : « Carte libre » (le joueur se déplace et zoome sur tout le ciel, plus difficile) ou « Champ fixe »
+    (seulement le champ choisi, cercle bleu en pointillés, plus facile). « Utiliser cette vue pour les joueurs » reprend
+    la vue de la carte de l'éditeur (centre et champ).
+  - Ce qui est dessiné chez les joueurs : tracés et noms des constellations, noms des étoiles, quadrillage, Voie lactée,
+    catalogue Messier, catalogue NGC / IC, magnitude limite des étoiles (3 à 6). Moins d'informations = plus difficile.
+  - Qui marque : le plus proche, tous dans la zone juste, ou dégradé de points (comme l'épingle, rayons en degrés).
+  - À la révélation, l'écran de jeu montre l'objet, la zone, les réponses des équipes et leur écart en degrés.
 - Chaque manche : questions « Dans l'ordre » ou « Aléatoire » (mélangées à chaque partie), en plus du tirage au sort.
   QCM : option « Mélanger les propositions ».
 - Mode de jeu par quiz : « Par équipes » ou « Chacun pour soi » (textes « joueur » sur l'écran et les téléphones,
@@ -203,7 +214,7 @@ Jouer un quiz personnalisé :
     qui a choisi sans valider a un cadre en pointillés et ✎ (✓ quand elle a validé).
   - « Révéler » (écran ou télécommande) donne la réponse et les points ; chaque téléphone affiche son résultat.
   - QCM et vrai/faux avec bonus de rapidité : de 100 % des points (réponse immédiate) à 50 % (dernière seconde).
-  - Estimation « le plus proche » et épingle « le plus proche » : seule(s) la ou les équipes les plus proches marquent.
+  - Estimation, épingle et carte du ciel « le plus proche » : seule(s) la ou les équipes les plus proches marquent.
   - Grille : les téléphones affichent les cases (A1, B2…), à repérer sur l'écran. Épingle : le téléphone reçoit l'image
     allégée, avec zoom ×2 / ×4.
 - Les images ne s'affichent que sur l'écran principal ; la télécommande reçoit une petite vignette (une fois par image).
@@ -222,6 +233,12 @@ Paramètres (bouton « Paramètres » à l'inscription, touche S pendant la part
   le second dans les 4 secondes valide (mode stand, réinitialisation, déconnexion de la télécommande).
 - Fermer : bouton « Fermer », touche Échap ou clic à côté de la fenêtre.
 - En bas : code télécommande (flouté), consommation du relais TURN, « Réinitialiser les réglages ».
+- Tout en bas, pendant une partie : « Zone de danger », pour partir en plein milieu (deux appuis chacun, aussi sur
+  la télécommande) :
+  - « Recommencer la partie » : scores remis à zéro, retour à l'inscription avec les mêmes équipes.
+  - « Revenir à l'accueil » : scores remis à zéro, pour changer de quiz ; les téléphones restent connectés et
+    « Démarrer » rouvre l'inscription dans le même salon.
+  En entraînement, elle propose seulement « Quitter l'entraînement ».
 
 Effets sonores :
 - Sons générés par le navigateur (aucun fichier) : arrivée d'une équipe, buzz, bonne / mauvaise réponse, dernières

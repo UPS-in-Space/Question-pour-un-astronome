@@ -21,7 +21,7 @@ let customGame = null;
 let sim = null;
 
 const QF_ = () => window.QuizFormat;
-const SIM_TYPES = ['qcm', 'truefalse', 'estimate', 'image', 'order', 'match', 'text', 'intrus', 'timeline', 'rafale'];
+const SIM_TYPES = ['qcm', 'truefalse', 'estimate', 'image', 'sky', 'order', 'match', 'text', 'intrus', 'timeline', 'rafale'];
 // Types joués avec le moteur d'un autre : l'intrus est un QCM, la ligne du temps une estimation (sim.kind garde le vrai type)
 const SIM_ENGINE = { intrus: 'qcm', timeline: 'estimate' };
 const CHOICE_LETTERS_ = ['A', 'B', 'C', 'D'];
@@ -234,6 +234,7 @@ function roundHowTo(r) {
         case 'truefalse': return `${w.Each} répond vrai ou faux sur son téléphone${r.settings.speedBonus ? ', et plus on répond vite, plus on gagne' : ''}.`;
         case 'estimate': return `${w.Each} donne une valeur sur son téléphone : le plus proche gagne.`;
         case 'image': return `${w.Each} place sa réponse sur l'image depuis son téléphone : le plus proche gagne.`;
+        case 'sky': return `${w.Each} place l'objet demandé sur la carte du ciel de son téléphone : plus on est près, plus on gagne.`;
         case 'order': return `${w.Each} remet les éléments dans l'ordre sur son téléphone.`;
         case 'match': return `${w.Each} associe les éléments deux à deux sur son téléphone.`;
         case 'text': return `${w.Each} tape sa réponse sur son téléphone. Les petites fautes sont pardonnées.`;
@@ -559,7 +560,7 @@ function toggleTextVerdict(teamName) {
     syncMaster();
 }
 
-const SIM_LABELS = { qcm: 'QCM', truefalse: 'Vrai ou faux', estimate: 'Estimation', image: "Placer sur l'image", order: "Remettre dans l'ordre", match: 'Associer', text: 'Réponse libre', intrus: 'Intrus', timeline: 'Ligne du temps', rafale: 'Vrai/faux en rafale' };
+const SIM_LABELS = { qcm: 'QCM', truefalse: 'Vrai ou faux', estimate: 'Estimation', image: "Placer sur l'image", sky: 'Carte du ciel', order: "Remettre dans l'ordre", match: 'Associer', text: 'Réponse libre', intrus: 'Intrus', timeline: 'Ligne du temps', rafale: 'Vrai/faux en rafale' };
 
 function simScreenHtml() {
     const { q, round, type } = sim;
@@ -597,6 +598,7 @@ function simValueLabel(value) {
         case 'estimate': return (sim.kind === 'timeline' ? String(Math.round(value)) : QF_().formatNumber(value)) + (q.unit ? ' ' + q.unit : '');
         case 'rafale': return `${rafaleGood(value)} / ${sim.statements.length} bonnes réponses`;
         case 'image': return q.variant === 'grid' ? 'Case ' + cellName(value, q.grid.cols) : 'Épingle placée';
+        case 'sky': return sim.results ? 'à ' + skyDegrees(QF_().skyDistance(q.target, value)) : 'Position placée';
         case 'order': return value.map(i => sim.items[i]).join(' → ');
         case 'match': return sim.pairs.map((p, i) => p.left + ' = ' + (sim.pairs[value[i]] ? sim.pairs[value[i]].right : '?')).join(' · ');
         case 'text': return String(value);
@@ -616,8 +618,45 @@ function simAnswerText() {
     return QF_().answerText(q, sim.kind || sim.type);
 }
 
+// Écart affiché en degrés (« 3,2° »)
+function skyDegrees(d) { return (d < 10 ? d.toFixed(1) : String(Math.round(d))).replace('.', ',') + '°'; }
+
+// Carte du ciel sur l'écran de jeu : la vue de la question, puis à la révélation la bonne position,
+// la zone qui rapporte des points et l'épingle de chaque équipe
+let simSky = null;
+function mountSimSky(reveal) {
+    const canvas = document.getElementById('sim-sky');
+    if (!canvas || !sim || sim.type !== 'sky') return;
+    if (simSky) simSky.destroy();
+    const q = sim.q;
+    let view = { ra: q.view.ra, dec: q.view.dec, fov: q.view.fov };
+    const markers = [];
+    if (reveal && q.target.ra != null) {
+        const pins = Object.keys(sim.answers).map(t => ({ t, v: sim.answers[t].value }));
+        const far = Math.max(0, ...pins.map(p => QF_().skyDistance(q.target, p.v)));
+        const zone = q.scoring.mode === 'closest' ? 0 : (q.scoring.mode === 'gradient' ? q.scoring.outer : q.scoring.radius);
+        view = { ra: q.target.ra, dec: q.target.dec, fov: Math.max(20, Math.min(180, Math.max(far * 2.4, zone * 2.6, q.view.mode === 'fixed' ? q.view.fov : 30))) };
+        if (q.scoring.mode !== 'closest') markers.push({ kind: 'zone', ra: q.target.ra, dec: q.target.dec, radius: q.scoring.radius, outer: q.scoring.mode === 'gradient' ? q.scoring.outer : 0 });
+        markers.push({ kind: 'target', ra: q.target.ra, dec: q.target.dec, label: q.target.name || '' });
+        const results = sim.results || {};
+        pins.forEach(p => markers.push({ kind: 'pin', ra: p.v.ra, dec: p.v.dec, label: getTeam(p.t) ? getTeam(p.t).emoji : '•', win: !!(results[p.t] && results[p.t].points > 0) }));
+    }
+    simSky = SkyMap.create(canvas, { view, show: q.show, interactive: true, markers });
+}
+
 function simStageHtml(reveal) {
     const q = sim.q;
+    if (sim.type === 'sky') {
+        setTimeout(() => mountSimSky(reveal), 0);
+        const results = sim.results || {};
+        const rows = reveal ? Object.keys(sim.answers)
+            .map(t => ({ t, d: QF_().skyDistance(q.target, sim.answers[t].value) }))
+            .sort((a, b) => a.d - b.d)
+            .map(e => `<li class="${results[e.t] && results[e.t].points > 0 ? 'win' : ''}"><span>${teamLabel(e.t)}</span><b>${skyDegrees(e.d)}</b>${results[e.t] && results[e.t].points > 0 ? `<em>+${results[e.t].points}</em>` : ''}</li>`) : [];
+        return `<div class="sky-board"><canvas id="sim-sky" aria-label="Carte du ciel"></canvas></div>
+            ${reveal ? (rows.length ? `<ol class="sim-ranking sky-ranking">${rows.join('')}</ol>` : '<p class="sim-hint">Aucune réponse.</p>')
+                : `<p class="sim-hint">${customWords().Each} place l'objet sur la carte du ciel de son téléphone${q.view.mode === 'free' ? ' (glisser pour se déplacer, pincer pour zoomer)' : ''}.</p>`}`;
+    }
     const results = sim.results || {};
     const answersFor = pred => Object.keys(sim.answers).filter(t => pred(sim.answers[t].value));
 
@@ -770,6 +809,10 @@ function checkSimValue(v) {
             const n = typeof v === 'number' ? v : Number(String(v).replace(/\s/g, '').replace(',', '.'));
             return Number.isFinite(n) && Math.abs(n) < 1e15 ? n : undefined;
         }
+        case 'sky':
+            // Position sur la carte du ciel, en degrés
+            if (v && Number.isFinite(v.ra) && Number.isFinite(v.dec) && v.dec >= -90 && v.dec <= 90) return { ra: ((v.ra % 360) + 360) % 360, dec: v.dec };
+            return undefined;
         case 'image':
             if (q.variant === 'grid') return Number.isInteger(v) && v >= 0 && v < q.grid.rows * q.grid.cols ? v : undefined;
             if (v && Number.isFinite(v.x) && Number.isFinite(v.y) && v.x >= 0 && v.x <= 1 && v.y >= 0 && v.y <= 1) return { x: v.x, y: v.y };
@@ -840,6 +883,13 @@ function computeSimResults() {
             const tol = q.scoring.toleranceType === 'pct' ? Math.abs(q.value) * q.scoring.tolerance / 100 : q.scoring.tolerance;
             dists.forEach(([t, d]) => { const ok = d <= tol + 1e-9; res[t] = { correct: ok, points: ok ? P : 0 }; });
         } else if (dists.length) closestWins(dists);
+    } else if (sim.type === 'sky') {
+        if (q.scoring.mode === 'closest') {
+            const dists = entries.map(([t, a]) => [t, QF.skyDistance(q.target, a.value)]);
+            if (dists.length) closestWins(dists);
+        } else {
+            entries.forEach(([t, a]) => { const s = QF.skyScore(q, a.value); const pts = s.points * bonusFactor(); res[t] = { correct: pts > 0, points: pts }; });
+        }
     } else if (sim.type === 'image') {
         if (q.variant === 'grid') {
             entries.forEach(([t, a]) => { const ok = q.grid.cells.includes(a.value); res[t] = { correct: ok, points: ok ? P : 0 }; });
@@ -944,6 +994,7 @@ function simMessageFor(teamName) {
         msg.left = sim.pairs.map(p => p.left);
         msg.right = sim.itemOrder.map(i => ({ i, text: sim.pairs[i].right }));
     }
+    if (sim.type === 'sky') msg.sky = { view: q.view, show: q.show };
     if (sim.type === 'image') {
         msg.variant = q.variant;
         if (q.variant === 'grid') msg.grid = { rows: q.grid.rows, cols: q.grid.cols };
@@ -1020,6 +1071,10 @@ function randomSimAnswer(s) {
         case 'image':
             if (q.variant === 'grid') return Math.floor(Math.random() * q.grid.rows * q.grid.cols);
             return { x: near(q.pin.x != null ? q.pin.x : 0.5, 0.5), y: near(q.pin.y != null ? q.pin.y : 0.5, 0.5) };
+        case 'sky': {
+            const t = q.target.ra != null ? q.target : q.view;
+            return { ra: (t.ra + (Math.random() - 0.5) * 30 + 360) % 360, dec: Math.max(-89, Math.min(89, t.dec + (Math.random() - 0.5) * 20)) };
+        }
         case 'order': return Math.random() < 0.4 ? s.items.map((_, i) => i) : shuffledIndexes(s.items.length);
         case 'match': return Math.random() < 0.4 ? s.pairs.map((_, i) => i) : shuffledIndexes(s.pairs.length);
         case 'text': return Math.random() < 0.5 ? q.a : 'Je ne sais pas';

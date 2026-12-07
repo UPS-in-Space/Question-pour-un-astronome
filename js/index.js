@@ -2349,6 +2349,11 @@ function handleMasterCommand(data) {
         renderPhase3Question, showPodium, exportResults, tiebreakQuestion, tiebreakRandom,
         beginCustomRound, nextCustomRound, showStats
     };
+    // Zone de danger (télécommande) : recommencer la partie ou revenir à l'accueil
+    if (data.action === 'replay') {
+        if (['same', 'home'].includes(data.mode) && currentScreen !== 'home') { toggleSettings(false); replayGame(data.mode); }
+        return;
+    }
     if (data.action === 'resolve') resolveBuzz(data.isCorrect);
     else if (data.action === 'p2_resolve') handleActiveTeamAnswer(data.isCorrect);
     else if (data.action === 'skip') skipQuestion();
@@ -2542,6 +2547,12 @@ function renderSettingsPopup() {
     saveBtn.addEventListener('click', downloadGameSave);
     saveBtn.hidden = !settingsLockedForGame() || practiceMode;
     footer.append(pin, net, saveBtn, reset);
+    // Zone de danger : quitter une partie en cours (deux appuis chacun)
+    if (currentScreen !== 'home') footer.append(dangerZone(practiceMode
+        ? [["Quitter l'entraînement", () => { toggleSettings(false); quitPractice(); }]]
+        : [['Recommencer la partie', () => { toggleSettings(false); replayGame('same'); }],
+           ["Revenir à l'accueil", () => { toggleSettings(false); replayGame('home'); }]],
+        practiceMode ? "Rien n'est conservé de l'entraînement." : `Scores remis à zéro. « Recommencer » : retour à l'inscription, mêmes ${words().many}. « Accueil » : pour changer de quiz ; les téléphones restent connectés.`));
 
     renderSettingsPanel(body, {
         values: settingsValues,

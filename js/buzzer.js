@@ -728,7 +728,7 @@ btnBuzz.addEventListener('mousedown', triggerBuzz);
 // ---------------------------------------------------------------------------
 // Quiz personnalisé : questions où chacun répond sur son téléphone
 // ---------------------------------------------------------------------------
-const ASK_KINDS = { qcm: 'QCM', truefalse: 'Vrai ou faux', estimate: 'Estimation', image: "Placer sur l'image", order: "Remettre dans l'ordre", match: 'Associer', text: 'Réponse libre', rafale: 'Vrai/faux en rafale' };
+const ASK_KINDS = { qcm: 'QCM', truefalse: 'Vrai ou faux', estimate: 'Estimation', image: "Placer sur l'image", sky: 'Carte du ciel', order: "Remettre dans l'ordre", match: 'Associer', text: 'Réponse libre', rafale: 'Vrai/faux en rafale' };
 
 function askEl(tag, cls, text) {
     const el = document.createElement(tag);
@@ -753,7 +753,8 @@ function renderAsk(data) {
     const status = data.answered ? 'answered' : (data.closed ? 'closed' : 'open');
     const key = [data.qid, status, data.img ? 1 : 0, Array.isArray(data.choices) ? data.choices.length : 0, data.joker || ''].join('|');
     if (askState.key === key) return;   // Rien de nouveau : on garde la sélection en cours
-    if (askState.qid !== data.qid) { askState.value = null; askState.zoom = 1; }
+    if (askState.qid !== data.qid) { askState.value = null; askState.zoom = 1; askState.skyView = null; }
+    if (askSky) { askSky.destroy(); askSky = null; }
     askState.key = key;
     askState.qid = data.qid;
     askState.kind = data.kind;
@@ -902,6 +903,8 @@ function renderAsk(data) {
         btn.addEventListener('click', submit);
         body.append(input, btn);
         setTimeout(() => input.focus(), 50);
+    } else if (data.kind === 'sky') {
+        renderAskSky(body, data.sky);
     } else if (data.kind === 'image') {
         if (!data.img) {
             body.append(askEl('p', 'ask-note', "Chargement de l'image…"));
@@ -1074,6 +1077,47 @@ function renderAskPin(body, src) {
     body.append(askEl('p', 'ask-note', "Touchez l'image pour placer votre réponse, puis validez."), zooms, scroller, btn);
     setZoom(askState.zoom || 1);
     place();
+}
+
+// Carte du ciel : toucher pour placer sa réponse ; carte libre : glisser pour se déplacer, pincer ou − / + pour zoomer
+let askSky = null;
+function renderAskSky(body, cfg) {
+    if (typeof SkyMap === 'undefined' || !cfg || !cfg.view) { body.append(askEl('p', 'ask-note', 'Carte du ciel indisponible : rechargez la page.')); return; }
+    const free = cfg.view.mode !== 'fixed';
+    const start = { ra: cfg.view.ra, dec: cfg.view.dec, fov: cfg.view.fov };
+    const wrap = askEl('div', 'ask-sky-map');
+    const canvas = document.createElement('canvas');
+    canvas.setAttribute('aria-label', 'Carte du ciel : touchez pour placer votre réponse');
+    wrap.appendChild(canvas);
+    const btn = askEl('button', 'btn btn-primary btn-block btn-lg', 'Valider');
+    btn.type = 'button';
+    btn.disabled = !askState.value;
+    const markers = () => askState.value ? [{ kind: 'pin', ra: askState.value.ra, dec: askState.value.dec, color: '#FFDE3B', big: true }] : [];
+    askSky = SkyMap.create(canvas, {
+        view: askState.skyView || start, show: cfg.show, interactive: free, markers: markers(),
+        minFov: 8, maxFov: 180,
+        onView: v => { askState.skyView = v; },
+        onPick: pos => {
+            askState.value = { ra: pos.ra, dec: pos.dec };
+            askSky.setMarkers(markers());
+            btn.disabled = false;
+            askDraft(askState.value);
+            feel(15);
+        }
+    });
+    if (free) {
+        const tools = askEl('div', 'ask-sky-tools');
+        [['−', 'Dézoomer', () => askSky.zoom(1.4)], ['+', 'Zoomer', () => askSky.zoom(1 / 1.4)], ['⟲', 'Revenir à la vue de départ', () => { askState.skyView = null; askSky.setView(start); }]].forEach(([t, label, fn]) => {
+            const b = askEl('button', 'ask-sky-btn', t);
+            b.type = 'button';
+            b.setAttribute('aria-label', label);
+            b.addEventListener('click', fn);
+            tools.appendChild(b);
+        });
+        wrap.appendChild(tools);
+    }
+    btn.addEventListener('click', () => { if (askState.value) sendAskAnswer(askState.value, btn); });
+    body.append(askEl('p', 'ask-note', free ? 'Glissez pour vous déplacer, pincez pour zoomer. Touchez pour placer votre réponse, puis validez.' : 'Touchez la carte pour placer votre réponse, puis validez.'), wrap, btn);
 }
 
 // Confirmation légère (sans fenêtre) : le premier appui demande « Confirmer ? », le second envoie

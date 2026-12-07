@@ -742,5 +742,19 @@ gameHooks.after('startCustomRound', function (index) {
         if (typeof scheduleFit === 'function') scheduleFit();
     }
 });
+// Partie abandonnée en cours (Paramètres › Zone de danger) : paris, duel, texte qui défile, son, fenêtres
+gameHooks.before('replayGame', function () {
+    if (practiceMode) return;
+    if (typeof stopP3Reveal === 'function') stopP3Reveal();
+    if (buzzWindow) { clearTimeout(buzzWindow.timer); buzzWindow = null; }
+    document.querySelectorAll('#main-content video, #main-content audio').forEach(m => { try { m.pause(); } catch (e) { } });
+    if (bets) { bets = null; renderBetBanner(); teams.forEach(t => sendToTeam(t.name, { type: 'bet', open: false, stake: 0 })); }
+    if (duel || duelPick) stopDuel();
+    document.querySelectorAll('.gx-overlay').forEach(x => x.remove());
+    plannedAppliedKey = null;
+});
+// Téléphones remis dans l'état de l'écran (fin d'une question en cours, etc.)
+gameHooks.after('replayGame', function () { if (!practiceMode) Object.keys(connections).forEach(sendStateTo); });
+
 // Le duel d'une manche s'arrête à la fin de celle-ci
 gameHooks.after('roundEndScreen', function () { if (duelFromRound) stopDuel(); });

@@ -205,6 +205,27 @@ question normale).
 - `gradient` : tous les points (difficulté, ou points libres) à moins de `radius`, puis linéairement de moins en moins
   jusqu'à 0 à la distance `outer` (arrondi à l'entier). Plusieurs joueurs peuvent marquer.
 
+**`sky`** (carte du ciel : placer un objet du ciel)
+```jsonc
+"target": { "ra": 279.23, "dec": 38.78, "name": "Véga" },   // position juste, en degrés (ascension droite 0-360, déclinaison -90..90)
+"view": { "mode": "fixed", "ra": 275, "dec": 35, "fov": 40 }, // "free" | "fixed" ; fov = champ en degrés (10 à 180)
+"show": { "lines": true, "conNames": true, "starNames": false, "grid": false,
+          "milkyway": true, "messier": false, "ngc": false, "mag": 5 },
+"scoring": { "mode": "gradient", "radius": 4, "outer": 25 },  // "closest" | "zone" | "gradient", rayons en degrés
+"duration": null
+```
+- La carte est dessinée sur chaque appareil à partir de `vendor/sky-data.js` (aucune image envoyée).
+  Projection stéréographique, nord en haut, est à gauche (comme le ciel vu de la Terre).
+- `view.mode` :
+  - `fixed` : le téléphone montre seulement le champ `fov` centré sur `view.ra` / `view.dec`, sans déplacement
+    (plus facile) ; l'objet doit être dans ce champ (sinon l'éditeur prévient) ;
+  - `free` : le joueur part de cette vue et peut se déplacer et zoomer sur tout le ciel (plus difficile).
+- `show` : ce qui est dessiné chez les joueurs (tracés et noms des constellations, noms des étoiles, quadrillage,
+  Voie lactée, objets Messier, catalogue NGC / IC) ; `mag` : étoiles jusqu'à cette magnitude (3 à 6).
+- La distance est l'angle sur la sphère céleste entre la réponse et `target`
+  (`QuizFormat.skyScore(question, {ra, dec})` la renvoie avec les points gagnés).
+- `closest`, `zone`, `gradient` : comme l'épingle, avec `radius` et `outer` en degrés.
+
 **`order`** (remettre dans l'ordre)
 ```jsonc
 "items": ["Mercure", "Vénus", "Terre"],    // 2 à 8, dans le BON ordre (mélangés pendant le jeu ; vides ignorés)

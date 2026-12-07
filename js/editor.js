@@ -642,6 +642,7 @@ function cardHeadInner(q, i, round) {
     if (q.special === 'allin') badges.push('<span class="badge badge-special">×3 Tout ou rien</span>');
     if (q.hint) badges.push('<span class="badge badge-special">💡</span>');
     if (round.type === 'image') badges.push(`<span class="badge">${q.variant === 'pin' ? 'Épingle' : `Grille ${q.grid.rows}×${q.grid.cols}`}</span>`);
+    if (round.type === 'sky' && q.view) badges.push(`<span class="badge">✦ ${q.view.mode === 'fixed' ? 'Champ fixe ' + q.view.fov + '°' : 'Carte libre'}</span>`);
     (q.tags || []).slice(0, 3).forEach(t => badges.push(`<span class="badge badge-tag">#${esc(t)}</span>`));
     if (iss.errors) badges.push(`<span class="badge badge-error">${plural(iss.errors, 'erreur')}</span>`);
     else if (iss.warnings) badges.push(`<span class="badge badge-warning">${plural(iss.warnings, 'remarque')}</span>`);
@@ -726,6 +727,7 @@ function questionFormHtml(q, round) {
     }
     if (type === 'estimate') parts.push(estimateBlockHtml(q));
     if (type === 'image') parts.push(imageBlockHtml(q));
+    if (type === 'sky') parts.push(skyBlockHtml(q));
     if (type === 'order') parts.push(orderBlockHtml(q));
     if (type === 'match') parts.push(matchBlockHtml(q));
     // Types ajoutés par js/editor-tools.js (intrus, ligne du temps, vrai/faux en rafale)
@@ -1000,6 +1002,134 @@ function imageBlockHtml(q) {
 function pctLabel(v) { return `${Math.round(v * 1000) / 10} %`; }
 
 // Cercles autour de la bonne position : cercle principal, et grand cercle du dégradé si besoin
+// --- Carte du ciel : objet à placer (catalogue ou clic), vue du joueur, ce qui est dessiné, points
+function skyBlockHtml(q) {
+    const B = (path, kind, extra) => bind('question', q.id, path, kind, extra);
+    const t = q.target, v = q.view, sh = q.show, sc = q.scoring;
+    const placed = t.ra != null && t.dec != null;
+    const pts = QF.questionPoints(q);
+    const mode = sc.mode;
+    return `
+        <div class="f f-wide sky-pick"><span class="f-label">Objet à placer</span>
+            <div class="sky-search">
+                <input class="input" type="search" data-sky-search="${q.id}" autocomplete="off" spellcheck="false" placeholder="Chercher : Véga, Orion, M42, NGC 7000, Pléiades…">
+                <ul class="sky-results" data-sky-results="${q.id}" hidden></ul>
+            </div>
+            <small class="hint" data-sky-chosen="${q.id}">${skyChosenText(q)}</small></div>
+        <div class="f f-wide"><span class="f-label">Carte <span class="muted">(glisser pour se déplacer, molette pour zoomer, clic pour placer la bonne position)</span></span>
+            <div class="sky-editor-map"><canvas data-sky-q="${q.id}" data-sky-mode="edit" aria-label="Carte du ciel de l'éditeur"></canvas></div>
+            <div class="sky-ed-tools">
+                <button type="button" class="btn btn-ghost btn-sm" data-act="sky-center" data-id="${q.id}" ${placed ? '' : 'disabled'}>Centrer sur l'objet</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-act="sky-use-view" data-id="${q.id}">Utiliser cette vue pour les joueurs</button>
+            </div></div>
+        <label class="f f-wide"><span class="f-label">Nom affiché avec la réponse</span>
+            <input class="input" ${B('target.name', 'text', 'data-refresh="head"')} value="${valueAttr(t.name)}" maxlength="80" placeholder="ex. Véga"></label>
+        <div class="f f-wide"><span class="f-label">Vue du joueur</span>
+            <div class="seg">
+                ${Object.entries(QF.SKY_VIEWS).map(([k, l]) => segBtn('question', q.id, 'view.mode', k, l, v.mode)).join('')}
+            </div>
+            <small class="hint">${v.mode === 'fixed'
+                ? `Le téléphone montre seulement ce champ (${v.fov}°, cercle bleu sur la carte), sans se déplacer : plus facile et plus rapide.`
+                : `Le joueur part de cette vue (${v.fov}°) et peut se déplacer et zoomer sur tout le ciel : plus difficile.`}</small></div>
+        <label class="f"><span class="f-label">Champ (degrés)</span>
+            <input class="input" type="number" min="10" max="180" ${B('view.fov', 'int', 'data-refresh="card"')} value="${v.fov}">
+            <small class="hint">10 = très serré, 180 = la moitié du ciel.</small></label>
+        <label class="f"><span class="f-label">Étoiles jusqu'à la magnitude</span>
+            <select class="input" ${B('show.mag', 'int')}>
+                ${QF.SKY_MAGS.map(m => `<option value="${m}" ${sh.mag === m ? 'selected' : ''}>${m}${m === 3 ? ' (les plus brillantes)' : m === 6 ? ' (toutes, œil nu)' : ''}</option>`).join('')}
+            </select></label>
+        <div class="f f-wide"><span class="f-label">Sur la carte des joueurs</span>
+            <div class="sky-show">
+                ${Object.entries(QF.SKY_SHOW).map(([k, l]) => `<label class="check-inline"><input type="checkbox" ${B('show.' + k, 'bool', 'data-refresh="card"')} ${sh[k] ? 'checked' : ''}> ${l}</label>`).join('')}
+            </div>
+            <small class="hint">Moins d'informations = plus difficile. Les noms des étoiles et les objets NGC s'affichent en zoomant.</small></div>
+        <div class="f f-wide"><span class="f-label">Qui marque ?</span>
+            <div class="seg">
+                ${segBtn('question', q.id, 'scoring.mode', 'closest', 'Le plus proche', mode)}
+                ${segBtn('question', q.id, 'scoring.mode', 'zone', 'Tous dans la zone', mode)}
+                ${segBtn('question', q.id, 'scoring.mode', 'gradient', 'Dégradé de points', mode)}
+            </div>
+            <small class="hint">${mode === 'closest' ? 'La ou les réponses les plus proches gagnent tous les points.'
+                : mode === 'zone' ? `Toute réponse à moins de ${sc.radius}° gagne ${pts} pt${pts > 1 ? 's' : ''}.`
+                : `${pts} pt${pts > 1 ? 's' : ''} à moins de ${sc.radius}°, puis de moins en moins jusqu'à 0 à ${sc.outer}°.${pts < 3 ? ' <b>Avec si peu de points, le dégradé est grossier : mettez des points libres (ex. 10).</b>' : ''}`}</small></div>
+        ${mode !== 'closest' ? `
+        <label class="f"><span class="f-label">${mode === 'gradient' ? 'Zone des points max' : 'Zone juste'} (degrés)</span>
+            <input class="input" type="number" min="1" max="60" ${B('scoring.radius', 'int', 'data-refresh="card"')} value="${sc.radius}">
+            <small class="hint">Cercle vert plein sur la carte. Pour info, la pleine Lune fait ½°, Orion environ 20°.</small></label>` : ''}
+        ${mode === 'gradient' ? `
+        <label class="f"><span class="f-label">Limite du dégradé (degrés)</span>
+            <input class="input" type="number" min="2" max="120" ${B('scoring.outer', 'int', 'data-refresh="card"')} value="${sc.outer}">
+            <small class="hint">Au-delà : 0 point (cercle en pointillés).</small></label>` : ''}`;
+}
+
+function skyChosenText(q) {
+    const t = q.target;
+    if (t.ra == null) return 'Pas encore choisi : cherchez dans le catalogue (étoiles, constellations, Messier, NGC) ou cliquez sur la carte.';
+    return `Choisi : <b>${esc(t.name || 'position libre')}</b> (${esc(SkyMap.formatPos(t))}). Un clic sur la carte le remplace par une position libre.`;
+}
+
+// Cartes de l'éditeur (fiche de la question, aperçu) : montées dès qu'elles apparaissent dans la page
+const skyEditorMaps = new Map();   // canvas → carte
+const skyEditorViews = new Map();  // question → dernière vue de la carte de l'éditeur
+function skyMarkersFor(q, withField) {
+    const out = [];
+    const t = q.target;
+    if (withField && q.view.mode === 'fixed') out.push({ kind: 'field', ra: q.view.ra, dec: q.view.dec, radius: q.view.fov / 2 });
+    if (t.ra == null) return out;
+    if (q.scoring.mode !== 'closest') out.push({ kind: 'zone', ra: t.ra, dec: t.dec, radius: q.scoring.radius, outer: q.scoring.mode === 'gradient' ? q.scoring.outer : 0 });
+    out.push({ kind: 'target', ra: t.ra, dec: t.dec, label: t.name || '' });
+    return out;
+}
+function mountSkyCanvases() {
+    if (typeof SkyMap === 'undefined') return;
+    skyEditorMaps.forEach((map, canvas) => { if (!canvas.isConnected) { map.destroy(); skyEditorMaps.delete(canvas); } });
+    document.querySelectorAll('canvas[data-sky-q]').forEach(canvas => {
+        if (skyEditorMaps.has(canvas)) return;
+        const found = findQuestion(canvas.dataset.skyQ);
+        if (!found) return;
+        const q = found.q;
+        const edit = canvas.dataset.skyMode === 'edit';
+        const reveal = canvas.dataset.skyMode === 'reveal';
+        const placed = q.target.ra != null;
+        let start = { ra: q.view.ra, dec: q.view.dec, fov: q.view.fov };
+        if (edit) start = skyEditorViews.get(q.id) || (placed ? { ra: q.target.ra, dec: q.target.dec, fov: Math.max(q.view.fov, 60) } : start);
+        const map = SkyMap.create(canvas, {
+            view: start, show: edit ? Object.assign({}, q.show, { conNames: true }) : q.show,
+            interactive: edit || q.view.mode !== 'fixed', markers: edit || reveal ? skyMarkersFor(q, edit) : [],
+            onView: v => { if (edit) skyEditorViews.set(q.id, v); },
+            onPick: edit ? pos => {
+                q.target = { ra: pos.ra, dec: pos.dec, name: '' };
+                touch();
+                map.setMarkers(skyMarkersFor(q, true));
+                const chosen = document.querySelector(`[data-sky-chosen="${q.id}"]`);
+                if (chosen) chosen.innerHTML = skyChosenText(q);
+                const nameInput = document.querySelector(`[data-scope="question"][data-id="${q.id}"][data-path="target.name"]`);
+                if (nameInput) nameInput.value = '';
+                const center = document.querySelector(`[data-act="sky-center"][data-id="${q.id}"]`);
+                if (center) center.disabled = false;
+                refreshCardHead(q.id);
+            } : null
+        });
+        if (edit) skyEditorViews.set(q.id, map.getView());
+        skyEditorMaps.set(canvas, map);
+    });
+}
+new MutationObserver(() => { if (document.querySelector('canvas[data-sky-q]') || skyEditorMaps.size) mountSkyCanvases(); })
+    .observe(document.documentElement, { childList: true, subtree: true });
+
+// Recherche dans le catalogue (étoiles nommées, constellations, Messier, NGC)
+document.addEventListener('input', e => {
+    const input = e.target.closest && e.target.closest('[data-sky-search]');
+    if (!input) return;
+    const list = document.querySelector(`[data-sky-results="${input.dataset.skySearch}"]`);
+    SkyMap.load().then(() => {
+        const found = SkyMap.search(input.value, 10);
+        list.hidden = !found.length;
+        list.innerHTML = found.map(o => `<li><button type="button" data-act="sky-pick" data-id="${input.dataset.skySearch}" data-ra="${o.ra}" data-dec="${o.dec}" data-name="${esc(o.name)}">
+            <b>${esc(o.name)}</b><small>${esc(o.sub)}</small></button></li>`).join('');
+    }).catch(err => { list.hidden = false; list.innerHTML = `<li class="muted">${esc(err.message)}</li>`; });
+});
+
 function pinCirclesHtml(q) {
     const p = q.pin;
     const mode = q.scoring.mode;
@@ -1190,6 +1320,8 @@ function showPreview(qid, reveal = false) {
         middle = `<ol class="pv-seq">${items.map(s => `<li>${esc(s)}</li>`).join('')}</ol>`;
     } else if (type === 'match') {
         middle = `<ul class="pv-seq pairs">${q.pairs.filter(p => p.left.trim() && p.right.trim()).map(p => `<li>${esc(p.left)} <b>↔</b> ${reveal ? esc(p.right) : '?'}</li>`).join('')}</ul>`;
+    } else if (type === 'sky') {
+        middle = `<div class="sky-editor-map pv-sky"><canvas data-sky-q="${q.id}" data-sky-mode="${reveal ? 'reveal' : 'preview'}"></canvas></div>`;
     } else if (typeof extraPreviewMiddle === "function") {
         middle = extraPreviewMiddle(q, type, reveal);
     }
@@ -1241,6 +1373,7 @@ function phoneMockHtml(q, type) {
     if (type === 'text') return '<div class="ph-estimate"><span class="ph-input">Votre réponse</span></div><span class="ph-btn">Valider</span>';
     if (type === 'order') return `<span class="ph-note">Toucher les éléments dans l'ordre</span><div class="ph-choices">${q.items.filter(s => s.trim()).map(s => `<span class="pv-choice c1">${esc(s)}</span>`).reverse().join('')}</div><span class="ph-btn">Valider</span>`;
     if (type === 'match') return `<div class="ph-choices">${q.pairs.filter(p => p.left.trim()).map(p => `<span class="pv-choice c0">${esc(p.left)} → …</span>`).join('')}</div><span class="ph-btn">Valider</span>`;
+    if (type === 'sky') return `<div class="ph-sky"></div><span class="ph-note">${q.view.mode === 'fixed' ? 'Toucher la carte pour placer' : 'Glisser, pincer, puis toucher pour placer'}</span><span class="ph-btn">Valider</span>`;
     if (type === 'image') {
         if (q.variant === 'grid') {
             const g = q.grid;
@@ -1460,6 +1593,37 @@ const ACTIONS = {
         q.grid.cells.sort((a, b) => a - b);
         el.classList.toggle('on', k < 0);
         touch();
+    },
+    'sky-pick': el => {
+        const q = findQuestion(el.dataset.id).q;
+        // « M31 · Galaxie d'Andromède » → « Galaxie d'Andromède (M31) »
+        const name = el.dataset.name.replace(/^((?:M|NGC |IC )\d+) · (.+)$/, '$2 ($1)');
+        q.target = { ra: Number(el.dataset.ra), dec: Number(el.dataset.dec), name };
+        if (!q.q.trim()) q.q = `Placez ${name} sur la carte du ciel.`;
+        // Champ fixe : centré près de l'objet (pas pile dessus, sinon la réponse serait au milieu)
+        if (q.view.mode === 'fixed' && QF.skyDistance(q.view, q.target) > q.view.fov * 0.4) {
+            const off = q.view.fov * 0.22;
+            q.view.ra = Math.round((((q.target.ra + (Math.random() - 0.5) * 2 * off / Math.max(0.2, Math.cos(q.target.dec * Math.PI / 180))) % 360) + 360) % 360 * 100) / 100;
+            q.view.dec = Math.round(Math.max(-85, Math.min(85, q.target.dec + (Math.random() - 0.5) * 2 * off)) * 100) / 100;
+        }
+        skyEditorViews.set(q.id, { ra: q.target.ra, dec: q.target.dec, fov: Math.max(40, q.view.fov) });
+        touch();
+        rerenderCard(q.id);
+    },
+    'sky-center': el => {
+        const q = findQuestion(el.dataset.id).q;
+        if (q.target.ra == null) return;
+        skyEditorMaps.forEach((map, canvas) => { if (canvas.dataset.skyQ === q.id && canvas.dataset.skyMode === 'edit') map.setView({ ra: q.target.ra, dec: q.target.dec }); });
+        skyEditorViews.set(q.id, { ra: q.target.ra, dec: q.target.dec, fov: (skyEditorViews.get(q.id) || q.view).fov });
+    },
+    'sky-use-view': el => {
+        const q = findQuestion(el.dataset.id).q;
+        const v = skyEditorViews.get(q.id);
+        if (!v) return;
+        q.view.ra = v.ra; q.view.dec = v.dec; q.view.fov = Math.max(10, Math.min(180, Math.round(v.fov)));
+        touch();
+        rerenderCard(q.id);
+        showToast(q.view.mode === 'fixed' ? `Champ des joueurs : ${q.view.fov}° autour de cette vue` : `Vue de départ des joueurs : ${q.view.fov}°`);
     },
     'pin-place': (el, e) => {
         const q = findQuestion(el.dataset.id).q;

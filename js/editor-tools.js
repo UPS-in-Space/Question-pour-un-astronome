@@ -409,7 +409,7 @@ function csvHeaderMap(row) {
     return hits >= 1 && 'question' in map ? map : null;
 }
 
-const TYPE_ALIASES = { buzzer: 'buzzer', qcm: 'qcm', 'vrai/faux': 'truefalse', 'vrai faux': 'truefalse', vraifaux: 'truefalse', truefalse: 'truefalse', estimation: 'estimate', estimate: 'estimate', ordre: 'order', order: 'order', associer: 'match', association: 'match', match: 'match', libre: 'text', 'reponse libre': 'text', text: 'text', devoilement: 'reveal', reveal: 'reveal', image: 'image', intrus: 'intrus', frise: 'timeline', 'ligne du temps': 'timeline', timeline: 'timeline', date: 'timeline' };
+const TYPE_ALIASES = { buzzer: 'buzzer', qcm: 'qcm', 'vrai/faux': 'truefalse', 'vrai faux': 'truefalse', vraifaux: 'truefalse', truefalse: 'truefalse', estimation: 'estimate', estimate: 'estimate', ordre: 'order', order: 'order', associer: 'match', association: 'match', match: 'match', libre: 'text', 'reponse libre': 'text', text: 'text', devoilement: 'reveal', reveal: 'reveal', image: 'image', intrus: 'intrus', frise: 'timeline', 'ligne du temps': 'timeline', timeline: 'timeline', date: 'timeline', ciel: 'sky', 'carte du ciel': 'sky', sky: 'sky' };
 
 function parseBool(v) {
     const s = fold(v).trim();

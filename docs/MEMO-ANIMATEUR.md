@@ -22,6 +22,7 @@
 | Ajouter ou retirer un point à la main | Télécommande : liste des scores, boutons **+1 / −1** |
 | Le son ou la vidéo ne se lance pas | Touche **L**, ou cliquer sur **▶ Lire** à l'écran |
 | Pause, entracte | Touche **E** (le minuteur s'arrête) |
+| Arrêter la partie en plein milieu | **Paramètres › Zone de danger** (tout en bas) : Recommencer la partie, ou Revenir à l'accueil (deux appuis) |
 | Question bonus ×2 | Touche **B** avant la question, ou télécommande **✦ Spéciaux** |
 | Tout ou rien ×3 (points triplés, une erreur coûte autant) | Touche **X**, ou télécommande **✦ Spéciaux** (deux appuis) |
 | Paris, duel | Touches **J** / **D**, ou télécommande **✦ Spéciaux** (les actions qui annulent demandent un second appui) |

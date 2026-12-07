@@ -436,6 +436,11 @@ function renderMasterSettings() {
     const footer = document.createElement('div');
     footer.className = 'set-footer';
     footer.append(makeConfirmButton('Déconnecter la télécommande', 'Appuyer encore pour confirmer', logoutMaster, 'btn btn-secondary btn-block'));
+    // Partie en cours : la recommencer ou revenir à l'accueil depuis la télécommande
+    if (lastSync.settingsLocked && !document.body.classList.contains('read-only')) footer.append(dangerZone([
+        ['Recommencer la partie', () => { masterSend({ type: 'master_cmd', action: 'replay', mode: 'same' }); closeOverlay('settings-overlay'); }],
+        ["Revenir à l'accueil", () => { masterSend({ type: 'master_cmd', action: 'replay', mode: 'home' }); closeOverlay('settings-overlay'); }]
+    ], "Scores remis à zéro. « Recommencer » : retour à l'inscription, mêmes équipes. « Accueil » : pour changer de quiz ; les téléphones restent connectés."));
     renderSettingsPanel(body, {
         values: lastSync.settings,
         isLocked: section => section.lockedInGame && !!lastSync.settingsLocked,

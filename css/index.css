@@ -791,3 +791,8 @@ body.ui-idle { cursor: none; }
 .pts-badge.allin { background: #ff6b6b; color: #fff; }
 .plus-banner { bottom: 64px; border-color: #7fd1a8; }
 .bet-banner .final-tag { color: var(--sun, #FFDE3B); text-transform: uppercase; letter-spacing: .04em; font-size: .85em; }
+
+/* Carte du ciel (question simultanée) */
+.sky-board { position: relative; width: min(100%, 1200px); height: clamp(240px, 50vh, 680px); margin: 0 auto; border-radius: 18px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); background: #0a0920; }
+.sky-board canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+.sky-ranking { margin-top: 0.8rem; }

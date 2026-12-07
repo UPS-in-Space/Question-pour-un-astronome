@@ -325,6 +325,22 @@ function renderSettingsPanel(container, opts) {
     if (opts.footer) container.append(opts.footer);
 }
 
+// Zone de danger (bas des paramètres) : actions qui interrompent la partie, deux appuis chacune
+// actions : [[libellé, fonction], …]
+function dangerZone(actions, note) {
+    const box = document.createElement('section');
+    box.className = 'set-danger';
+    const h = document.createElement('h3');
+    h.textContent = '⚠ Zone de danger';
+    box.append(h);
+    if (note) { const p = document.createElement('p'); p.className = 'set-note'; p.textContent = note; box.append(p); }
+    const row = document.createElement('div');
+    row.className = 'set-danger-actions';
+    actions.forEach(([label, fn]) => row.append(makeConfirmButton(label, 'Appuyer encore pour confirmer', fn, 'btn btn-danger btn-block')));
+    box.append(row);
+    return box;
+}
+
 // Bouton « Réinitialiser » : 2 appuis dans les 4 s
 function makeConfirmButton(label, confirmLabel, onConfirm, cls = 'btn btn-ghost') {
     const b = document.createElement('button');

@@ -102,7 +102,8 @@ L'interface commune de banque est définie (serveur/BANQUE-INTERFACE.md) ; conne
 
 6. Éditeur
 ----------
-- [Idées] « Pointer sur une carte du ciel » : trouver une constellation ou une étoile, points selon la distance (fond de carte à fournir, droits à vérifier).
+- [Fait] Carte du ciel : type de question « Carte du ciel » (champ fixe ou carte libre, catalogue étoiles / constellations / Messier / NGC, dégradé de points).
+- [Idées] Carte du ciel : planètes et Lune à une date donnée ; horizon d'un lieu et d'une heure (ciel du soir).
 - [Idées] Sons pour la manche « Son mystère » (modèle prêt) : enregistrements libres de droits à trouver (pulsar, décollage, Spoutnik).
 
 

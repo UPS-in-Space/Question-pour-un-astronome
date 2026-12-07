@@ -44,6 +44,7 @@ Les bibliothèques et polices du dossier `vendor/` gardent leur propre licence :
 | fflate | MIT (voir `vendor/fflate.LICENSE`) |
 | qrcode.js | MIT |
 | canvas-confetti | ISC |
+| Données de la carte du ciel (`vendor/sky-data.js`, tirées de d3-celestial) | BSD 3-Clause (voir `vendor/d3-celestial.LICENSE`) |
 | Polices Chau Philomene One et Josefin Sans | SIL Open Font License 1.1 |
 
 ## Contenu des quiz

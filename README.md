@@ -133,6 +133,7 @@ Pour jouer le quiz : sur l'accueil du jeu, **Jouer un quiz personnalisé (.zip)*
 | À la carte (thèmes) | Vrai ou faux |
 | Texte progressif | Estimation (le plus proche gagne) |
 | Image qui se dévoile (flou ou zoom) | Placer sur l'image (grille ou épingle) |
+| | Carte du ciel (placer une étoile, une constellation, un objet Messier ou NGC) |
 | | Remettre dans l'ordre |
 | | Associer |
 | | Réponse libre (fautes de frappe tolérées, correction possible par l'animateur) |
@@ -267,7 +268,7 @@ tests/                                 Tests de bout en bout (npm test)
 vendor/                                Bibliothèques et polices embarquées (aucun CDN)
 ```
 
-Bibliothèques utilisées : [PeerJS](https://peerjs.com/) (connexions), [fflate](https://github.com/101arrowz/fflate) (fichiers zip), [qrcode](https://github.com/davidshimjs/qrcodejs) (QR code), [canvas-confetti](https://github.com/catdad/canvas-confetti) (podium).
+Bibliothèques utilisées : [PeerJS](https://peerjs.com/) (connexions), [fflate](https://github.com/101arrowz/fflate) (fichiers zip), [qrcode](https://github.com/davidshimjs/qrcodejs) (QR code), [canvas-confetti](https://github.com/catdad/canvas-confetti) (podium). Carte du ciel : données de [d3-celestial](https://github.com/ofrohn/d3-celestial) (Olaf Frohn, BSD 3-Clause : étoiles jusqu'à la magnitude 6, constellations, Voie lactée, Messier, NGC / IC), converties par `outils/sky-data.js`.
 
 ---
 
@@ -333,7 +334,7 @@ La liste complète et à jour est dans [docs/todo.txt](docs/todo.txt). Les grand
 - **Mise en service** : installer le jeu, le relais TURN et la banque sur le serveur de l'association, puis les essais en conditions réelles.
 - **Banque** : connecteur Nextcloud ou WebDAV (même interface que `banque.php`).
 - **Partage entre associations** : chacune publie ses quiz publics, les autres les ouvrent depuis le jeu.
-- **Idées** : vote du public, question proposée par un spectateur, carte du ciel, version anglaise.
+- **Idées** : vote du public, question proposée par un spectateur, version anglaise.
 
 ---
 
