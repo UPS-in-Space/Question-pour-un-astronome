@@ -48,5 +48,5 @@ Les bibliothèques et polices du dossier `vendor/` gardent leur propre licence :
 
 ## Contenu des quiz
 
-Les questions du quiz de base (`questions.js`) sont distribuées sous la même licence que le code.
+Les questions du quiz de base (`js/questions.js`) sont distribuées sous la même licence que le code.
 Une licence Creative Commons dédiée aux quiz partagés (par exemple CC BY-SA 4.0) est envisagée.

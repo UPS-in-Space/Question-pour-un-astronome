@@ -89,7 +89,7 @@ await page.click('.q-card.open [data-act="q-retype"][data-qtype="estimate"]');
 check(await waitFor(()=>page.evaluate(()=>{const q=state.quiz.rounds[5].questions[0];return q.type==='estimate'&&q.value===8&&q.q==='Combien de planètes ?';})),'mixed: question retyped to estimate, value from the answer');
 
 // Recadrage d'une image
-const logo=fs.readFileSync(path.join(ROOT,'logo.png'));
+const logo=fs.readFileSync(path.join(ROOT,'assets/logo.png'));
 await page.evaluate(async b=>{const blob=new Blob([new Uint8Array(b)],{type:'image/png'});const p=addImage(blob,'png');state.quiz.rounds[5].questions[0].img=p;state.open.add(state.quiz.rounds[5].questions[0].id);touch();renderMain();},Array.from(logo));
 await page.evaluate(()=>document.querySelector('.q-card.open .more-opts').open=true);
 await page.click('.q-card.open [data-act="img-crop"]');

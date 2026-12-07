@@ -1,7 +1,7 @@
-// phone-prefs.js : réglages personnels du téléphone d'une équipe (son, gros caractères, couleurs adaptées
+// js/phone-prefs.js : réglages personnels du téléphone d'une équipe (son, gros caractères, couleurs adaptées
 // au daltonisme), retour visuel quand le téléphone ne vibre pas (iPhone) et historique des réponses.
 // ---------------------------------------------------------------------------
-// Chargé par buzzer.html avant buzzer.js. Tout reste sur le téléphone (localStorage / sessionStorage).
+// Chargé par buzzer.html avant js/buzzer.js. Tout reste sur le téléphone (localStorage / sessionStorage).
 // ---------------------------------------------------------------------------
 'use strict';
 

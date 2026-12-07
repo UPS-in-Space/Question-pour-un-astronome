@@ -1,5 +1,5 @@
-// common.js : outils partagés par l'écran public, les buzzers et la télécommande.
-// À charger APRÈS vendor/peerjs.min.js et turn-config.js.
+// js/common.js : outils partagés par l'écran public, les buzzers et la télécommande.
+// À charger APRÈS vendor/peerjs.min.js et config/turn-config.js.
 
 // ---------------------------------------------------------------------------
 // Version du jeu
@@ -7,7 +7,7 @@
 // À changer à chaque mise en ligne (commande : node outils/maj-version.js), en même temps que
 // les « ?v=… » des fichiers .html : un téléphone ou une télécommande restés ouverts avec une
 // ancienne version le voient en se connectant à l'écran, et se rechargent tout seuls.
-const APP_VERSION = '2026.12.07-0144';
+const APP_VERSION = '2026.12.07-0801';
 
 // Appelé par les téléphones et la télécommande avec la version annoncée par l'écran de jeu.
 // Recharge la page une seule fois par version (pas de boucle si l'écran est lui-même en retard).
@@ -57,7 +57,7 @@ function cleanIceServers(list) {
     return out.length ? out : null;
 }
 
-// Adresse des identifiants TURN : config/asso.js, sinon turn-config.js
+// Adresse des identifiants TURN : config/asso.js, sinon config/turn-config.js
 function turnCredentialsUrl() {
     const own = window.QPA && QPA.config && typeof QPA.config.turnCredentialsUrl === 'string' ? QPA.config.turnCredentialsUrl.trim() : '';
     if (own) return own;
@@ -80,7 +80,7 @@ async function runConnectionTest(peerOpen) {
     // Identifiants TURN
     let servers = STUN_FALLBACK, turnOk = null, turnDetail = '';
     if (!isTurnConfigured()) {
-        turnDetail = "Aucun relais configuré (config/asso.js ou turn-config.js) : les téléphones en 4G risquent de ne pas pouvoir se connecter.";
+        turnDetail = "Aucun relais configuré (config/asso.js ou config/turn-config.js) : les téléphones en 4G risquent de ne pas pouvoir se connecter.";
         turnOk = false;
     } else {
         try {
@@ -145,7 +145,7 @@ function peerOptions(iceServers) {
 async function getIceServers() {
     if (iceCache && Date.now() - iceCache.at < 30 * 60 * 1000) return iceCache.servers;
     if (!isTurnConfigured()) {
-        console.warn("TURN non configuré (turn-config.js) : STUN seul.");
+        console.warn("TURN non configuré (config/turn-config.js) : STUN seul.");
         return STUN_FALLBACK;
     }
     const ctrl = new AbortController();

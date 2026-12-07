@@ -19,7 +19,7 @@ Après chaque étape : ouvrir **`installation.html`** sur le serveur. La page v�
 1. Copier tout le dossier du jeu (sauf `tests/` et `.github/`, inutiles en ligne) dans le dossier public, par exemple `/www/quiz/`.
 2. **HTTPS obligatoire** (certificat Let's Encrypt, souvent un bouton chez l'hébergeur). Sans HTTPS : pas d'écran qui reste allumé, pas de copie hors ligne, sons limités sur iPhone.
 3. Choisir l'adresse définitive (ex. `quiz.mon-asso.fr`) **avant** d'imprimer des QR codes ou des affiches.
-4. Copier `serveur/htaccess-exemple` sous le nom `.htaccess` (Apache). Il force le HTTPS, pose les en-têtes de sécurité, corrige les types de fichiers et **bloque les dossiers internes** (`serveur/`, `turn-worker/`, `tests/`, `outils/`). Y ajouter l'adresse TURN dans `connect-src`.
+4. Copier `serveur/htaccess-exemple` sous le nom `.htaccess` (Apache). Il force le HTTPS, pose les en-têtes de sécurité, corrige les types de fichiers et **bloque les dossiers internes** (`serveur/`, `serveur/turn-worker/`, `tests/`, `outils/`). Y ajouter l'adresse TURN dans `connect-src`.
 5. Mettre le nom et le logo de l'association dans `config/asso.js`.
 6. À chaque mise en ligne : `node outils/maj-version.js <version>` (les navigateurs prennent alors la nouvelle version), puis `installation.html`.
 
@@ -29,7 +29,7 @@ Après chaque étape : ouvrir **`installation.html`** sur le serveur. La page v�
 
 ## 2. Relais TURN
 
-Voir [turn-worker/README.md](../turn-worker/README.md). Deux façons : Worker Cloudflare (gratuit), ou `turn-worker/turn-credentials.php` sur le serveur. Dans les deux cas, le secret reste hors du site public et n'est **jamais** mis dans le dépôt.
+Voir [serveur/turn-worker/README.md](turn-worker/README.md). Deux façons : Worker Cloudflare (gratuit), ou `serveur/turn-worker/turn-credentials.php` sur le serveur. Dans les deux cas, le secret reste hors du site public et n'est **jamais** mis dans le dépôt.
 
 **Suivre la consommation** chaque mois (section « Consommation » du même fichier). La télécommande affiche pendant la partie les données échangées et le nombre de téléphones passant par le relais.
 

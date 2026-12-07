@@ -1,4 +1,4 @@
-// network.js : partie réseau de l'écran public (hôte de la partie)
+// js/network.js : partie réseau de l'écran public (hôte de la partie)
 // Essais du code télécommande (limite contre les essais en série)
 const masterAuth = { fails: 0, lockedUntil: 0 };
 let peer = null;
@@ -483,7 +483,7 @@ function stateMessageFor(teamName) {
 
 function sendStateTo(teamName) {
     sendToTeam(teamName, stateMessageFor(teamName));
-    // Score, rang et minuteur (définis par index.js)
+    // Score, rang et minuteur (définis par js/index.js)
     if (typeof extraStateMessagesFor === 'function') extraStateMessagesFor(teamName).forEach(m => sendToTeam(teamName, m));
 }
 

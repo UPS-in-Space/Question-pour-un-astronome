@@ -41,7 +41,7 @@ services:
       - caddy-donnees:/data
 
   # Relais TURN (pour ne plus dépendre d'un quota mensuel). Ports UDP à ouvrir dans le pare-feu.
-  # Identifiants : voir turnserver.conf (secret partagé) et turn-worker/README.md pour les fournir au jeu.
+  # Identifiants : voir turnserver.conf (secret partagé) et serveur/turn-worker/README.md pour les fournir au jeu.
   # turn:
   #   image: coturn/coturn:latest
   #   restart: unless-stopped

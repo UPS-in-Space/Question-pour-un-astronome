@@ -1,4 +1,4 @@
-// compat.js : vérifie que le navigateur peut faire tourner le jeu
+// js/compat.js : vérifie que le navigateur peut faire tourner le jeu
 // ---------------------------------------------------------------------------
 // Chargé en premier sur chaque page et écrit en JavaScript « ancien » (ES5) exprès :
 // il doit fonctionner même sur un navigateur trop vieux pour le reste du jeu,

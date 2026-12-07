@@ -1,7 +1,7 @@
 # Format des quiz personnalisés (`.quiz.zip`), version 1
 
 Les quiz créés avec l'éditeur (`editor.html`) sont des fichiers zip.
-Le module `quiz-format.js` lit, écrit et valide ce format. L'éditeur et le jeu s'en servent.
+Le module `js/quiz-format.js` lit, écrit et valide ce format. L'éditeur et le jeu s'en servent.
 
 ## Contenu du zip
 
@@ -248,7 +248,7 @@ Les `.quiz.zip` déposés dans `quizzes/` sont proposés sur l'accueil du jeu. `
 Les noms de fichiers sont limités à lettres, chiffres, espaces, `.`, `-` et `_`.
 
 Banque de quiz (facultative) : le même `.quiz.zip`, stocké par un connecteur qui respecte
-[serveur/BANQUE-INTERFACE.md](serveur/BANQUE-INTERFACE.md). Le connecteur refuse tout zip contenant autre chose que
+[serveur/BANQUE-INTERFACE.md](../serveur/BANQUE-INTERFACE.md). Le connecteur refuse tout zip contenant autre chose que
 `quiz.json`, des images (`.jpg .jpeg .png .webp .gif`), des sons et des vidéos (`.mp3 .ogg .m4a .wav .mp4 .webm`).
 
 ## Compatibilité

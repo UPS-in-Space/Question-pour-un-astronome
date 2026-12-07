@@ -1,4 +1,4 @@
-// v1.1 (4/n) : fonctions de jeu en plus (game-extras.js) - paris, duel, version enfants, remontée du classement,
+// v1.1 (4/n) : fonctions de jeu en plus (js/game-extras.js) - paris, duel, version enfants, remontée du classement,
 // historique / tournoi, questions déjà jouées, souvenirs, écran de veille, raccourcis, journal, télécommande
 const http=require('http'),fs=require('fs'),path=require('path');const {chromium}=require('playwright-core');
 const ROOT=process.argv[2]||path.join(__dirname,'..'),PORT=5619;const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2','.json':'application/json'};
@@ -17,7 +17,7 @@ const BUILD=`(()=>{const QF=window.QuizFormat;const quiz=QF.newQuiz();quiz.meta.
 const mk=async n=>{const ctx=await br.newContext({acceptDownloads:true});const page=await ctx.newPage();page.on('pageerror',e=>errs.push(n+': '+e.message));page.on('dialog',d=>d.accept());return {ctx,page}};
 const h=await mk('host');await h.page.setViewportSize({width:1280,height:800});await h.page.goto(B+'/index.html');
 await h.page.evaluate(()=>localStorage.clear());await h.page.reload();
-check(await h.page.evaluate(()=>typeof openBets==='function'&&typeof showHistory==='function'),'game-extras.js loaded');
+check(await h.page.evaluate(()=>typeof openBets==='function'&&typeof showHistory==='function'),'js/game-extras.js loaded');
 check(await h.page.isVisible('.home-links >> text=Historique')&&await h.page.isVisible('.home-links >> text=Aide'),'home: Historique and Aide links');
 
 // ---------- Aide des raccourcis, historique vide

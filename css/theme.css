@@ -1,4 +1,4 @@
-/* theme.css : charte graphique commune (écran public, buzzers, télécommande)
+/* css/theme.css : charte graphique commune (écran public, buzzers, télécommande)
    Palette UPS in Space : blanc, marine, ardoise, encre, crème (+ jaune du logo du jeu) */
 :root {
     --white: #FFFFFF;
@@ -127,7 +127,7 @@ a.btn { text-decoration: none; }
     *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
 
-/* --- Panneau des paramètres (écran de jeu et télécommande, settings-ui.js) --- */
+/* --- Panneau des paramètres (écran de jeu et télécommande, js/settings-ui.js) --- */
 .settings-panel { display: flex; flex-direction: column; gap: 1rem; }
 .set-section {
     background: var(--surface);
@@ -225,7 +225,7 @@ a.btn { text-decoration: none; }
 .set-info .muted { color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .arming { animation: none; } }
 
-/* ---------- À propos (about.js) : crédits, licence, code source, données ---------- */
+/* ---------- À propos (js/about.js) : crédits, licence, code source, données ---------- */
 .about-link {
     display: block; margin: 1.2rem auto 0; padding: 0.4em 0.8em; border: 0; background: none;
     font: inherit; font-size: 0.85rem; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer;

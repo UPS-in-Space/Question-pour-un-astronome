@@ -6,12 +6,12 @@
 const CACHE = 'qpa-site';
 const CORE = [
     './', 'index.html', 'buzzer.html', 'master.html', 'editor.html', 'aide.html',
-    'theme.css', 'index.css', 'buzzer.css', 'master.css', 'editor.css',
-    'compat.js', 'config/asso.js', 'about.js', 'turn-config.js', 'common.js', 'settings-ui.js', 'sounds.js',
-    'questions.js', 'teams.js', 'network.js', 'quiz-format.js', 'custom-game.js', 'extras.js', 'index.js',
-    'host-tools.js', 'game-extras.js', 'bank.js', 'buzzer.js', 'phone-prefs.js', 'master.js', 'editor.js', 'editor-tools.js',
+    'css/theme.css', 'css/index.css', 'css/buzzer.css', 'css/master.css', 'css/editor.css',
+    'js/compat.js', 'config/asso.js', 'js/about.js', 'config/turn-config.js', 'js/common.js', 'js/settings-ui.js', 'js/sounds.js',
+    'js/questions.js', 'js/teams.js', 'js/network.js', 'js/quiz-format.js', 'js/custom-game.js', 'js/extras.js', 'js/index.js',
+    'js/host-tools.js', 'js/game-extras.js', 'js/bank.js', 'js/buzzer.js', 'js/phone-prefs.js', 'js/master.js', 'js/editor.js', 'js/editor-tools.js',
     'vendor/peerjs.min.js', 'vendor/qrcode.min.js', 'vendor/confetti.browser.min.js', 'vendor/fflate.min.js', 'vendor/fonts/fonts.css',
-    'logo.png', 'assets/blob.svg', 'assets/icone-192.png', 'quizzes/index.json'
+    'assets/logo.png', 'assets/blob.svg', 'assets/icone-192.png', 'quizzes/index.json'
 ];
 
 self.addEventListener('install', e => {

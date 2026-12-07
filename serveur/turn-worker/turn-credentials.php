@@ -20,7 +20,7 @@
 //      ];
 //
 // 3. Indiquer son chemin ci-dessous (ou dans la variable d'environnement QPA_TURN_SECRETS).
-// 4. Dans turn-config.js : TURN_CREDENTIALS_URL = "https://quiz.mon-asso.fr/turn/turn-credentials.php"
+// 4. Dans config/turn-config.js : TURN_CREDENTIALS_URL = "https://quiz.mon-asso.fr/turn/turn-credentials.php"
 //
 // Si le jeu et ce script sont sur le même site (même adresse), l'origine est la même :
 // mettre quand même cette adresse dans allowed_origins.

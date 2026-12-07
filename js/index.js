@@ -5,9 +5,9 @@ window.onload = function() {
         document.getElementById('main-content').innerHTML = `
             <div class="error-box">
                 <h1>Erreur de chargement</h1>
-                <p>Impossible de lire le fichier <strong>questions.js</strong>. Vérifie que :</p>
+                <p>Impossible de lire le fichier <strong>js/questions.js</strong>. Vérifie que :</p>
                 <ol>
-                    <li>le fichier <strong>questions.js</strong> est bien dans le même dossier que ce fichier HTML ;</li>
+                    <li>le fichier <strong>js/questions.js</strong> est bien dans le même dossier que ce fichier HTML ;</li>
                     <li>tu as bien <strong>sauvegardé</strong> les deux fichiers dans ton éditeur de code ;</li>
                     <li>il n'y a pas d'erreur de ponctuation (virgule manquante, guillemet oublié) dans le fichier de questions.</li>
                 </ol>
@@ -73,7 +73,7 @@ let removedPlayerIds = []; // Téléphones des équipes retirées : pas de retou
 let currentScreen = 'home';
 
 // ---------------------------------------------------------------------------
-// RÉGLAGES (liste et limites : settings-ui.js, commun avec la télécommande)
+// RÉGLAGES (liste et limites : js/settings-ui.js, commun avec la télécommande)
 // ---------------------------------------------------------------------------
 let settingsValues = settingDefaults();
 // Son et volume : gardés d'une partie à l'autre sur cet ordinateur
@@ -262,7 +262,7 @@ document.addEventListener('keydown', (e) => {
     // O : ouvrir les buzzers sans attendre la fin de la lecture
     if (e.code === 'KeyO') { endReadingPhase(); return; }
 
-    // Entraînement : touches 1 à 9 = buzz de l'équipe n°1 à 9 (hors entraînement : équipes sans téléphone, voir host-tools.js)
+    // Entraînement : touches 1 à 9 = buzz de l'équipe n°1 à 9 (hors entraînement : équipes sans téléphone, voir js/host-tools.js)
     const digit = /^(Digit|Numpad)([1-9])$/.exec(e.code);
     if (practiceMode && digit) {
         const team = teams[parseInt(digit[2], 10) - 1];
@@ -366,7 +366,7 @@ function notifyPhonesScores() {
     });
 }
 
-// Appelé par network.js après l'état du buzzer (reconnexion d'un téléphone, etc.)
+// Appelé par js/network.js après l'état du buzzer (reconnexion d'un téléphone, etc.)
 function extraStateMessagesFor(teamName) {
     const out = [timerMessage(), answerTimerMessage()];
     if (scoresVisibleOnPhones()) {
@@ -473,7 +473,7 @@ function showHome() {
     renderView(`
         ${QPA.assoLogoHtml('assoc-logo')}
         <div class="home-container">
-            <img src="logo.png" alt="Questions pour un Astronome" class="home-logo">
+            <img src="assets/logo.png" alt="Questions pour un Astronome" class="home-logo">
             ${resumeHtml}
             <button class="btn ${resumeHtml ? 'btn-secondary' : 'btn-primary'} btn-lg" onclick="startGame()">${resumeHtml ? 'Nouvelle partie' : 'Démarrer'}</button>
             ${customHomeHtml()}
@@ -795,7 +795,7 @@ function showTeamSetup() {
                 <div class="room-code" id="room-code-display">${escapeHtml(roomCode || '…')}</div>
             </div>
         </div>
-        ${isTurnConfigured() ? '' : `<p class="turn-warning">Relais TURN non configuré (turn-config.js) : la connexion peut échouer sur un Wi-Fi public ou en 4G.</p>`}
+        ${isTurnConfigured() ? '' : `<p class="turn-warning">Relais TURN non configuré (config/turn-config.js) : la connexion peut échouer sur un Wi-Fi public ou en 4G.</p>`}
 
         <p class="wifi-tip">Conseil : invitez les joueurs à se connecter au même Wi-Fi que cet écran. Les téléphones passent alors en direct, sans relais (et sans consommer le quota du relais TURN).
             <button type="button" class="link-inline" onclick="showConnectionTest()">Tester la connexion</button></p>
@@ -1404,7 +1404,7 @@ function launchTheme() {
     selectCategory(cat, phase2Order[phase2Turn]);
 }
 
-// État du téléphone pendant le choix du thème (appelé par network.js)
+// État du téléphone pendant le choix du thème (appelé par js/network.js)
 function themeMessageFor(teamName) {
     const team = choosingTeam();
     if (!team) return null;
@@ -2124,7 +2124,7 @@ function renderReading() {
     el.querySelector('.q-timer-num').textContent = 'Lecture';
 }
 
-// Appelé par network.js quand une équipe buzze pendant la lecture
+// Appelé par js/network.js quand une équipe buzze pendant la lecture
 // Mode de faux départ d'une équipe : réglage propre à l'équipe (télécommande), sinon le réglage général
 function teamFalseStartMode(team) {
     return team && team.falseStartMode != null ? team.falseStartMode : readSettings().falseStart;
@@ -2186,7 +2186,7 @@ function answerRemainingMs() {
     return Math.max(0, aTimer.deadline - performance.now());
 }
 
-// Appelé par network.js quand une équipe prend la main
+// Appelé par js/network.js quand une équipe prend la main
 function startAnswerTimer(teamName) {
     clearInterval(aTimer.handle);
     aTimer.total = readSettings().answerTime;

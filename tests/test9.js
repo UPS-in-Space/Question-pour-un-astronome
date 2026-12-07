@@ -4,7 +4,7 @@ const ROOT=process.argv[2]||path.join(__dirname,'..'),PORT=5595;const types={'.h
 const server=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]);if(p==='/')p='/index.html';const f=path.join(ROOT,p);fs.readFile(f,(e,d)=>{if(e){r.writeHead(404);return r.end()}r.writeHead(200,{'Content-Type':types[path.extname(f)]||'application/octet-stream'});r.end(d)})}).listen(PORT);
 const B=`http://localhost:${PORT}`,sleep=ms=>new Promise(r=>setTimeout(r,ms));let fail=0;const check=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fail++};
 async function waitFor(fn,t=15000){const t0=Date.now();while(Date.now()-t0<t){try{if(await fn())return true}catch(e){}await sleep(100)}return false}
-fs.mkdirSync('shots9',{recursive:true});
+const SHOTS=path.join(__dirname,'output','shots9');fs.mkdirSync(SHOTS,{recursive:true});
 
 // Construit le quiz de test dans la page (QuizFormat) ; renvoie { quiz, png }
 const BUILD=`(async()=>{
@@ -34,7 +34,7 @@ check(await h.page.isVisible('text=Jouer un quiz personnalisé (.zip)'),'home of
 const bytes=await h.page.evaluate(async b=>{const {quiz,png}=await eval(b);window.__testQuiz=quiz;const z=await QuizFormat.writeQuizZip(quiz,new Map([['images/ciel.png',png]]));return Array.from(z);},BUILD);
 await h.page.setInputFiles('#quiz-file-input',{name:'test.quiz.zip',mimeType:'application/zip',buffer:Buffer.from(bytes)});
 check(await waitFor(()=>h.page.isVisible('.custom-quiz-box >> text=Quiz Test')),'custom quiz loaded on home');
-await h.page.screenshot({path:'shots9/1-home.png'});
+await h.page.screenshot({path:SHOTS+'/1-home.png'});
 
 // Rechargement : le quiz est retrouvé
 await h.page.reload();
@@ -49,7 +49,7 @@ const m=await mk('master');await m.page.goto(B+'/master.html');await m.page.fill
 await h.page.evaluate(()=>goToRules());
 check(await h.page.isVisible('h1 >> text=Quiz Test'),'custom rules screen');
 check(await h.page.locator('.rule-card').count()===8,'one rule card per round');
-await h.page.screenshot({path:'shots9/2-rules.png'});
+await h.page.screenshot({path:SHOTS+'/2-rules.png'});
 
 // ---------- 2. Manche buzzer
 await h.page.evaluate(()=>startPhase1());
@@ -72,7 +72,7 @@ check(await h.page.evaluate(()=>currentScreen==='sim_q'&&sim&&sim.type==='qcm'),
 check(await waitFor(()=>a.page.isVisible('#ask-screen .ask-choice >> text=Mars')),'phone shows qcm choices');
 check(await a.page.locator('.ask-choice').count()===3,'empty choice hidden');
 check(await waitFor(()=>m.page.evaluate(()=>document.getElementById('ui-phase').innerText.includes('Manche QCM'))),'master shows round name');
-await a.page.screenshot({path:'shots9/3-phone-qcm.png'});
+await a.page.screenshot({path:SHOTS+'/3-phone-qcm.png'});
 await a.page.click('.ask-choice >> text=Mars');
 check(await waitFor(()=>a.page.isVisible('text=Réponse envoyée')),'phone A: answer sent');
 check(await waitFor(()=>h.page.evaluate(()=>sim.answers.Alpha&&!sim.closed)),'host got Alpha answer, still open');
@@ -84,7 +84,7 @@ check(qcmPts>=2&&qcmPts<=3,'Alpha gets speed-weighted points: '+qcmPts);
 check(await h.page.evaluate(()=>sim.results.Beta.points===0),'Beta 0');
 check(await waitFor(()=>a.page.isVisible('.ask-result.good')),'phone A shows success');
 check(await waitFor(()=>b.page.isVisible('.ask-result.bad')),'phone B shows failure');
-await h.page.screenshot({path:'shots9/4-qcm-reveal.png'});
+await h.page.screenshot({path:SHOTS+'/4-qcm-reveal.png'});
 check(await waitFor(()=>m.page.evaluate(()=>!document.getElementById('btn-skip').disabled)),'master can skip after reveal');
 await h.page.evaluate(()=>goToNextQuestion());
 check(await h.page.evaluate(()=>currentScreen==='c_end'),'qcm round end');
@@ -112,7 +112,7 @@ await waitFor(()=>h.page.evaluate(()=>sim.closed));
 await h.page.evaluate(()=>revealSim());
 check(await h.page.evaluate(()=>sim.results.Alpha.points===2&&sim.results.Beta.points===0),'closest estimate wins');
 check(await h.page.isVisible('.sim-ranking li.win'),'ranking shown on host');
-await h.page.screenshot({path:'shots9/5-estimate.png'});
+await h.page.screenshot({path:SHOTS+'/5-estimate.png'});
 await h.page.evaluate(()=>goToNextQuestion());
 
 // ---------- 6. Image, grille
@@ -125,7 +125,7 @@ await waitFor(()=>h.page.evaluate(()=>sim.closed));
 await h.page.evaluate(()=>revealSim());
 check(await h.page.evaluate(()=>sim.results.Alpha.correct&&!sim.results.Beta.correct),'grid scored');
 check(await h.page.isVisible('.grid-overlay .cell.on'),'right cell highlighted on host');
-await h.page.screenshot({path:'shots9/6-grid.png'});
+await h.page.screenshot({path:SHOTS+'/6-grid.png'});
 await h.page.evaluate(()=>goToNextQuestion());
 
 // ---------- 7. Image, épingle avec dégradé
@@ -135,13 +135,15 @@ check(await a.page.evaluate(()=>document.querySelector('.ask-pin-board img').src
 await a.page.waitForFunction(()=>document.querySelector('.ask-pin-board img').complete);
 const box=await a.page.locator('.ask-pin-board img').boundingBox();
 await a.page.mouse.click(box.x+box.width*0.5,box.y+box.height*0.5);
-await a.page.screenshot({path:'shots9/7-phone-pin.png'});
+await a.page.screenshot({path:SHOTS+'/7-phone-pin.png'});
 await a.page.click('#ask-body >> text=Valider');
 await b.page.waitForFunction(()=>document.querySelector('.ask-pin-board img')&&document.querySelector('.ask-pin-board img').complete);
 await b.page.click('.ask-zooms >> text=×2');
 check(await b.page.evaluate(()=>document.querySelector('.ask-pin-board').style.width==='200%'),'zoom x2 on phone');
 // Zoom ×2 : la cible est recentrée dans la zone qui défile avant de toucher
 await b.page.waitForFunction(()=>{const sc=document.querySelector('.ask-pin-scroll'),im=document.querySelector('.ask-pin-board img');return im.offsetWidth>sc.clientWidth*1.5&&sc.scrollHeight>=im.offsetHeight;});
+// Le téléphone recentre la vue à l'image suivante après un zoom : on attend qu'il ait fini avant de faire défiler
+await b.page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
 await b.page.evaluate(()=>{const sc=document.querySelector('.ask-pin-scroll'),im=document.querySelector('.ask-pin-board img');sc.scrollLeft=im.offsetWidth*0.6-sc.clientWidth/2;sc.scrollTop=im.offsetHeight*0.5-sc.clientHeight/2;});
 const box2=await b.page.locator('.ask-pin-board img').boundingBox();
 await b.page.mouse.click(box2.x+box2.width*0.6,box2.y+box2.height*0.5);// 0.1 de distance : dans le dégradé
@@ -152,7 +154,7 @@ const pinRes=await h.page.evaluate(()=>({a:sim.results.Alpha.points,b:sim.result
 check(pinRes.a===4,'pin centre gets full points: '+pinRes.a);
 check(pinRes.b>0&&pinRes.b<4,'pin in gradient gets partial points: '+pinRes.b);
 check(await h.page.isVisible('.pin-outer')&&await h.page.locator('.team-pin').count()===2,'host shows gradient circle and team pins');
-await h.page.screenshot({path:'shots9/8-pin.png'});
+await h.page.screenshot({path:SHOTS+'/8-pin.png'});
 await h.page.evaluate(()=>goToNextQuestion());
 
 // ---------- 8. Texte progressif
@@ -198,7 +200,7 @@ await pv2.evaluate(()=>beginCustomRound());
 check(await waitFor(()=>pv2.evaluate(()=>sim&&sim.closed),15000),'fake teams answer automatically');
 await pv2.evaluate(()=>revealSim());
 check(await pv2.evaluate(()=>Object.keys(sim.results).length===teams.length),'fake answers scored');
-await pv2.screenshot({path:'shots9/9-preview.png'});
+await pv2.screenshot({path:SHOTS+'/9-preview.png'});
 check(await pv2.evaluate(()=>localStorage.getItem('qpa_saved_game')===null),'preview never saves a game');
 
 // ---------- 11. Retour au quiz de base

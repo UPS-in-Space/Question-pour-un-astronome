@@ -15,7 +15,7 @@ const fflate = require('../vendor/fflate.min.js');
 
 const ctx = { window: {}, fflate, console, Blob: global.Blob, TextEncoder, TextDecoder };
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'quiz-format.js'), 'utf8'), ctx);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js/quiz-format.js'), 'utf8'), ctx);
 const QF = ctx.window.QuizFormat;
 
 // --- Aides de saisie

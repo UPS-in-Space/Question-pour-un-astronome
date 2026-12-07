@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Installation - Questions pour un Astronome</title>
-    <link rel="icon" type="image/png" href="logo.png">
-    <link href="vendor/fonts/fonts.css?v=2026.12.07-0144" rel="stylesheet">
-    <link rel="stylesheet" href="theme.css?v=2026.12.07-0144">
+    <link rel="icon" type="image/png" href="assets/logo.png">
+    <link href="vendor/fonts/fonts.css?v=2026.12.07-0801" rel="stylesheet">
+    <link rel="stylesheet" href="css/theme.css?v=2026.12.07-0801">
     <style>
         body { margin: 0; background: var(--navy, #191631); color: var(--white, #fff); font-family: var(--font-body, sans-serif); line-height: 1.5; }
         .wrap { max-width: 820px; margin: 0 auto; padding: 24px 20px 60px; }
@@ -29,7 +29,7 @@
 </head>
 <body>
 <div class="wrap">
-    <img src="logo.png" alt="" style="height:60px">
+    <img src="assets/logo.png" alt="" style="height:60px">
     <h1>Vérification de l'installation</h1>
     <p class="muted">À ouvrir sur le serveur de l'association après chaque mise en ligne. Rien n'est modifié : la page vérifie seulement. Guide complet : <code>serveur/INSTALLATION.md</code>.</p>
     <p><button id="run" type="button">Relancer les vérifications</button></p>
@@ -41,12 +41,12 @@
     <h2>Banque de quiz (facultative)</h2>
     <ul class="checks" id="bank"></ul>
 </div>
-<script src="compat.js?v=2026.12.07-0144"></script>
-<script src="config/asso.js?v=2026.12.07-0144"></script>
-<script src="about.js?v=2026.12.07-0144"></script>
-<script src="vendor/peerjs.min.js?v=2026.12.07-0144"></script>
-<script src="turn-config.js?v=2026.12.07-0144"></script>
-<script src="common.js?v=2026.12.07-0144"></script>
+<script src="js/compat.js?v=2026.12.07-0801"></script>
+<script src="config/asso.js?v=2026.12.07-0801"></script>
+<script src="js/about.js?v=2026.12.07-0801"></script>
+<script src="vendor/peerjs.min.js?v=2026.12.07-0801"></script>
+<script src="config/turn-config.js?v=2026.12.07-0801"></script>
+<script src="js/common.js?v=2026.12.07-0801"></script>
 <script>
 'use strict';
 // state : ok · ko (bloquant) · warn (à corriger, pas bloquant) · na (sans objet) · wait
@@ -77,7 +77,7 @@ async function checkSite() {
         item('site', 'Logo de l\'association', r && r.ok ? 'ok' : 'warn', r && r.ok ? cfg.association.logo : `Fichier ${cfg.association.logo} introuvable (le jeu le masque proprement).`);
     }
     // Types des fichiers servis
-    const types = [['common.js', /javascript/], ['theme.css', /css/], ['quizzes/index.json', /json/], ['manifest.webmanifest', /manifest\+json|json/]];
+    const types = [['js/common.js', /javascript/], ['css/theme.css', /css/], ['quizzes/index.json', /json/], ['manifest.webmanifest', /manifest\+json|json/]];
     const bad = [];
     for (const [f, re] of types) {
         const r = await head(f);

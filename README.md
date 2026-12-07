@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="logo.png" alt="Questions pour un Astronome" width="220">
+  <img src="assets/logo.png" alt="Questions pour un Astronome" width="220">
 </p>
 
 <h1 align="center">Questions pour un Astronome</h1>
@@ -77,7 +77,7 @@ Aucune application, aucun compte : les téléphones rejoignent la partie avec un
 - **Une question ratée ou mal formulée ?** **Passer la question** (deux appuis, écran ou télécommande) : aucun point, rien dans les statistiques.
 - **Fin de partie :** depuis le podium, **Rejouer** (mêmes équipes, scores à zéro), **Nouvelle partie** (les téléphones rejoignent à nouveau) ou **Accueil** (changer de quiz), sans recharger la page.
 
-> 📄 Un mémo d'une page à imprimer pour l'animateur : [MEMO-ANIMATEUR.md](MEMO-ANIMATEUR.md).
+> 📄 Un mémo d'une page à imprimer pour l'animateur : [docs/MEMO-ANIMATEUR.md](docs/MEMO-ANIMATEUR.md).
 
 **Raccourcis clavier de l'écran de jeu**
 
@@ -141,7 +141,7 @@ Et la **manche mixte**, qui mélange librement tous ces types (sauf « À la car
 
 L'éditeur sait aussi importer des questions depuis d'autres quiz et imprimer le quiz, avec ou sans les réponses.
 
-> 📄 Le format du fichier `.quiz.zip` est décrit dans [FORMAT-QUIZ.md](FORMAT-QUIZ.md).
+> 📄 Le format du fichier `.quiz.zip` est décrit dans [docs/FORMAT-QUIZ.md](docs/FORMAT-QUIZ.md).
 
 ---
 
@@ -170,7 +170,7 @@ window.QPA_CONFIG = {
 | **Signer ma version** | `adaptedBy` et `sourceUrl` dans `config/asso.js` : ils apparaissent dans l'encart « À propos ». |
 | **Ajouter une mascotte** | Déposer `assets/mascotte.png` (affichée en bas à droite de l'écran de jeu). |
 | **Mettre le thème du club** | `theme` dans `config/asso.js` : palette complète, image de fond, police des titres (exemple commenté dans le fichier). |
-| **Changer le quiz de base** | Modifier [questions.js](questions.js) : une ligne par question (`q` question, `a` réponse, `d` anecdote, `pts` points). Ou, plus simple : créer un quiz dans l'éditeur. |
+| **Changer le quiz de base** | Modifier [js/questions.js](js/questions.js) : une ligne par question (`q` question, `a` réponse, `d` anecdote, `pts` points). Ou, plus simple : créer un quiz dans l'éditeur. |
 | **Proposer des quiz en un clic sur l'accueil** | Déposer les `.quiz.zip` dans [quizzes/](quizzes/), puis lancer `node outils/liste-quiz.js` (voir [quizzes/LISEZMOI.md](quizzes/LISEZMOI.md)). ⚠️ Ces quiz sont publics, réponses comprises. |
 | **Régler les valeurs par défaut** | Bouton **Paramètres** : les réglages sont mémorisés sur l'ordinateur. |
 | **Garder des quiz privés, avec des comptes** | La banque de quiz (facultative, PHP) : voir [serveur/INSTALLATION.md](serveur/INSTALLATION.md). |
@@ -228,7 +228,7 @@ Les téléphones se connectent directement à l'écran de jeu (WebRTC, via la bi
 - **Avant la soirée** : **Tester la connexion** (écran d'inscription des équipes) vérifie l'accès à Internet, au serveur de mise en relation et au relais TURN.
 - **Un téléphone n'arrive pas à se connecter ?** Il affiche un conseil adapté (pas de réseau, code du salon à vérifier, essayer la 4G…) et réessaie tout seul.
 - **En 4G ou sur un réseau restrictif** : il faut un **relais TURN**, qui fait transiter les données. Le jeu utilise [turnix.io](https://turnix.io) (offre gratuite limitée) ; [Metered](https://www.metered.ca/) reste possible.
-- **Configuration** : l'adresse du relais se règle dans [config/asso.js](config/asso.js) (`turnCredentialsUrl`) ou, à défaut, dans [turn-config.js](turn-config.js). Le guide pas à pas (Worker Cloudflare gratuit ou script PHP) est dans [turn-worker/README.md](turn-worker/README.md).
+- **Configuration** : l'adresse du relais se règle dans [config/asso.js](config/asso.js) (`turnCredentialsUrl`) ou, à défaut, dans [config/turn-config.js](config/turn-config.js). Le guide pas à pas (Worker Cloudflare gratuit ou script PHP) est dans [serveur/turn-worker/README.md](serveur/turn-worker/README.md).
 
 > ⚠️ **N'écrivez jamais d'identifiants TURN en clair dans le code** : le dépôt est public, n'importe qui pourrait épuiser votre quota.
 
@@ -239,33 +239,30 @@ Une partie consomme peu : les images restent sur l'écran principal, et les tél
 ## Fichiers du projet
 
 ```
-index.html / index.js / index.css     Écran de jeu
-buzzer.html / buzzer.js / buzzer.css  Téléphones des équipes
-master.html / master.js / master.css  Télécommande de l'animateur
-editor.html / editor.js / editor.css  Éditeur de quiz
-config/asso.js                        Personnalisation : association, logo, couleur, relais
-about.js, compat.js                   Encart « À propos », vérification du navigateur
-custom-game.js                        Déroulement des quiz personnalisés
-quiz-format.js                        Lecture, écriture et vérification des .quiz.zip
-network.js, common.js, teams.js       Connexions entre appareils et équipes
-settings-ui.js, sounds.js, extras.js  Paramètres, effets sonores, options de jeu
-host-tools.js, game-extras.js         Outils de l'animateur ; paris, duel, historique, souvenirs, veille…
-editor-tools.js                       Éditeur : annuler, versions, recherche, CSV, modèles, nouveaux types…
-phone-prefs.js                        Réglages personnels des téléphones
-bank.js                               Banque de quiz (facultative)
-sw.js, manifest.webmanifest           Copie hors ligne, installation comme une application
-aide.html, installation.html          Aide dans le site ; vérification d'une installation
-presentation.html                     Page de présentation pour les autres clubs
-questions.js                          Questions du quiz de base
-theme.css                             Charte graphique commune
-turn-config.js                        Adresse du relais TURN
-assets/                               Logo de l'association, mascotte, décors
-quizzes/                              Quiz proposés sur l'accueil
-outils/                               maj-version.js, liste-quiz.js, quiz-prets.js (Node.js)
-turn-worker/                          Distribution sécurisée des identifiants TURN
-serveur/                              Installation serveur : banque.php, PeerJS, Docker, en-têtes
-tests/                                Tests de bout en bout (npm test)
-vendor/                               Bibliothèques et polices embarquées (aucun CDN)
+index.html, buzzer.html, master.html   Pages : écran de jeu, téléphones, télécommande
+editor.html                            Éditeur de quiz
+aide.html, installation.html           Aide dans le site ; vérification d'une installation
+presentation.html                      Page de présentation pour les autres clubs
+sw.js, manifest.webmanifest            Copie hors ligne, installation comme une application (restent à la racine)
+
+js/                                    Scripts du site
+  index.js, buzzer.js, master.js, editor.js   un par page
+  custom-game.js, quiz-format.js       quiz personnalisés : déroulement ; lecture et vérification des .quiz.zip
+  network.js, common.js, teams.js      connexions entre appareils, équipes
+  settings-ui.js, sounds.js, extras.js paramètres, effets sonores, options de jeu
+  host-tools.js, game-extras.js        outils de l'animateur ; paris, duel, historique, souvenirs, veille…
+  editor-tools.js                      éditeur : annuler, versions, recherche, CSV, modèles…
+  phone-prefs.js, bank.js              réglages des téléphones ; banque de quiz (facultative)
+  about.js, compat.js, questions.js    « À propos », vérification du navigateur, quiz de base
+css/                                   Feuilles de style (theme.css : charte commune)
+assets/                                Logos, icônes, décors
+config/                                Personnalisation : asso.js (association, logo, couleurs, banque…), turn-config.js (relais TURN)
+quizzes/                               Quiz proposés sur l'accueil
+docs/                                  Utilisation.txt, FORMAT-QUIZ.md, MEMO-ANIMATEUR.md, FICHE-RETOUR.md, todo.txt
+outils/                                maj-version.js, liste-quiz.js, quiz-prets.js (Node.js)
+serveur/                               Installation serveur : banque.php, PeerJS, Docker, en-têtes, turn-worker/ (relais TURN)
+tests/                                 Tests de bout en bout (npm test)
+vendor/                                Bibliothèques et polices embarquées (aucun CDN)
 ```
 
 Bibliothèques utilisées : [PeerJS](https://peerjs.com/) (connexions), [fflate](https://github.com/101arrowz/fflate) (fichiers zip), [qrcode](https://github.com/davidshimjs/qrcodejs) (QR code), [canvas-confetti](https://github.com/catdad/canvas-confetti) (podium).
@@ -314,12 +311,12 @@ La banque de quiz est testée avec un faux connecteur (`tests/mock-banque.js`).
 | Document | Contenu |
 |---|---|
 | [aide.html](aide.html) | L'aide dans le site (bouton « Aide » de l'accueil). |
-| [Utilisation.txt](Utilisation.txt) | Le mode d'emploi complet : chaque réglage, chaque type de question, chaque option. |
-| [FORMAT-QUIZ.md](FORMAT-QUIZ.md) | Le format des fichiers `.quiz.zip`, pour les outils et les curieux. |
-| [turn-worker/README.md](turn-worker/README.md) | Installer le relais TURN sans exposer ses identifiants, et suivre sa consommation. |
+| [docs/Utilisation.txt](docs/Utilisation.txt) | Le mode d'emploi complet : chaque réglage, chaque type de question, chaque option. |
+| [docs/FORMAT-QUIZ.md](docs/FORMAT-QUIZ.md) | Le format des fichiers `.quiz.zip`, pour les outils et les curieux. |
+| [serveur/turn-worker/README.md](serveur/turn-worker/README.md) | Installer le relais TURN sans exposer ses identifiants, et suivre sa consommation. |
 | [quizzes/LISEZMOI.md](quizzes/LISEZMOI.md) | Proposer des quiz sur l'accueil du jeu. |
-| [MEMO-ANIMATEUR.md](MEMO-ANIMATEUR.md) | Le mémo d'une page à imprimer pour l'animateur. |
-| [FICHE-RETOUR.md](FICHE-RETOUR.md) | La fiche à remplir après une soirée, pour améliorer le jeu. |
+| [docs/MEMO-ANIMATEUR.md](docs/MEMO-ANIMATEUR.md) | Le mémo d'une page à imprimer pour l'animateur. |
+| [docs/FICHE-RETOUR.md](docs/FICHE-RETOUR.md) | La fiche à remplir après une soirée, pour améliorer le jeu. |
 | [serveur/INSTALLATION.md](serveur/INSTALLATION.md) | Installer sur le serveur de l'association : HTTPS, TURN, banque, PeerJS, Docker, sauvegardes. |
 | [serveur/BANQUE-INTERFACE.md](serveur/BANQUE-INTERFACE.md) | L'interface commune des banques de quiz, pour écrire un autre connecteur. |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Signaler un bug, proposer des questions, modifier le code. |
@@ -328,7 +325,7 @@ La banque de quiz est testée avec un faux connecteur (`tests/mock-banque.js`).
 
 ## Feuille de route
 
-La liste complète et à jour est dans [todo.txt](todo.txt). Les grands chantiers :
+La liste complète et à jour est dans [docs/todo.txt](docs/todo.txt). Les grands chantiers :
 
 - **Mise en service** : installer le jeu, le relais TURN et la banque sur le serveur de l'association, puis les essais en conditions réelles.
 - **Banque** : connecteur Nextcloud ou WebDAV (même interface que `banque.php`).

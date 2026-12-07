@@ -1,5 +1,5 @@
-// teams.js
-const SPACE_EMOJIS = AVATARS;   // Liste commune (common.js) : les téléphones peuvent en choisir un
+// js/teams.js
+const SPACE_EMOJIS = AVATARS;   // Liste commune (js/common.js) : les téléphones peuvent en choisir un
 let availableEmojis = [...SPACE_EMOJIS];
 let teams = [];
 

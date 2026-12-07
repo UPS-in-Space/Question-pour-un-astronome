@@ -1,9 +1,9 @@
-/* index.css : écran public (vidéoprojecteur / TV), à charger après theme.css */
+/* css/index.css : écran public (vidéoprojecteur / TV), à charger après css/theme.css */
 
 body {
     display: flex;
     flex-direction: column;
-    height: 100vh; height: 100dvh;   /* L'écran tient toujours dans l'affichage (voir fitView dans index.js) */
+    height: 100vh; height: 100dvh;   /* L'écran tient toujours dans l'affichage (voir fitView dans js/index.js) */
     overflow: hidden;
     font-size: clamp(16px, 1.15vw, 22px);
 }
@@ -353,7 +353,7 @@ h3 { font-size: 1.6rem; }
 .p3-word { display: inline-block; white-space: nowrap; }
 .join-step { margin-top: 0.8rem; }
 
-/* --- Images des questions (champs « img » et « imgAnswer » de questions.js) --- */
+/* --- Images des questions (champs « img » et « imgAnswer » de js/questions.js) --- */
 .q-img {
     display: block; margin: 0 auto 1.6rem;
     max-width: 100%; max-height: 38vh; width: auto; height: auto;
@@ -695,7 +695,7 @@ body.practice { padding-top: 2.6rem; }
 .rafale-list .tf-true { color: var(--ok); } .rafale-list .tf-false { color: var(--ko); }
 .rafale-list em { color: var(--muted); font-style: normal; min-width: 3em; text-align: right; }
 
-/* ---------- game-extras.js : paris, duel, attente, remontée du classement, souvenirs, historique, veille */
+/* ---------- js/game-extras.js : paris, duel, attente, remontée du classement, souvenirs, historique, veille */
 .bet-banner, .duel-banner { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 40; background: var(--surface, #24204a); border: 2px solid var(--sun, #FFDE3B); border-radius: 999px; padding: 8px 20px; font-size: 1.1rem; display: flex; align-items: center; gap: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.35); }
 .duel-banner { top: auto; bottom: 14px; border-color: #ff6b6b; }
 .duel-banner span { color: var(--muted, #A3A2C4); font-size: 0.9em; }

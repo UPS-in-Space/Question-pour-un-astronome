@@ -6,7 +6,7 @@
 #
 # Adaptez la ligne Content-Security-Policy :
 #   - connect-src : ajoutez l'adresse qui fournit les identifiants TURN (turnCredentialsUrl dans
-#     config/asso.js, ou turn-config.js) et votre serveur PeerJS si vous en avez un (peerServer).
+#     config/asso.js, ou config/turn-config.js) et votre serveur PeerJS si vous en avez un (peerServer).
 #   - Vérifiez ensuite le jeu de bout en bout (écran, téléphone en 4G, télécommande, éditeur) :
 #     un domaine oublié bloque la connexion des téléphones. La console du navigateur (F12)
 #     affiche alors une erreur « Content-Security-Policy ».
@@ -20,7 +20,7 @@ RewriteCond %{HTTP:X-Forwarded-Proto} !=https
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
 # Dossiers internes du dépôt : jamais servis (scripts serveur, tests, outils)
-RewriteRule ^(serveur|turn-worker|tests|outils|\.github)(/|$) - [F,L]
+RewriteRule ^(serveur|tests|outils|\.github)(/|$) - [F,L]
 
 <IfModule mod_headers.c>
     # Le navigateur retient qu'il faut passer en HTTPS (1 an). Ne l'activez qu'une fois HTTPS bien en place.

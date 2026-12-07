@@ -16,11 +16,11 @@ Fonctionnement du jeu :
 - Les questions sont choisies aléatoirement de manière à avoir idéalement 1/3 de faciles, 1/3 de moyennes et 1/3 de difficiles
   Si ce n'est pas possible le jeu pioches d'autres questions aléatoirement pour combler. 
 - Les questions simples rapportent 1pts, les moyennes 2pts et les difficiles 3pts
-- Pour ajouter ou modifier des questions il faut modifier le fichier questions.js (ajouter des questions impacte directement le jeu)
+- Pour ajouter ou modifier des questions il faut modifier le fichier js/questions.js (ajouter des questions impacte directement le jeu)
 
 Images dans les questions (facultatif) :
 - Déposer l'image dans un dossier du site, par exemple images/ (format .jpg, .png ou .webp, idéalement moins de 500 Ko).
-- Ajouter le champ img à la question dans questions.js (image affichée avec la question), et/ou imgAnswer (image affichée avec la réponse) :
+- Ajouter le champ img à la question dans js/questions.js (image affichée avec la question), et/ou imgAnswer (image affichée avec la réponse) :
     { q: "Quel est cet objet ?", a: "La galaxie d'Andromède", d: "...", pts: 2, img: "images/m31.jpg" },
     { q: "...", a: "Saturne", pts: 1, imgAnswer: "images/saturne.jpg" },
 - Valable dans les trois manches. La télécommande affiche aussi l'image de la question.
@@ -86,11 +86,11 @@ Animateur :
   « Rejouer » : mêmes équipes, scores remis à zéro, retour à l'inscription ; les téléphones restent connectés.
   « Nouvelle partie » : les téléphones reviennent à l'écran de connexion (même code de salon) pour de nouvelles équipes.
   « Accueil » : retour à l'accueil pour choisir un autre quiz, les équipes restent connectées.
-- Un mémo d'une page à imprimer : MEMO-ANIMATEUR.md. Après la soirée : FICHE-RETOUR.md.
+- Un mémo d'une page à imprimer : docs/MEMO-ANIMATEUR.md. Après la soirée : docs/FICHE-RETOUR.md.
 
 
 Réseau et connexion :
-- Serveurs TURN : adresse à indiquer dans config/asso.js (turnCredentialsUrl) ou turn-config.js (voir turn-worker/README.md).
+- Serveurs TURN : adresse à indiquer dans config/asso.js (turnCredentialsUrl) ou config/turn-config.js (voir serveur/turn-worker/README.md).
   Aucun identifiant ne doit être écrit en clair dans le code.
 - Tester la connexion : lien sous le QR code de l'écran d'inscription. Vérifie Internet, le serveur de mise en relation,
   les identifiants TURN et les relais, en quelques secondes. Compléter en faisant rejoindre un téléphone en 4G (Wi-Fi coupé).
@@ -114,7 +114,7 @@ Réseau et connexion :
 - Vibrations (Android) : buzz, buzzer ouvert, question sur le téléphone, tour de choisir le thème, podium. Pas de vibration sur iPhone.
 
 Charte graphique :
-- Couleurs et boutons communs dans theme.css (marine #191631, ardoise #585C89, encre #0F0D1D, crème #FAF0C9, blanc).
+- Couleurs et boutons communs dans css/theme.css (marine #191631, ardoise #585C89, encre #0F0D1D, crème #FAF0C9, blanc).
 - Personnalisation de l'association : config/asso.js (nom, logo, site web, couleur d'accent, « Version adaptée par »,
   adresse du code source, relais TURN, serveur PeerJS). Fichier commenté, à modifier puis node outils/maj-version.js.
 - Logo de l'association (association.logo dans config/asso.js, par défaut assets/ups-in-space.png) : en haut à droite de
@@ -129,7 +129,7 @@ Charte graphique :
   QCM rapide, Vrai ou faux, Estimation, Placer sur l'image (grille ou épingle), Remettre dans l'ordre, Associer,
   Réponse libre, Image qui se dévoile, Intrus, Ligne du temps, Vrai/faux en rafale, Manche mixte.
 - Pour commencer : « Partir de zéro », « Ouvrir un .zip » (modifier un quiz déjà exporté, ou glisser le .zip sur la page),
-  ou « Importer le quiz de base » (les 3 manches et toutes les questions de questions.js).
+  ou « Importer le quiz de base » (les 3 manches et toutes les questions de js/questions.js).
 - Chaque question : texte (**gras**, *italique*), réponse, anecdote, difficulté (1 à 3, sert au tirage équilibré),
   points libres facultatifs (remplacent la difficulté pour le score), image de la question et image de la réponse.
 - Placer sur l'image :
@@ -149,7 +149,7 @@ Charte graphique :
 - « Vérifier » liste les erreurs (question vide, pas de bonne réponse, image manquante…) ; cliquer une ligne y emmène.
 - « Exporter le .zip » télécharge le quiz (quiz.json + images). C'est ce fichier qu'il faut garder et partager.
 - Le brouillon est enregistré automatiquement dans le navigateur, mais seulement sur cet ordinateur : penser à exporter.
-- Détail technique du format : FORMAT-QUIZ.md.
+- Détail technique du format : docs/FORMAT-QUIZ.md.
 - « Tester le quiz » (en haut) ou « Tester cette manche » (dans une manche) : ouvre le jeu dans un nouvel onglet
   en mode aperçu (comme l'entraînement : équipes fictives, rien n'est sauvegardé). Les équipes fictives répondent seules
   aux QCM / vrai-faux / estimations / images ; touches 1 à 9 pour leurs buzz. L'aperçu lit le brouillon : il faut
@@ -265,7 +265,7 @@ Consommation du relais TURN (turnix.io) :
 - Paramètres > « Relais TURN » : nombre d'appareils passés par le relais et volume échangé pendant la partie.
 - Conseil affiché à l'inscription : les téléphones sur le Wi-Fi de la salle se connectent en direct (rien de consommé).
 - Les images d'épingle / grille ne sont envoyées qu'une fois par téléphone ; les messages répétés ne sont pas renvoyés ;
-  les téléphones sont interrogés moins souvent entre les questions. Détails : turn-worker/README.md.
+  les téléphones sont interrogés moins souvent entre les questions. Détails : serveur/turn-worker/README.md.
 
 Animateur, outils en plus :
 - Minuteur en direct : +10 s / -10 s (touches + et -, ou boutons de la télécommande).

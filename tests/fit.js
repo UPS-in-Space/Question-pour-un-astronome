@@ -21,7 +21,7 @@ for(const [W,H] of [[1732,954],[1280,720]]){
  await shot('teams');
  await page.evaluate(()=>goToRules());await shot('rules-base');
  await page.evaluate(()=>{startPhase1();});await sleep(300);
- await page.evaluate(()=>{const q=QUESTIONS.phase1[currentQuestionIndex];q.img='logo.png';q.imgAnswer='logo.png';q.d='Une anecdote assez longue pour prendre de la place sur l\'écran, avec plusieurs lignes de texte qui expliquent la réponse en détail. '.repeat(3);renderGeneralPhase('Qualifications',QUESTIONS.phase1,'startPhase2Categories');});
+ await page.evaluate(()=>{const q=QUESTIONS.phase1[currentQuestionIndex];q.img='assets/logo.png';q.imgAnswer='assets/logo.png';q.d='Une anecdote assez longue pour prendre de la place sur l\'écran, avec plusieurs lignes de texte qui expliquent la réponse en détail. '.repeat(3);renderGeneralPhase('Qualifications',QUESTIONS.phase1,'startPhase2Categories');});
  await shot('p1-question-img');
  await page.evaluate(()=>revealAnswer());await sleep(800);await shot('p1-answer-img');
  await page.evaluate(()=>{currentQuestionIndex=999;startPhase2Categories();});await shot('p2-cat');

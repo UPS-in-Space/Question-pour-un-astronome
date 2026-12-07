@@ -1,9 +1,9 @@
-// game-extras.js : fonctions de jeu en plus sur l'écran principal
+// js/game-extras.js : fonctions de jeu en plus sur l'écran principal
 // Paris, duel, version enfants, musique d'ambiance, remontée du classement entre deux manches, écran d'attente,
 // diplômes et carte souvenir, historique des parties et tournoi, questions déjà jouées, écran de veille,
 // journal d'erreurs, données consommées (télécommande), aide des raccourcis.
 // ---------------------------------------------------------------------------
-// Chargé après host-tools.js. Tout reste sur cet ordinateur (localStorage) : aucun serveur n'est nécessaire.
+// Chargé après js/host-tools.js. Tout reste sur cet ordinateur (localStorage) : aucun serveur n'est nécessaire.
 // ---------------------------------------------------------------------------
 'use strict';
 
@@ -469,7 +469,7 @@ async function downloadSouvenir() {
     g.fillStyle = col('--navy', '#191631'); g.fillRect(0, 0, W, H);
     // Étoiles
     for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(250,240,201,${Math.random() * 0.7 + 0.1})`; g.beginPath(); g.arc(Math.random() * W, Math.random() * H, Math.random() * 2.2, 0, 7); g.fill(); }
-    const [logo, asso] = await Promise.all([loadImg('logo.png'), loadImg(window.QPA && QPA.config.association.logo)]);
+    const [logo, asso] = await Promise.all([loadImg('assets/logo.png'), loadImg(window.QPA && QPA.config.association.logo)]);
     if (logo) g.drawImage(logo, 60, 50, 260, 260 * logo.height / logo.width);
     if (asso) g.drawImage(asso, W - 60 - 160 * asso.width / asso.height, 60, 160 * asso.width / asso.height, 160);
     const font = (size, w = '700') => `${w} ${size}px ${col('--font-title', 'sans-serif').includes('Chau') ? '"Chau Philomene One", sans-serif' : col('--font-title', 'sans-serif')}`;
@@ -500,7 +500,7 @@ function printDiplomas() {
     const pages = ranks.map(r => {
         const t = getTeam(r.name);
         return `<section class="dip">
-            <img class="logo" src="logo.png" alt="">${asso.logo ? `<img class="asso" src="${escapeHtml(asso.logo)}" alt="" onerror="this.remove()">` : ''}
+            <img class="logo" src="assets/logo.png" alt="">${asso.logo ? `<img class="asso" src="${escapeHtml(asso.logo)}" alt="" onerror="this.remove()">` : ''}
             <p class="kicker">Diplôme</p>
             <h1>${t ? t.emoji + ' ' : ''}${escapeHtml(r.name)}</h1>
             <p class="rank">${r.rank === 1 ? '1<sup>er</sup>' : r.rank + '<sup>e</sup>'} sur ${ranks.length} · ${ptsLabel(r.score)}</p>
@@ -539,7 +539,7 @@ function showScreensaver() {
     el.id = 'screensaver';
     el.className = 'screensaver';
     const stars = Array.from({ length: 90 }, () => `<i style="left:${Math.random() * 100}%;top:${Math.random() * 100}%;--d:${(Math.random() * 4 + 2).toFixed(1)}s;--s:${(Math.random() * 3 + 1).toFixed(1)}px"></i>`).join('');
-    el.innerHTML = `<div class="ss-stars">${stars}</div><div class="ss-box"><img src="logo.png" alt=""><h1>${escapeHtml(customGame ? customGame.quiz.meta.title : 'Questions pour un Astronome')}</h1>
+    el.innerHTML = `<div class="ss-stars">${stars}</div><div class="ss-box"><img src="assets/logo.png" alt=""><h1>${escapeHtml(customGame ? customGame.quiz.meta.title : 'Questions pour un Astronome')}</h1>
         <div id="ss-qr" class="ss-qr"></div><p>${roomCode ? 'Scannez pour jouer' : 'Touchez pour commencer'}</p></div>`;
     document.body.appendChild(el);
     if (roomCode && typeof QRCode !== 'undefined') new QRCode(document.getElementById('ss-qr'), { text: joinUrl(), width: 260, height: 260, colorDark: '#191631', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });

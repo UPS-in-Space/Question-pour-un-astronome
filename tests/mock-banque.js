@@ -1,5 +1,5 @@
 // Faux connecteur de banque pour les tests : mêmes réponses que serveur/banque.php (serveur/BANQUE-INTERFACE.md),
-// en mémoire. Sert à tester bank.js (éditeur et écran de jeu) sans PHP.
+// en mémoire. Sert à tester js/bank.js (éditeur et écran de jeu) sans PHP.
 const fflate = require('fflate');
 const crypto = require('crypto');
 

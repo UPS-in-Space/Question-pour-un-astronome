@@ -1,11 +1,11 @@
-// quiz-format.js
+// js/quiz-format.js
 // ---------------------------------------------------------------------------
 // Format de fichier des quiz personnalisés (.quiz.zip) : modèle, valeurs par
 // défaut, validation, lecture / écriture du zip, mise en forme du texte.
 // Partagé entre l'éditeur (editor.html) et, plus tard, le jeu lui-même.
 //
 // Un .quiz.zip contient :
-//   quiz.json          la description du quiz (voir FORMAT-QUIZ.md)
+//   quiz.json          la description du quiz (voir docs/FORMAT-QUIZ.md)
 //   images/…           les images affichées sur l'écran principal
 //   phone/…            les images allégées envoyées aux téléphones (épingle)
 //
@@ -825,7 +825,7 @@
     }
 
     // ------------------------------------------------------- import de la banque de base
-    // Convertit window.QUESTION_BANK (questions.js) en quiz au nouveau format
+    // Convertit window.QUESTION_BANK (js/questions.js) en quiz au nouveau format
     function fromQuestionBank(bank) {
         const quiz = newQuiz();
         quiz.meta.title = 'Questions pour un Astronome';

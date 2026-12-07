@@ -4,7 +4,7 @@ TODO - Questions pour un Astronome
 Mode d'emploi
 - Versions : [v1.0] fait partie de la version finale (voir section 0) · [v1.1] amélioration qui suit la v1.0 · [Idées] sans engagement
 - Parties concernées : [index] écran principal · [buzzer] téléphones · [master] télécommande · [editor] éditeur · [tous] tout le site
-- Un point = une ligne. Quand un point est fait : le supprimer et mettre à jour Utilisation.txt et aide.html (et FORMAT-QUIZ.md si le format du quiz change).
+- Un point = une ligne. Quand un point est fait : le supprimer et mettre à jour docs/Utilisation.txt et aide.html (et docs/FORMAT-QUIZ.md si le format du quiz change).
 - Le code de la v1.1 est écrit et testé (tests/test16.js à test19.js) : ce qui reste ci-dessous se fait surtout sur le terrain
   (serveur, appareils, soirée) ou demande une décision.
 
@@ -18,7 +18,7 @@ Critères de sortie (tous nécessaires)
 - Tests en conditions réelles faits sur la liste d'appareils de référence (section 2).
 - Jeu installé sur le serveur de l'association, en HTTPS, avec le relais TURN (section 3, étapes 1 et 2).
 - Tests automatiques tous au vert (dossier tests/, commande `npm test`, et GitHub Actions).
-- README, Utilisation.txt, aide.html et FORMAT-QUIZ.md à jour.
+- README, docs/Utilisation.txt, aide.html et docs/FORMAT-QUIZ.md à jour.
 - Au moins une vraie soirée jouée sans incident bloquant, avec sa fiche de retour (section 11).
 
 Ordre des chantiers (un point en bloque un autre)
@@ -58,7 +58,7 @@ notre propre serveur de connexion, le dossier de quiz publics et la banque de qu
 - [v1.1] Déposer serveur/redirection-github-pages/index.html (et 404.html) sur l'ancien site GitHub Pages, avec la nouvelle adresse.
 
 Étape 2 - Connexions (TURN et serveur PeerJS)
-- [v1.0] Installer turn-worker/turn-credentials.php avec son fichier de secrets HORS du dossier public (turn-worker/README.md, section 3c). Jamais testé : PHP absent du poste de dev.
+- [v1.0] Installer serveur/turn-worker/turn-credentials.php avec son fichier de secrets HORS du dossier public (serveur/turn-worker/README.md, section 3c). Jamais testé : PHP absent du poste de dev.
 - [v1.0] Mettre l'adresse du script dans config/asso.js (turnCredentialsUrl), puis installation.html et une vraie partie avec des téléphones en 4G.
 - [v1.1] Si l'hébergement accepte Node.js : installer serveur/peerserver (écrit, jamais lancé) et le déclarer dans config/asso.js (peerServer).
 - [Idées] Si le serveur est un VPS : serveur/docker (site, banque, PeerJS, HTTPS, coturn en option) ; écrit d'après la documentation, jamais lancé.
@@ -74,7 +74,7 @@ notre propre serveur de connexion, le dossier de quiz publics et la banque de qu
 
 Étape 4 - Entretien (serveur/INSTALLATION.md, sections Sauvegardes et Entretien)
 - [v1.1] Mettre en place la sauvegarde régulière (quizzes/, dossier de la banque, config/asso.js, secrets TURN).
-- [v1.1] Suivre la consommation TURN chaque mois (turn-worker/README.md, section « Consommation »).
+- [v1.1] Suivre la consommation TURN chaque mois (serveur/turn-worker/README.md, section « Consommation »).
 - [Idées] Mentions légales et données personnelles sur le site de l'association.
 
 
@@ -91,8 +91,8 @@ L'interface commune de banque est définie (serveur/BANQUE-INTERFACE.md) ; conne
 
 5. Technique
 ------------
-- [v1.0] Passage à turnix.io : mettre turn-worker/worker.js dans le Worker Cloudflare, ajouter le secret TURNIX_TOKEN
-  (turn-worker/README.md, section 3a), vérifier avec installation.html et un téléphone en 4G, puis supprimer l'identifiant Metered.
+- [v1.0] Passage à turnix.io : mettre serveur/turn-worker/worker.js dans le Worker Cloudflare, ajouter le secret TURNIX_TOKEN
+  (serveur/turn-worker/README.md, section 3a), vérifier avec installation.html et un téléphone en 4G, puis supprimer l'identifiant Metered.
 - [Idées] Soirées en extérieur sans Internet : la copie hors ligne charge les pages, mais la mise en relation des téléphones (PeerJS) demande Internet ;
   un serveur PeerJS sur un ordinateur du point d'accès local serait à étudier.
 - [v1.1] Vérifier que GitHub Actions passe au vert (premier envoi du workflow .github/workflows/tests.yml).
@@ -114,8 +114,8 @@ L'interface commune de banque est définie (serveur/BANQUE-INTERFACE.md) ; conne
 
 11. Association et diffusion
 ----------------------------
-- [v1.0] Remplir FICHE-RETOUR.md après la soirée de validation (et après chaque soirée) : sert à valider la v1.0 et à choisir le contenu de la suite.
+- [v1.0] Remplir docs/FICHE-RETOUR.md après la soirée de validation (et après chaque soirée) : sert à valider la v1.0 et à choisir le contenu de la suite.
 - [v1.0] Sortie de la version : numéro 1.0.0 (node outils/maj-version.js 1.0.0) et « release » GitHub avec le .zip du site.
-- [v1.0] Relecture de questions.js par un membre de l'asso : vérifier la date de lancement de MMX (question « Missions Modernes ») et les ordres de grandeur.
+- [v1.0] Relecture de js/questions.js par un membre de l'asso : vérifier la date de lancement de MMX (question « Missions Modernes ») et les ordres de grandeur.
 - [v1.1] Relire les quiz prêts à jouer (outils/quiz-prets.js) : faits, dates, orthographe.
 - [Idées] Diffuser presentation.html auprès des autres clubs d'astronomie (lien depuis le site de l'association).

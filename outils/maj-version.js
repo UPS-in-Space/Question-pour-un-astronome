@@ -2,8 +2,8 @@
 // ---------------------------------------------------------------------------
 // À lancer avant chaque mise en ligne :   node outils/maj-version.js
 //
-// 1. Donne un nouveau numéro à APP_VERSION (common.js), ex. 2026.12.06-1430
-// 2. Ajoute ce numéro aux fichiers CSS / JS des pages (.html) : « index.js?v=2026.12.06-1430 »
+// 1. Donne un nouveau numéro à APP_VERSION (js/common.js), ex. 2026.12.06-1430
+// 2. Ajoute ce numéro aux fichiers CSS / JS des pages (.html) : « js/index.js?v=2026.12.06-1430 »
 //
 // Effet : les navigateurs ne peuvent plus garder une ancienne copie en cache, et les téléphones
 // ou la télécommande restés ouverts se rechargent tout seuls en se connectant à l'écran de jeu.
@@ -19,11 +19,11 @@ const version = process.argv[2] ||
     `${now.getFullYear()}.${pad(now.getMonth() + 1)}.${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
 if (!/^[\w.-]+$/.test(version)) { console.error('Numéro de version invalide :', version); process.exit(1); }
 
-// 1. common.js
-const commonPath = path.join(root, 'common.js');
+// 1. js/common.js
+const commonPath = path.join(root, 'js/common.js');
 const common = fs.readFileSync(commonPath, 'utf8');
 const updated = common.replace(/const APP_VERSION = '[^']*';/, `const APP_VERSION = '${version}';`);
-if (updated === common && !common.includes(`'${version}'`)) { console.error('APP_VERSION introuvable dans common.js'); process.exit(1); }
+if (updated === common && !common.includes(`'${version}'`)) { console.error('APP_VERSION introuvable dans js/common.js'); process.exit(1); }
 fs.writeFileSync(commonPath, updated);
 
 // 2. Pages HTML : fichiers locaux .js / .css
@@ -37,4 +37,4 @@ fs.readdirSync(root).filter(f => f.endsWith('.html')).forEach(file => {
     });
     fs.writeFileSync(p, out);
 });
-console.log(`Version ${version} : common.js et ${count} fichier(s) référencé(s) dans les pages mis à jour.`);
+console.log(`Version ${version} : js/common.js et ${count} fichier(s) référencé(s) dans les pages mis à jour.`);

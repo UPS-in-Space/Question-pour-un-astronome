@@ -33,8 +33,8 @@ window.QPA_CONFIG = {
     // },
     theme: null,
 
-    // Relais TURN : adresse qui renvoie les identifiants (voir turn-worker/README.md).
-    // '' = celle de turn-config.js
+    // Relais TURN : adresse qui renvoie les identifiants (voir serveur/turn-worker/README.md).
+    // '' = celle de config/turn-config.js
     turnCredentialsUrl: '',
 
     // Serveur de connexion PeerJS. null = serveur public gratuit de PeerJS.

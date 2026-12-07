@@ -1,8 +1,8 @@
-// host-tools.js : outils de l'animateur sur l'écran de jeu (minuteur ±10 s, renommer une équipe,
+// js/host-tools.js : outils de l'animateur sur l'écran de jeu (minuteur ±10 s, renommer une équipe,
 // équipes sans téléphone, points négatifs, aperçu de la question suivante, ordre des manches,
 // télécommande en lecture seule, sauvegarde de la partie dans un fichier)
 // ---------------------------------------------------------------------------
-// Chargé après index.js. Tout fonctionne sans serveur : rien n'est envoyé ailleurs qu'aux appareils de la partie.
+// Chargé après js/index.js. Tout fonctionne sans serveur : rien n'est envoyé ailleurs qu'aux appareils de la partie.
 // ---------------------------------------------------------------------------
 'use strict';
 

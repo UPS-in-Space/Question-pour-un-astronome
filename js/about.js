@@ -1,4 +1,4 @@
-// about.js : réglages de l'association (config/asso.js), logo de l'association et encart « À propos »
+// js/about.js : réglages de l'association (config/asso.js), logo de l'association et encart « À propos »
 // ---------------------------------------------------------------------------
 // Chargé par toutes les pages, juste après config/asso.js. Expose window.QPA :
 //   QPA.config        configuration complète (valeurs par défaut + config/asso.js)

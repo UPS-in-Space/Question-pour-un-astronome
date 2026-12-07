@@ -1,8 +1,8 @@
 # Serveurs TURN : configuration sécurisée
 
 Le jeu ne contient aucun identifiant TURN en clair. Il récupère les serveurs au
-lancement depuis l'adresse indiquée dans [`../config/asso.js`](../config/asso.js) (`turnCredentialsUrl`),
-ou, si elle est vide, dans [`../turn-config.js`](../turn-config.js) (`TURN_CREDENTIALS_URL`).
+lancement depuis l'adresse indiquée dans [`../config/asso.js`](../../config/asso.js) (`turnCredentialsUrl`),
+ou, si elle est vide, dans [`config/turn-config.js`](../../config/turn-config.js) (`TURN_CREDENTIALS_URL`).
 Les deux fichiers sont publics : on n'y met qu'une **adresse**, jamais une clé.
 
 Cette adresse est celle d'un petit relais (Worker Cloudflare ou script PHP) qui garde la clé
@@ -17,7 +17,7 @@ Pour vérifier le tout : `installation.html`, ou écran de jeu → **Démarrer**
 
 1. Se connecter sur https://turnix.io → tableau de bord → **API** → créer un jeton.
 2. Le garder de côté : il ne va **que** dans les secrets du Worker ou dans le fichier de secrets PHP.
-   Jamais dans le dépôt, `turn-config.js` ou `config/asso.js`.
+   Jamais dans le dépôt, `config/turn-config.js` ou `config/asso.js`.
 
 turnix.io refuse les appels venant directement d'un navigateur : un relais (3a ou 3c) est obligatoire.
 
@@ -37,7 +37,7 @@ Le jeton reste chez Cloudflare, jamais dans le dépôt.
    - `TURN_TTL` (Text, facultatif) : durée de vie des identifiants en secondes (défaut 21600 = 6 h,
      plus longue qu'une soirée : une connexion ouverte garde ses identifiants jusqu'au bout)
 4. Copier l'URL du Worker (`https://astro-turn.<compte>.workers.dev`) dans
-   `turnCredentialsUrl` de `config/asso.js` (ou `TURN_CREDENTIALS_URL` de `turn-config.js`), puis publier le site.
+   `turnCredentialsUrl` de `config/asso.js` (ou `TURN_CREDENTIALS_URL` de `config/turn-config.js`), puis publier le site.
    Si l'adresse du Worker ne change pas, il n'y a rien à republier.
 
 Vérification : ouvrir l'URL du Worker directement dans le navigateur doit répondre
@@ -60,7 +60,7 @@ Même principe que le Worker, avec [`turn-credentials.php`](turn-credentials.php
    script) avec `turnix_token` et l'adresse du site du jeu (`allowed_origins`).
 3. Indiquer son chemin dans le script (`$secretsFile`) ou dans la variable d'environnement
    `QPA_TURN_SECRETS`.
-4. Mettre l'adresse du script dans `turnCredentialsUrl` de `config/asso.js` (ou `TURN_CREDENTIALS_URL` de `turn-config.js`).
+4. Mettre l'adresse du script dans `turnCredentialsUrl` de `config/asso.js` (ou `TURN_CREDENTIALS_URL` de `config/turn-config.js`).
 
 Vérification : ouvrir l'adresse du script dans le navigateur doit répondre `Forbidden`.
 La réponse du fournisseur est gardée 5 minutes en cache sur le serveur.
@@ -69,7 +69,7 @@ Script jamais exécuté sur un vrai serveur (pas de PHP sur le poste de dévelop
 
 ## 3b. Option rapide (sans relais, Metered seulement)
 
-Avec Metered, on peut mettre directement dans `turn-config.js` :
+Avec Metered, on peut mettre directement dans `config/turn-config.js` :
 
 ```js
 const TURN_CREDENTIALS_URL = "https://xxx.metered.live/api/v1/turn/credentials?apiKey=LA_CLE";

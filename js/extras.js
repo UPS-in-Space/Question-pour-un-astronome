@@ -1,9 +1,9 @@
-// extras.js : fonctions « bonus » de l'écran de jeu
+// js/extras.js : fonctions « bonus » de l'écran de jeu
 // ---------------------------------------------------------------------------
 // Question bonus (points doublés), jokers, pause / entracte, statistiques de fin de partie,
 // récapitulatif personnel sur les téléphones, réactions des joueurs, mode stand (automatique),
 // vignettes pour la télécommande, image qui se dévoile, son / vidéo dans les questions.
-// Chargé après custom-game.js et avant index.js (les fonctions sont appelées plus tard).
+// Chargé après js/custom-game.js et avant js/index.js (les fonctions sont appelées plus tard).
 // ---------------------------------------------------------------------------
 'use strict';
 
@@ -20,7 +20,7 @@ function plainOf(html, max = 0) {
     return max && t.length > max ? t.slice(0, max - 1) + '…' : t;
 }
 
-// Appelé par index.js quand les réglages changent
+// Appelé par js/index.js quand les réglages changent
 function onExtrasSettingsChanged() {
     Object.keys(connections).forEach(name => sendToTeam(name, featuresMessage()));
     renderStandBadge();

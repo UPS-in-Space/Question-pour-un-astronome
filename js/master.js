@@ -569,7 +569,7 @@ function renderTeamStrip(data) {
     });
 }
 
-// Paris, duel, données consommées (game-extras.js sur l'écran principal)
+// Paris, duel, données consommées (js/game-extras.js sur l'écran principal)
 function updateExtrasTools(data) {
     const x = data.extras || {};
     const playing = !['', 'home', 'teams'].includes(data.phase || '') && !data.stand && (data.teamsList || []).length > 1;

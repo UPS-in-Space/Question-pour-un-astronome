@@ -1,9 +1,9 @@
-// bank.js : banque de quiz de l'association (facultative)
+// js/bank.js : banque de quiz de l'association (facultative)
 // ---------------------------------------------------------------------------
 // Parle à un connecteur qui respecte serveur/BANQUE-INTERFACE.md (par ex. serveur/banque.php).
 // Activée seulement si config/asso.js contient bank: { url: '…' }. Sans banque, rien ne change :
 // les quiz s'ouvrent toujours depuis un fichier .quiz.zip ou le dossier public quizzes/.
-// Chargé par l'écran de jeu (index.html, après game-extras.js) et l'éditeur (après editor-tools.js).
+// Chargé par l'écran de jeu (index.html, après js/game-extras.js) et l'éditeur (après js/editor-tools.js).
 // ---------------------------------------------------------------------------
 'use strict';
 

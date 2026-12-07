@@ -9,7 +9,7 @@ const B = `http://localhost:${PORT}`, sleep = ms => new Promise(r => setTimeout(
 let fail = 0; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fail++; };
 async function waitFor(fn, t = 10000) { const t0 = Date.now(); while (Date.now() - t0 < t) { try { if (await fn()) return true; } catch (e) { } await sleep(100); } return false; }
 const OUT = path.join(__dirname, 'output', 'shots7'); fs.mkdirSync(OUT, { recursive: true });
-const LOGO = path.join(ROOT, 'logo.png');
+const LOGO = path.join(ROOT, 'assets/logo.png');
 
 (async () => {
     const br = await chromium.launch({ channel: process.env.QPA_BROWSER||'msedge', headless: true });

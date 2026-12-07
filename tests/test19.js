@@ -1,4 +1,4 @@
-// v1.1 (5/n) : banque de quiz (bank.js) avec un faux connecteur (mock-banque.js, même interface que serveur/banque.php)
+// v1.1 (5/n) : banque de quiz (js/bank.js) avec un faux connecteur (mock-banque.js, même interface que serveur/banque.php)
 // Éditeur : connexion, envoi, remplacement, ouverture ; rôles ; quiz refusé. Écran de jeu : catalogue public et ouverture.
 // Sans banque configurée : aucun bouton (le jeu reste 100 % hors serveur).
 const http=require('http'),fs=require('fs'),path=require('path');const {chromium}=require('playwright-core');const {createBank}=require('./mock-banque.js');

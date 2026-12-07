@@ -1,4 +1,4 @@
-/* master.css : télécommande de l'animateur (téléphone / tablette), à charger après theme.css */
+/* css/master.css : télécommande de l'animateur (téléphone / tablette), à charger après css/theme.css */
 
 * { user-select: none; -webkit-user-select: none; }
 input { user-select: text; -webkit-user-select: text; }
@@ -188,7 +188,7 @@ kbd { font: 700 0.85em var(--font-body); padding: 0.1em 0.45em; border-radius: 6
     .btn-lg { padding: 0.8em 1em; }
 }
 
-/* Affichage des écrans (classes posées par master.js) */
+/* Affichage des écrans (classes posées par js/master.js) */
 #login-screen.is-hidden { display: none; }
 #master-screen.is-visible { display: flex; }
 @media (min-width: 760px), (orientation: landscape) and (min-width: 600px) {

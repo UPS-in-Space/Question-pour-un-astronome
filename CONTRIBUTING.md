@@ -32,10 +32,10 @@ python -m http.server 8000      # ou : npx serve
 ### Règles
 
 - **Le jeu doit toujours marcher sans serveur** : en ouvrant un `.quiz.zip` depuis l'ordinateur, sur un hébergement statique. Toute fonction serveur (banque, PeerJS maison…) reste facultative.
-- **Aucun secret dans le dépôt** (identifiants TURN, mots de passe, clés) : voir `turn-worker/README.md`.
+- **Aucun secret dans le dépôt** (identifiants TURN, mots de passe, clés) : voir `serveur/turn-worker/README.md`.
 - Textes de l'interface en français, simples, sans jargon. Un mot = une action, partout pareil (« Valider », « Révéler », « Suivant »).
 - Les images des quiz ne vont que sur l'écran de jeu ; les téléphones ne reçoivent que des images allégées.
-- Nouvelle fonctionnalité : mettre à jour `Utilisation.txt`, `aide.html` et, si le format change, `FORMAT-QUIZ.md`.
+- Nouvelle fonctionnalité : mettre à jour `docs/Utilisation.txt`, `aide.html` et, si le format change, `docs/FORMAT-QUIZ.md`.
 - Les fichiers `.js` et `.css` sont appelés avec un numéro `?v=` : après modification, `node outils/maj-version.js`.
 
 ### Tests

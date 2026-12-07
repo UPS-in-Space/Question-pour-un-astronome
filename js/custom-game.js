@@ -1,10 +1,10 @@
-// custom-game.js
+// js/custom-game.js
 // ---------------------------------------------------------------------------
 // Jouer un quiz personnalisé (.quiz.zip créé avec l'éditeur) sur l'écran de jeu,
 // et « aperçu » d'un quiz en cours d'écriture (ouvert depuis l'éditeur).
 //
 // Les manches Buzzer classique, À la carte et Texte progressif réutilisent la mécanique
-// du quiz de base (index.js). Les manches QCM, Vrai / faux, Estimation et Placer sur
+// du quiz de base (js/index.js). Les manches QCM, Vrai / faux, Estimation et Placer sur
 // l'image sont des questions « simultanées » : tout le monde répond sur son téléphone.
 //
 // Les images ne s'affichent que sur cet écran (adresses locales). Seule l'image allégée

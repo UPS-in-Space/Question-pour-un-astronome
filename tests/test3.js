@@ -18,10 +18,10 @@ check(await waitFor(()=>h.page.evaluate(()=>readSettings().timer===4)),'timer se
 
 
 // --- Images
-await h.page.evaluate(()=>{goToRules();QUESTIONS.phase1[0]={...QUESTIONS.phase1[0],img:'logo.png',imgAnswer:'assets/blob.svg'};startPhase1();});
+await h.page.evaluate(()=>{goToRules();QUESTIONS.phase1[0]={...QUESTIONS.phase1[0],img:'assets/logo.png',imgAnswer:'assets/blob.svg'};startPhase1();});
 check(await waitFor(()=>h.page.evaluate(()=>{const i=document.querySelector('.question-box .q-img');return i&&i.complete&&i.naturalWidth>0})),'question image shown on host');
 check(await h.page.evaluate(()=>!!document.querySelector('#answer .a-img')),'answer image in answer box');
-check(await waitFor(()=>m.page.evaluate(()=>{const i=document.getElementById('ui-question-img');return !i.hidden&&i.getAttribute('src')==='logo.png'})),'question thumbnail on master');
+check(await waitFor(()=>m.page.evaluate(()=>{const i=document.getElementById('ui-question-img');return !i.hidden&&i.getAttribute('src')==='assets/logo.png'})),'question thumbnail on master');
 
 // --- Minuteur
 check(await waitFor(()=>h.page.evaluate(()=>!document.getElementById('q-timer').hidden&&qTimer.running)),'host timer running');

@@ -4,7 +4,7 @@ const ROOT=process.argv[2]||path.join(__dirname,'..'),PORT=5592;const types={'.h
 const server=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]);if(p==='/')p='/index.html';const f=path.join(ROOT,p);fs.readFile(f,(e,d)=>{if(e){r.writeHead(404);return r.end()}r.writeHead(200,{'Content-Type':types[path.extname(f)]||'application/octet-stream'});r.end(d)})}).listen(PORT);
 const B=`http://localhost:${PORT}`,sleep=ms=>new Promise(r=>setTimeout(r,ms));let fail=0;const check=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fail++};
 async function waitFor(fn,t=15000){const t0=Date.now();while(Date.now()-t0<t){try{if(await fn())return true}catch(e){}await sleep(100)}return false}
-fs.mkdirSync('shots11',{recursive:true});
+const SHOTS=path.join(__dirname,'output','shots11');fs.mkdirSync(SHOTS,{recursive:true});
 
 const BUILD=`(async()=>{
   const QF=window.QuizFormat;
@@ -62,7 +62,7 @@ const pB=await h.page.evaluate(()=>document.querySelector('.reveal-img').style.g
 check(pA===pB,'reveal pauses while a team answers');
 await h.page.evaluate(()=>resolveBuzz(true));
 check(await waitFor(()=>h.page.evaluate(()=>document.querySelector('.reveal-img').style.getPropertyValue('--p')==='1.000')),'image fully revealed with the answer');
-await h.page.screenshot({path:'shots11/reveal.png'});
+await h.page.screenshot({path:SHOTS+'/reveal.png'});
 await h.page.evaluate(()=>skipQuestion());
 await waitFor(()=>h.page.evaluate(()=>currentScreen==='c_end'));
 await h.page.evaluate(()=>{nextCustomRound();beginCustomRound();});
@@ -70,7 +70,7 @@ await h.page.evaluate(()=>{nextCustomRound();beginCustomRound();});
 // ---------- Remettre dans l'ordre
 check(await waitFor(()=>c.page.evaluate(()=>document.querySelectorAll('.ask-order-pool .ask-order-item').length===3)),'order items on phone');
 for(const t of ['Mercure','Vénus','Terre']) await c.page.click(`.ask-order-pool .ask-order-item:has-text("${t}")`);
-await c.page.screenshot({path:'shots11/phone-order.png'});
+await c.page.screenshot({path:SHOTS+'/phone-order.png'});
 await c.page.click('#ask-body .btn-primary');await c.page.click('#ask-body .btn-primary'); // confirmation légère
 for(const t of ['Vénus','Mercure','Terre']) await d.page.click(`.ask-order-pool .ask-order-item:has-text("${t}")`);
 await d.page.click('#ask-body .btn-primary');await d.page.click('#ask-body .btn-primary'); // confirmation légère
@@ -79,7 +79,7 @@ await h.page.evaluate(()=>revealSim());
 const ord=await h.page.evaluate(()=>({g:sim.results.Gamma,d:sim.results.Delta}));
 check(ord.g.correct&&ord.g.points===3,'perfect order gets all points');
 check(!ord.d.correct&&ord.d.points===1,'partial order gets part of the points ('+ord.d.points+')');
-await h.page.screenshot({path:'shots11/order.png'});
+await h.page.screenshot({path:SHOTS+'/order.png'});
 await h.page.evaluate(()=>skipQuestion());
 await waitFor(()=>h.page.evaluate(()=>currentScreen==='c_end'));
 await h.page.evaluate(()=>{nextCustomRound();beginCustomRound();});
@@ -114,7 +114,7 @@ check(await waitFor(()=>h.page.evaluate(s=>sim.results.Delta.correct&&getTeam('D
 check(await waitFor(()=>d.page.evaluate(()=>document.querySelector('#ask-body').classList.contains('good'))),'phone updated after correction');
 await h.page.click('.verdict-btn[data-team="Delta"]');
 check(await waitFor(()=>h.page.evaluate(s=>!sim.results.Delta.correct&&getTeam('Delta').score===s,tx.ds)),'host correction can be reverted');
-await h.page.screenshot({path:'shots11/text.png'});
+await h.page.screenshot({path:SHOTS+'/text.png'});
 
 // ---------- Éditeur
 const e=await mk('editor');await e.page.goto(B+'/editor.html');
@@ -152,7 +152,7 @@ await pr.close();
 // Média dans l'éditeur
 await e.page.evaluate(()=>{navigate(state.quiz.rounds[3].id);state.open.add(state.quiz.rounds[3].questions[0].id);renderMain();});
 check(await e.page.evaluate(()=>!!document.querySelector('.media-field audio')),'sound shown in the editor');
-await e.page.screenshot({path:'shots11/editor-text.png',fullPage:false});
+await e.page.screenshot({path:SHOTS+'/editor-text.png',fullPage:false});
 
 console.log('Page errors:',errs.length?errs:'none');
 console.log(fail?fail+' FAILURE(S)':'ALL PASSED');

@@ -5,17 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#191631">
     <title>Buzzer · Questions pour un Astronome</title>
-    <link rel="icon" type="image/png" href="logo.png">
+    <link rel="icon" type="image/png" href="assets/logo.png">
     <link rel="manifest" href="manifest.webmanifest">
-    <link href="vendor/fonts/fonts.css?v=2026.12.07-0144" rel="stylesheet">
-    <link rel="stylesheet" href="theme.css?v=2026.12.07-0144">
-    <link rel="stylesheet" href="buzzer.css?v=2026.12.07-0144">
-    <script src="compat.js?v=2026.12.07-0144" data-webrtc="1"></script>
-    <script src="config/asso.js?v=2026.12.07-0144"></script>
-    <script src="about.js?v=2026.12.07-0144"></script>
-    <script src="vendor/peerjs.min.js?v=2026.12.07-0144"></script>
-    <script src="turn-config.js?v=2026.12.07-0144"></script>
-    <script src="common.js?v=2026.12.07-0144"></script>
+    <link href="vendor/fonts/fonts.css?v=2026.12.07-0801" rel="stylesheet">
+    <link rel="stylesheet" href="css/theme.css?v=2026.12.07-0801">
+    <link rel="stylesheet" href="css/buzzer.css?v=2026.12.07-0801">
+    <script src="js/compat.js?v=2026.12.07-0801" data-webrtc="1"></script>
+    <script src="config/asso.js?v=2026.12.07-0801"></script>
+    <script src="js/about.js?v=2026.12.07-0801"></script>
+    <script src="vendor/peerjs.min.js?v=2026.12.07-0801"></script>
+    <script src="config/turn-config.js?v=2026.12.07-0801"></script>
+    <script src="js/common.js?v=2026.12.07-0801"></script>
 </head>
 <body>
 
@@ -31,7 +31,7 @@
 
     <!-- Connexion -->
     <main id="login-screen" class="screen">
-        <img src="logo.png" alt="Questions pour un Astronome" class="login-logo">
+        <img src="assets/logo.png" alt="Questions pour un Astronome" class="login-logo">
         <img data-asso-logo class="login-asso-logo" alt="">
         <form class="login-card" onsubmit="joinGame(); return false;">
             <label class="eyebrow" for="code-input">Code du salon</label>
@@ -105,7 +105,7 @@
     <!-- Réactions (si l'écran de jeu les autorise) -->
     <div id="react-bar" class="react-bar" hidden></div>
 
-    <script src="phone-prefs.js?v=2026.12.07-0144"></script>
-    <script src="buzzer.js?v=2026.12.07-0144"></script>
+    <script src="js/phone-prefs.js?v=2026.12.07-0801"></script>
+    <script src="js/buzzer.js?v=2026.12.07-0801"></script>
 </body>
 </html>

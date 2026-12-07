@@ -1,4 +1,4 @@
-// sounds.js : effets sonores de l'écran de jeu, fabriqués par le navigateur (Web Audio).
+// js/sounds.js : effets sonores de l'écran de jeu, fabriqués par le navigateur (Web Audio).
 // ---------------------------------------------------------------------------
 // Aucun fichier à télécharger. Désactivables dans les paramètres (« Effets sonores »)
 // ou avec la touche M. Le navigateur n'autorise le son qu'après un premier clic / une touche

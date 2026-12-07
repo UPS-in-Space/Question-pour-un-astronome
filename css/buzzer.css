@@ -1,4 +1,4 @@
-/* buzzer.css : téléphone / tablette des équipes, à charger après theme.css */
+/* css/buzzer.css : téléphone / tablette des équipes, à charger après css/theme.css */
 
 * { user-select: none; -webkit-user-select: none; }
 input { user-select: text; -webkit-user-select: text; }

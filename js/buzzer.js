@@ -1,4 +1,4 @@
-// buzzer.js : téléphone d'une équipe
+// js/buzzer.js : téléphone d'une équipe
 const SESSION_KEY = 'qpa_player_session';
 const PLAYER_ID_KEY = 'qpa_player_id';
 

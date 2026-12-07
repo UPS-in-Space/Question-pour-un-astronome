@@ -1,4 +1,4 @@
-// editor.js : éditeur de quiz personnalisés (.quiz.zip)
+// js/editor.js : éditeur de quiz personnalisés (.quiz.zip)
 // Le brouillon est enregistré automatiquement dans le navigateur (IndexedDB).
 // Le quiz se partage en exportant un .quiz.zip (quiz.json + images).
 'use strict';
@@ -684,7 +684,7 @@ function questionFormHtml(q, round) {
     if (type === 'image') parts.push(imageBlockHtml(q));
     if (type === 'order') parts.push(orderBlockHtml(q));
     if (type === 'match') parts.push(matchBlockHtml(q));
-    // Types ajoutés par editor-tools.js (intrus, ligne du temps, vrai/faux en rafale)
+    // Types ajoutés par js/editor-tools.js (intrus, ligne du temps, vrai/faux en rafale)
     if (typeof extraTypeBlockHtml === 'function') { const extra = extraTypeBlockHtml(q, type); if (extra) parts.push(extra); }
     if (type === 'text') {
         parts.push(`
@@ -1777,7 +1777,7 @@ function loadScript(src) {
 async function importBaseQuiz() {
     if (!(await confirmReplace('Le quiz de base'))) return;
     try {
-        if (!window.QUESTION_BANK) await loadScript('questions.js');
+        if (!window.QUESTION_BANK) await loadScript('js/questions.js');
         state.dirty = true;
         loadQuiz(QF.fromQuestionBank(window.QUESTION_BANK), new Map());
         showToast(`Quiz de base importé : ${plural(QF.countQuestions(state.quiz), 'question')}.`, 'ok');

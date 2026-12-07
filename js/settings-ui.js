@@ -1,4 +1,4 @@
-// settings-ui.js : liste des paramètres et panneau d'affichage, communs à l'écran de jeu et à la télécommande.
+// js/settings-ui.js : liste des paramètres et panneau d'affichage, communs à l'écran de jeu et à la télécommande.
 // ---------------------------------------------------------------------------
 // Pas de champ à taper : boutons − / + (maintenir pour aller vite), interrupteurs et choix à
 // boutons. Les valeurs restent toujours dans leurs limites, et les réglages qui fixent la

@@ -23,7 +23,7 @@ jobs:
           node-version: 22
       - name: Syntaxe JavaScript
         run: |
-          for f in *.js config/*.js outils/*.js tests/*.js; do node --check "$f" || exit 1; done
+          for f in sw.js js/*.js config/*.js outils/*.js tests/*.js serveur/turn-worker/*.js serveur/peerserver/*.js; do node --check "$f" || exit 1; done
       - name: Fichiers JSON
         run: |
           node -e "for (const f of ['quizzes/index.json','manifest.webmanifest']) JSON.parse(require('fs').readFileSync(f,'utf8'))"

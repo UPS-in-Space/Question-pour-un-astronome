@@ -1,4 +1,4 @@
-/* editor.css : éditeur de quiz (bureau d'abord, utilisable sur tablette) */
+/* css/editor.css : éditeur de quiz (bureau d'abord, utilisable sur tablette) */
 
 body { min-height: 100vh; font-size: 15px; }
 
@@ -494,7 +494,7 @@ input[type="range"] { width: 100%; accent-color: var(--sun); }
 .lib-text small { color: var(--muted); }
 
 /* =====================================================================
-   editor-tools.js : outils de l'éditeur
+   js/editor-tools.js : outils de l'éditeur
    ===================================================================== */
 .btn-icon { min-width: 2.4em; padding-left: 0.7em; padding-right: 0.7em; font-size: 1rem; }
 .btn-icon:disabled { opacity: 0.35; cursor: default; }

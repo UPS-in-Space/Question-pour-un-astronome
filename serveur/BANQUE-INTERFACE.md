@@ -1,6 +1,6 @@
 # Banque de quiz - interface commune
 
-Le jeu ne parle jamais directement à un stockage : il passe par cette interface. Chaque façon de stocker les quiz (fichier PHP autonome, Nextcloud, WebDAV…) est un **connecteur** qui répond exactement de la même manière. Le format des quiz est toujours le `.quiz.zip` décrit dans [FORMAT-QUIZ.md](../FORMAT-QUIZ.md).
+Le jeu ne parle jamais directement à un stockage : il passe par cette interface. Chaque façon de stocker les quiz (fichier PHP autonome, Nextcloud, WebDAV…) est un **connecteur** qui répond exactement de la même manière. Le format des quiz est toujours le `.quiz.zip` décrit dans [docs/FORMAT-QUIZ.md](../docs/FORMAT-QUIZ.md).
 
 La banque est **facultative**. Sans elle, le jeu fonctionne comme avant : fichiers `.quiz.zip` ouverts depuis l'ordinateur et dossier public `quizzes/`.
 

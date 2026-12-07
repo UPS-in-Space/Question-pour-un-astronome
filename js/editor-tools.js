@@ -1,10 +1,10 @@
-// editor-tools.js : outils de l'éditeur de quiz
+// js/editor-tools.js : outils de l'éditeur de quiz
 // Annuler / refaire, suppression annulable, historique des versions du brouillon, recherche et filtres,
 // import CSV et saisie rapide, modèles et quiz prêts à l'emploi, changer le type d'une question,
 // déplacer une question vers une autre manche, recadrage des images, raccourcis clavier, palette (Ctrl+K),
 // fil d'Ariane, tableau de bord, durée estimée, thème clair, aperçu toujours affiché sur grand écran.
 // ---------------------------------------------------------------------------
-// Chargé après editor.js. Tout reste dans le navigateur : aucun serveur n'est nécessaire
+// Chargé après js/editor.js. Tout reste dans le navigateur : aucun serveur n'est nécessaire
 // (les quiz prêts à l'emploi sont lus dans le dossier quizzes/ du site, s'il est là).
 // ---------------------------------------------------------------------------
 'use strict';
@@ -36,7 +36,7 @@ function resetUndo() {
     refreshUndoButtons();
 }
 
-// Images encore utiles à une étape annulable (editor.js ne les efface pas)
+// Images encore utiles à une étape annulable (js/editor.js ne les efface pas)
 function keptImagePaths() {
     const out = new Set();
     [...undoStack, ...redoStack].forEach(s => s.paths.forEach(p => out.add(p)));
@@ -1147,7 +1147,7 @@ function showShortcuts() {
     openModal(`
         <h2>Raccourcis clavier</h2>
         <table class="kbd-table">${SHORTCUTS.map(([k, d]) => `<tr><td>${k.split(' ').map(x => /^[+/]$|^ou$/.test(x) ? x : `<kbd>${esc(x)}</kbd>`).join(' ')}</td><td>${esc(d)}</td></tr>`).join('')}</table>
-        <p class="hint">Mode d'emploi complet : bouton « Aide » de l'écran de jeu, ou le fichier Utilisation.txt.</p>
+        <p class="hint">Mode d'emploi complet : bouton « Aide » de l'écran de jeu, ou le fichier docs/Utilisation.txt.</p>
         <div class="modal-actions"><button class="btn btn-primary" data-act="modal-close">OK</button></div>`);
 }
 
@@ -1405,7 +1405,7 @@ const navigateBase = navigate;
 window.navigate = function (view) { document.body.classList.remove('side-open'); navigateBase(view); scheduleLivePreview(); };
 
 // =====================================================================
-// DÉMARRAGE (appelé par editor.js une fois le brouillon chargé)
+// DÉMARRAGE (appelé par js/editor.js une fois le brouillon chargé)
 // =====================================================================
 function editorToolsReady() {
     resetUndo();
