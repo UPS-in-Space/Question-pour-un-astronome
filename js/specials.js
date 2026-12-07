@@ -15,7 +15,7 @@ Object.assign(JOKERS, {
 });
 const PHONE_JOKERS = ['time', 'hint', 'steal', 'shield'];   // Proposés dans la barre de jokers du téléphone
 const JOKER_TIME_MS = 10000;
-const HINT_COST = 1;
+const HINT_COST = 10;
 
 let allinKey = null;                               // Question en « tout ou rien » (clé de questionKey)
 let hintUsed = { key: null, teams: [] };           // Équipes qui ont vu l'indice de la question
@@ -117,7 +117,7 @@ const computeSimResultsPlusBase = computeSimResults;
 window.computeSimResults = function () {
     const res = computeSimResultsPlusBase();
     if (isAllinQuestion() && !kidsMode() && sim) {
-        const P = QF_().questionPoints(sim.q) * 3;
+        const P = gamePoints(sim.q) * 3;
         Object.keys(sim.answers).forEach(t => {
             const r = res[t];
             // Pas sous 0 : on ne retire que ce que l'équipe a
@@ -369,7 +369,7 @@ window.onJokerRequest = function (teamName, data) {
             if (hintUsed.key !== questionKey()) hintUsed = { key: questionKey(), teams: [] };
             hintUsed.teams.push(teamName);
             addPoints(teamName, -HINT_COST);
-            useJokerOnce(team, 'hint', `💡 Indice pour ${who} (−${HINT_COST} pt)`);
+            useJokerOnce(team, 'hint', `💡 Indice pour ${who} (−${HINT_COST} pts)`);
             updateScoreboard();
             notifyPhonesScores();
             break;

@@ -102,6 +102,8 @@ L'interface commune de banque est définie (serveur/BANQUE-INTERFACE.md) ; conne
 
 6. Éditeur
 ----------
+- [Fait] Barème : questions à 10, 20 ou 30 points, rafale au prorata, pourcentage par manche (partie notée sur 1000), tableau des poids dans l'éditeur.
+- [Idées] Barème : bouton « Ajuster les difficultés d'après les parties jouées » (réussite 70 % et plus = facile, moins de 35 % = difficile).
 - [Fait] Carte du ciel : type de question « Carte du ciel » (champ fixe ou carte libre, catalogue étoiles / constellations / Messier / NGC, dégradé de points).
 - [Idées] Carte du ciel : planètes et Lune à une date donnée ; horizon d'un lieu et d'une heure (ciel du soir).
 - [Fait] Géolocalisation : situer une photo ou une vidéo sur la Lune, Mars, la Terre, le Système solaire ou sa propre carte (lieux connus, noms affichables, dégradé de points).

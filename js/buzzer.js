@@ -274,11 +274,11 @@ function useJoker(kind) {
 // Jokers temps, indice, vol, bouclier : une barre de boutons, actifs seulement quand le joker sert
 const JOKER_CONFIRM = {
     time: '10 secondes de plus pour répondre à cette question',
-    hint: "afficher l'indice (coûte 1 point)",
+    hint: "afficher l'indice (coûte 10 points)",
     steal: 'prendre la main sans buzzer',
     shield: 'récupérer les points perdus'
 };
-const JOKER_CARD = { time: ['Temps', '+10 s'], hint: ['Indice', '−1 pt'], steal: ['Vol', 'prendre la main'], shield: ['Bouclier', 'récupérer'] };
+const JOKER_CARD = { time: ['Temps', '+10 s'], hint: ['Indice', '−10 pts'], steal: ['Vol', 'prendre la main'], shield: ['Bouclier', 'récupérer'] };
 let jokerBarKey = '';
 function renderJokerBar(data) {
     const offers = Array.isArray(data.offers) ? data.offers.filter(o => o && o.left > 0 && JOKER_CONFIRM[o.kind]) : [];

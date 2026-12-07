@@ -70,9 +70,9 @@ check(await waitFor(()=>c.page.evaluate(()=>{const b=document.querySelector('#as
 await d.page.click('.ask-choice:has-text("Faux")');await d.page.click('.ask-choice:has-text("Faux")');
 // Delta n'a pas fini : on révèle (2 réponses sur 3)
 await h.page.evaluate(()=>revealSim());
-const rf=await h.page.evaluate(()=>({g:sim.results.Gamma,d:sim.results.Delta,rows:document.querySelectorAll('.rafale-list li').length}));
-check(rf.g.points===3&&rf.g.correct,'rafale: 3/3 → 3 points');
-check(rf.d.points===1&&!rf.d.correct,'rafale: unfinished, 1 good → 1 point');
+const rf=await h.page.evaluate(()=>({g:sim.results.Gamma,d:sim.results.Delta,P:QuizFormat.questionPoints(sim.q),rows:document.querySelectorAll('.rafale-list li').length}));
+check(rf.g.points===rf.P&&rf.g.correct,'rafale: 3/3 → all the points ('+rf.g.points+')');
+check(rf.d.points===Math.round(rf.P/3)&&!rf.d.correct,'rafale: unfinished, 1 good of 3 → a third of the points ('+rf.d.points+')');
 check(rf.rows===3,'statements listed with the answers');
 await h.page.screenshot({path:path.join(OUT,'rafale.png')});
 await c.page.screenshot({path:path.join(OUT,'phone-rafale.png')});

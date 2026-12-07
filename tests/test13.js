@@ -61,7 +61,7 @@ const sc=await h.page.evaluate(()=>getTeam('Alpha').score);
 check(await waitFor(()=>a.page.evaluate(()=>document.getElementById('big-buzzer').classList.contains('buzzer-ready')),20000),'phone buzzer open after resume');
 await a.page.dispatchEvent('#big-buzzer','mousedown');
 await waitFor(()=>h.page.evaluate(()=>currentBuzzedTeam==='Alpha'));await h.page.evaluate(()=>resolveBuzz(true));
-check(await h.page.evaluate(s=>getTeam('Alpha').score===s+2,sc),'buzzer question scored (difficulty 2)');
+check(await h.page.evaluate(s=>getTeam('Alpha').score===s+20,sc),'buzzer question scored (difficulty 2: 20 points)');
 await h.page.evaluate(()=>goToNextQuestion());
 check(await h.page.evaluate(()=>currentScreen==='sim_q'&&sim.type==='truefalse'),'true/false follows');
 await h.page.evaluate(()=>{closeSimAnswers();revealSim();goToNextQuestion();});

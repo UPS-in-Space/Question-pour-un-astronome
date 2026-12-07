@@ -25,7 +25,7 @@ mon-quiz.quiz.zip
 ```jsonc
 {
   "format": "qpa-quiz",
-  "version": 1,
+  "version": 2,                        // v2 : points ×10 (voir « Barème » plus bas)
   "meta": {
     "title": "Spécial Système solaire",
     "author": "UPS in Space",
@@ -49,9 +49,31 @@ mon-quiz.quiz.zip
     "jokerShield": 1,                  // facultatif : jokers « bouclier » (0 à 3)
     "finalBet": 1                      // facultatif : 1 = paris ouverts sur la dernière question, 0 = non ; absent = réglage de l'animateur
   },
+  "scoring": {                         // barème (voir plus bas)
+    "mode": "points",                  // "points" : les points des questions s'additionnent ; "percent" : pourcentage par manche
+    "total": 1000                      // mode "percent" : la partie est notée sur ce total (10 à 100 000)
+  },
   "rounds": [ /* manches, dans l'ordre de jeu */ ]
 }
 ```
+
+### Barème
+
+- Une question vaut `difficulty × 10` points (facile 10, moyenne 20, difficile 30), ou ses `points` libres.
+  `QuizFormat.questionPoints(question)` donne cette valeur ; `QuizFormat.POINT_SCALE` vaut 10.
+- Toute réponse rapporte une part de cette valeur, entre 0 et 1 : juste ou faux, dégradé selon l'écart, bonus de rapidité,
+  part de bonnes places, de bons traits ou de bonnes réponses (rafale). Bonus ×2 et tout ou rien multiplient le résultat.
+- Mode `points` : les points s'additionnent tels quels. Mode `percent` : chaque manche a un `weight` (pourcentage de la
+  partie, 0 à 100) ; une manche sans `weight` prend une part égale de ce que laissent les autres, et si le total n'est pas
+  100 %, les parts sont ramenées à 100 %. Les points de la manche sont multipliés par un coefficient pour qu'une équipe
+  qui répond juste à tout y gagne sa part de `total` (arrondi, au moins 1 point par bonne réponse).
+- `QuizFormat.roundMaxPoints(manche, nombreEquipes)` : ce qu'une équipe peut gagner au plus dans une manche, en points des
+  questions, sans spéciaux ni vol. Tirage au sort : nombre tiré × valeur moyenne. À la carte : les questions d'un thème,
+  dont le nombre dépend du nombre d'équipes (`maxTotal`).
+- `QuizFormat.scoringPlan(quiz, nombreEquipes)` : pour chaque manche, `{ id, max, weight, share, coef }`. Pendant la partie,
+  les coefficients sont calculés une fois, au premier besoin, avec les équipes inscrites.
+- La pénalité fixe d'un buzz faux (−10 points) suit le coefficient de la manche ; le joker indice coûte toujours 10 points.
+- Compatibilité : à l'ouverture d'un quiz `"version": 1` (points de 1 à 3), les `points` libres sont multipliés par 10.
 
 ### Manche
 
@@ -62,6 +84,7 @@ mon-quiz.quiz.zip
   "title": "Qualifications",
   "intro": "Texte affiché avant la manche",
   "rules": "",               // règle de la manche (400 caractères au plus) ; vide = explication automatique selon le type
+  "weight": null,            // barème "percent" : part de la partie (%), null = part égale du reste
   "duel": "",                // "" | "top2" (les 2 premiers) | "bottom2" (les 2 derniers) | "pick" (au choix de l'animateur) : seules 2 équipes jouent
   "sudden": false,           // mort subite : une erreur et l'équipe ne joue plus de la manche
   "catchup": false,          // rattrapage : seule la moitié la moins bien classée joue (au moins 3 équipes ; le duel l'emporte)
@@ -134,7 +157,7 @@ Le **tirage équilibré** fonctionne comme dans le jeu actuel (`QuizFormat.drawQ
   "d": "Anecdote…",          // affichée avec la réponse
   "notes": "",               // notes privées de l'animateur : seulement sur la télécommande, jamais à l'écran ni sur les téléphones
   "difficulty": 1,           // 1 facile, 2 moyenne, 3 difficile
-  "points": null,            // points libres ; null = points = difficulté
+  "points": null,            // points libres (0 à 10 000) ; null = difficulté × 10
   "img": null,               // image de la question (écran principal)
   "imgAnswer": null,         // image montrée avec la réponse
   "media": null,             // son ou vidéo (chemin media/…), joué sur l'écran principal ; pas pour progressive
@@ -206,7 +229,7 @@ question normale).
   (`QuizFormat.pinScore(question, {x, y})` la calcule avec les points gagnés).
 - `closest` : la ou les épingles les plus proches marquent, ex æquo compris.
 - `zone` : toutes les épingles à moins de `radius` marquent.
-- `gradient` : tous les points (difficulté, ou points libres) à moins de `radius`, puis linéairement de moins en moins
+- `gradient` : tous les points (difficulté × 10, ou points libres) à moins de `radius`, puis linéairement de moins en moins
   jusqu'à 0 à la distance `outer` (arrondi à l'entier). Plusieurs joueurs peuvent marquer.
 
 **`sky`** (carte du ciel : placer un objet du ciel)
@@ -336,7 +359,8 @@ question normale).
 "statements": [ { "text": "Mars est rouge", "answer": true }, { "text": "La Lune est une étoile", "answer": false } ],  // 2 à 20
 "duration": null
 ```
-- Les points de la question sont gagnés pour **chaque** bonne réponse. Chaque réponse part du téléphone dès qu'elle est
+- Les points de la question sont partagés entre les affirmations : `points × bonnes / nombre d'affirmations`, arrondi.
+  Une rafale vaut donc une question, comme les autres types. Chaque réponse part du téléphone dès qu'elle est
   donnée : une série non terminée compte quand même ses bonnes réponses.
 
 ## Partage sur le serveur

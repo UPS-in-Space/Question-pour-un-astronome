@@ -103,7 +103,8 @@ Aucune application, aucun compte : les téléphones rejoignent la partie avec un
 | **2. À la carte** | Chaque équipe choisit à son tour un thème sur son téléphone (la dernière au classement choisit en premier). Les autres peuvent « voler » la question. |
 | **3. Jeu décisif** | De longues énigmes (« Je suis… ») qui se dévoilent petit à petit, jusqu'à ce qu'une équipe buzze et trouve. |
 
-Les questions valent 1, 2 ou 3 points selon leur difficulté, et le tirage mélange les niveaux.
+Les questions valent 10, 20 ou 30 points selon leur difficulté, et le tirage mélange les niveaux.
+Dans un quiz personnalisé, l'éditeur peut aussi noter la partie en pourcentage par manche (par exemple sur 1000 points).
 Une égalité avant la manche 2 se règle par une question de départage.
 
 **Quiz personnalisé :** les manches créées dans l'éditeur s'enchaînent dans l'ordre, avec un écran « Manche terminée » entre chacune, puis le podium.

@@ -420,6 +420,8 @@ function quizViewHtml() {
             </div>
         </section>
 
+        ${scoringPanelHtml(quiz)}
+
         <section class="panel">
             <div class="panel-head"><span class="eyebrow">Jokers et spéciaux</span><h2>Bonus de la partie</h2></div>
             <p class="hint">Jokers : chaque ${words().one} les utilise depuis son téléphone. « Réglage de l'animateur » : décidé le soir dans les Paramètres.</p>
@@ -457,6 +459,85 @@ function specialsSummary(quiz) {
         n(hints, 'indice', 'indices'), n(duels, 'manche en duel', 'manches en duel'), n(sudden, 'manche en mort subite', 'manches en mort subite'), n(catchup, 'manche de rattrapage', 'manches de rattrapage')].filter(Boolean);
     return (parts.length ? 'Prévu : ' + parts.join(', ') + '. ' : '') + "Bonus ×2, pari, tout ou rien et indice : dans chaque question (« Plus d'options »). Duel, mort subite, rattrapage : dans chaque manche. Désactivés dans les Paramètres le soir, ils sont ignorés.";
 }
+
+// --- Barème : poids de chaque manche dans la partie
+let planTeams = 6;   // Nombre d'équipes supposé (le maximum d'une manche À la carte en dépend)
+
+function fmtPts(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
+
+// Valeur moyenne d'une question de la manche pendant la partie (coefficient compris)
+function planQuestionValue(round, row) {
+    const qs = QF.roundQuestions(round);
+    if (!qs.length) return '-';
+    const avg = qs.reduce((t, q) => t + QF.scaledPoints(QF.questionPoints(q), row.coef), 0) / qs.length;
+    return `≈ ${fmtPts(avg)} pts`;
+}
+
+function scoringPanelHtml(quiz) {
+    const sc = quiz.scoring;
+    const percent = sc.mode === 'percent';
+    const plan = QF.scoringPlan(quiz, planTeams);
+    const rows = quiz.rounds.map((r, i) => {
+        const p = plan.rows[i];
+        return `<tr>
+            <td><span class="plan-round"><span class="round-num">${i + 1}</span><span class="plan-title">${esc(r.title) || 'Sans titre'}</span><span class="type-chip type-${r.type}">${TYPES[r.type].short}</span></span></td>
+            <td class="num" data-plan="max-${r.id}">${p.max ? fmtPts(p.max) : '-'}</td>
+            ${percent ? `<td class="num"><input class="input plan-weight" type="number" min="0" max="100" placeholder="auto" aria-label="Poids de la manche ${i + 1} (%)" ${bind('round', r.id, 'weight', 'intnull', 'data-refresh="scoring"')} value="${valueAttr(r.weight)}"></td>` : ''}
+            <td><span class="plan-share"><span class="plan-bar"><i data-plan="bar-${r.id}" style="width:${p.share.toFixed(1)}%"></i></span><b data-plan="share-${r.id}">${Math.round(p.share)} %</b></span></td>
+            ${percent ? `<td class="num" data-plan="q-${r.id}">${planQuestionValue(r, p)}</td>` : ''}
+        </tr>`;
+    }).join('');
+    return `
+        <section class="panel" id="scoring-panel">
+            <div class="panel-head"><span class="eyebrow">Barème</span><h2>Poids des manches</h2></div>
+            <div class="form-grid cols-4">
+                <div class="f f-wide"><span class="f-label">Calcul du score</span>
+                    <div class="seg">
+                        ${Object.entries(QF.SCORING_MODES).map(([k, l]) => segBtn('quiz', '', 'scoring.mode', k, l, sc.mode, 'str', 'main')).join('')}
+                    </div>
+                    <small class="hint">${percent
+                        ? `Chaque manche compte pour une part de la partie, notée sur le total ci-contre. Les points des questions (10, 20, 30 ou libres) sont multipliés pour que chaque manche pèse sa part. Poids vide : part égale de ce qui reste.`
+                        : `Les points des questions (facile 10, moyenne 20, difficile 30, ou points libres) s'additionnent tels quels. La part de chaque manche dépend alors de son nombre de questions.`}</small></div>
+                ${percent ? `<label class="f"><span class="f-label">Partie notée sur</span>
+                    <input class="input" type="number" min="10" max="100000" ${bind('quiz', '', 'scoring.total', 'int', 'data-refresh="scoring"')} value="${sc.total}"><small class="hint">points au maximum</small></label>` : ''}
+                <label class="f"><span class="f-label">${words().one === 'joueur' ? 'Joueurs prévus' : 'Équipes prévues'}</span>
+                    <input class="input" type="number" min="1" max="60" id="plan-teams" value="${planTeams}"><small class="hint">pour le calcul (À la carte en dépend)</small></label>
+            </div>
+            ${quiz.rounds.length ? `
+            <table class="plan-table">
+                <thead><tr><th>Manche</th><th class="num" title="Ce qu'un${words().one === 'joueur' ? '' : 'e'} ${words().one} gagne en répondant juste à tout (sans bonus ni vol), en points des questions">Maximum</th>${percent ? '<th class="num">Poids (%)</th>' : ''}<th>Part de la partie</th>${percent ? '<th class="num" title="Valeur moyenne d\'une question de la manche pendant la partie">Une question</th>' : ''}</tr></thead>
+                <tbody>${rows}</tbody>
+            </table>
+            <p class="hint" data-plan="note">${planNote(plan)}</p>` : ''}
+        </section>`;
+}
+
+function planNote(plan) {
+    if (!plan.percent) return `Total : ${fmtPts(plan.total)} points si un${words().one === 'joueur' ? '' : 'e'} ${words().one} répondait juste à tout. Au buzzer, ${words().one === 'joueur' ? 'un seul joueur' : 'une seule équipe'} marque par question : ces manches rapportent moins en pratique que celles où tout le monde répond sur son téléphone.`;
+    return (plan.normalized ? `<b>Les poids font ${plan.setSum} % : ils sont ramenés à 100 %.</b> ` : '')
+        + `Partie notée sur ${fmtPts(plan.total)} points. Bonus ×2, tout ou rien, paris et vols s'ajoutent. Au buzzer, ${words().one === 'joueur' ? 'un seul joueur' : 'une seule équipe'} marque par question : donnez un peu plus de poids à ces manches si elles doivent compter autant.`;
+}
+
+// Mise à jour du tableau sans tout réafficher (on garde le champ en cours de saisie)
+function refreshScoringPlan() {
+    const quiz = state.quiz;
+    const plan = QF.scoringPlan(quiz, planTeams);
+    const set = (k, v, prop) => document.querySelectorAll(`[data-plan="${k}"]`).forEach(e => { if (prop) e.style.width = v; else e.innerHTML = v; });
+    quiz.rounds.forEach((r, i) => {
+        const p = plan.rows[i];
+        set('max-' + r.id, p.max ? fmtPts(p.max) : '-');
+        set('share-' + r.id, Math.round(p.share) + ' %');
+        set('bar-' + r.id, p.share.toFixed(1) + '%', true);
+        set('q-' + r.id, planQuestionValue(r, p));
+    });
+    set('note', planNote(plan));
+}
+
+document.addEventListener('input', e => {
+    if (e.target.id !== 'plan-teams') return;
+    const n = Math.round(Number(e.target.value));
+    if (n >= 1 && n <= 60) { planTeams = n; refreshScoringPlan(); }
+});
 
 // --- Vue d'une manche
 function roundViewHtml(round) {
@@ -499,6 +580,13 @@ function roundViewHtml(round) {
             <label class="f check opt-tile"><input type="checkbox" ${bind('round', round.id, 'settings.steal', 'bool')} ${st.steal ? 'checked' : ''}>
                 <span><b>Vol autorisé</b><small class="hint">En cas d'erreur, les autres peuvent buzzer</small></span></label>`;
     }
+    if (state.quiz.scoring && state.quiz.scoring.mode === 'percent') {
+        const p = QF.scoringPlan(state.quiz, planTeams).rows[idx];
+        settings += `
+            <label class="f"><span class="f-label">Poids dans la partie (%)</span>
+                <input class="input" type="number" min="0" max="100" placeholder="auto" ${bind('round', round.id, 'weight', 'intnull', 'data-refresh="scoring"')} value="${valueAttr(round.weight)}">
+                <small class="hint">Part réelle : <b data-plan="share-${round.id}">${Math.round(p.share)} %</b> · une question <span data-plan="q-${round.id}">${planQuestionValue(round, p)}</span></small></label>`;
+    }
     if (round.type === 'mixed') {
         settings += `
             <div class="f"><span class="f-label">Effet des images à dévoiler</span>
@@ -512,7 +600,7 @@ function roundViewHtml(round) {
         settings += `
             <div class="f f-wide"><span class="f-label">Mauvaise réponse au buzzer</span>
                 <div class="seg">
-                    ${[['auto', 'Comme le jeu'], ['0', 'Sans pénalité'], ['1', '−1 point'], ['2', '− les points']].map(([k, l]) => segBtn('round', round.id, 'settings.negative', k, l, neg, 'str', 'main')).join('')}
+                    ${[['auto', 'Comme le jeu'], ['0', 'Sans pénalité'], ['1', '−10 points'], ['2', '− les points']].map(([k, l]) => segBtn('round', round.id, 'settings.negative', k, l, neg, 'str', 'main')).join('')}
                 </div>
                 <small class="hint">« Comme le jeu » : réglage « Mauvaise réponse » des Paramètres de l'écran de jeu.</small></div>`;
     }
@@ -598,7 +686,7 @@ function roundViewHtml(round) {
                 <label class="f f-wide"><span class="f-label">Texte d'introduction <span class="muted">(affiché avant la manche, facultatif)</span></span>
                     <textarea class="input" rows="2" ${bind('round', round.id, 'intro')} maxlength="600" placeholder="ex. Attention, chaque bonne réponse rapporte double !">${esc(round.intro)}</textarea></label>
                 <label class="f f-wide"><span class="f-label">Règle de la manche <span class="muted">(écran des règles et début de manche ; vide = explication automatique)</span></span>
-                    <textarea class="input" rows="2" ${bind('round', round.id, 'rules')} maxlength="400" placeholder="ex. Chaque équipe a droit à un seul essai ; une mauvaise réponse coûte 1 point.">${esc(round.rules || '')}</textarea></label>
+                    <textarea class="input" rows="2" ${bind('round', round.id, 'rules')} maxlength="400" placeholder="ex. Chaque équipe a droit à un seul essai ; une mauvaise réponse coûte 10 points.">${esc(round.rules || '')}</textarea></label>
             </div>
             <h3 class="sub-head">Déroulé</h3>
             <div class="form-grid cols-4 settings-row">${settings}</div>
@@ -765,9 +853,9 @@ function questionFormHtml(q, round) {
             <div class="seg seg-diff">
                 ${[1, 2, 3].map(d => segBtn('question', q.id, 'difficulty', d, QF.DIFFICULTY_LABELS[d], q.difficulty, 'int')).join('')}
             </div>
-            <small class="hint">Sert au tirage équilibré${round.themes ? '' : ' et aux points'}.</small></div>
+            <small class="hint">Facile 10 points, moyenne 20, difficile 30. Sert aussi au tirage équilibré.</small></div>
         <label class="f"><span class="f-label">Points libres <span class="muted">(facultatif)</span></span>
-            <input class="input" type="number" min="0" max="1000" ${B('points', 'intnull', type === 'image' || type === 'geo' ? 'data-refresh="card"' : 'data-refresh="head"')} value="${valueAttr(q.points)}" placeholder="= ${q.difficulty} (difficulté)">
+            <input class="input" type="number" min="0" max="10000" ${B('points', 'intnull', type === 'image' || type === 'geo' ? 'data-refresh="card"' : 'data-refresh="head"')} value="${valueAttr(q.points)}" placeholder="= ${q.difficulty * QF.POINT_SCALE} (difficulté)">
             <small class="hint">Remplace la difficulté pour le score.</small></label>
         <div class="f"><span class="f-label">Spécial</span>
             <div class="seg">
@@ -776,7 +864,7 @@ function questionFormHtml(q, round) {
             <small class="hint">${q.special === 'bonus' ? "Points doublés, annoncé à l'écran." : q.special === 'bet' ? 'Les équipes misent une partie de leurs points en voyant la question.' : q.special === 'allin' ? 'Points triplés, mais une erreur coûte autant.' : 'Bonus ×2, pari ou tout ou rien, déclenchés automatiquement.'}</small></div>
         <label class="f f-wide"><span class="f-label">Indice <span class="muted">(joker indice, facultatif)</span></span>
             <input class="input" ${B('hint')} value="${valueAttr(q.hint || '')}" maxlength="200" placeholder="ex. Elle a des anneaux">
-            <small class="hint">Montré sur le téléphone de l'${words().one === 'joueur' ? 'joueur' : 'équipe'} qui utilise son joker indice (contre 1 point).</small></label>`);
+            <small class="hint">Montré sur le téléphone de l'${words().one === 'joueur' ? 'joueur' : 'équipe'} qui utilise son joker indice (contre 10 points).</small></label>`);
 
     if (t.perQuestionTime) {
         parts.push(`
@@ -982,7 +1070,7 @@ function imageBlockHtml(q) {
                     ${segBtn('question', q.id, 'scoring.mode', 'gradient', 'Dégradé de points', mode)}
                 </div>
                 ${mode === 'gradient' ? `<small class="hint">Plus l'épingle est proche, plus elle rapporte : tous les points (${pts}, la difficulté ou les points libres) dans le petit cercle,
-                    puis de moins en moins jusqu'à 0 au bord du grand cercle.${pts < 3 ? ' <b>Avec si peu de points, le dégradé est grossier : mettez des points libres (ex. 10).</b>' : ''}</small>` : ''}</div>
+                    puis de moins en moins jusqu'à 0 au bord du grand cercle.${pts < 5 ? ' <b>Avec si peu de points, le dégradé est grossier : mettez au moins 5 points (points libres).</b>' : ''}</small>` : ''}</div>
             <label class="f"><span class="f-label">${mode === 'gradient' ? 'Cercle des points max' : 'Rayon du cercle'} : <b data-radius-label="${q.id}">${pctLabel(p.radius)}</b></span>
                 <input type="range" min="0.5" max="25" step="0.5" ${B('pin.radius', 'pct', 'data-live="pin"')} value="${p.radius * 100}">
                 <small class="hint">${radiusHint}</small></label>
@@ -1063,7 +1151,7 @@ function skyBlockHtml(q) {
             </div>
             <small class="hint">${mode === 'closest' ? 'La ou les réponses les plus proches gagnent tous les points.'
                 : mode === 'zone' ? `Toute réponse à moins de ${sc.radius}° gagne ${pts} pt${pts > 1 ? 's' : ''}.`
-                : `${pts} pt${pts > 1 ? 's' : ''} à moins de ${sc.radius}°, puis de moins en moins jusqu'à 0 à ${sc.outer}°.${pts < 3 ? ' <b>Avec si peu de points, le dégradé est grossier : mettez des points libres (ex. 10).</b>' : ''}`}</small></div>
+                : `${pts} pt${pts > 1 ? 's' : ''} à moins de ${sc.radius}°, puis de moins en moins jusqu'à 0 à ${sc.outer}°.${pts < 5 ? ' <b>Avec si peu de points, le dégradé est grossier : mettez au moins 5 points (points libres).</b>' : ''}`}</small></div>
         ${mode !== 'closest' ? `
         <label class="f"><span class="f-label">${mode === 'gradient' ? 'Zone des points max' : 'Zone juste'} (degrés)</span>
             <input class="input" type="number" min="1" max="60" ${B('scoring.radius', 'int', 'data-refresh="card"')} value="${sc.radius}">
@@ -1818,6 +1906,7 @@ function afterChange(el, final) {
     if (el.dataset.live === 'pin') return updatePinLive(id);
     if (refresh === 'all') return renderAll();
     if (refresh === 'main') { renderSidebar(); return renderMain(); }
+    if (refresh === 'scoring') return refreshScoringPlan();
     if (refresh === 'side') renderSidebar();
     if (scope === 'question') {
         if (refresh === 'card' && (final || el.tagName === 'BUTTON' || el.tagName === 'SELECT')) rerenderCard(id);

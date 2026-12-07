@@ -61,7 +61,7 @@ check(await waitFor(()=>a.page.evaluate(()=>document.getElementById('big-buzzer'
 await a.page.dispatchEvent('#big-buzzer','mousedown');
 check(await waitFor(()=>h.page.evaluate(()=>currentBuzzedTeam==='Alpha')),'Alpha buzzed');
 await h.page.evaluate(()=>resolveBuzz(true));
-check(await h.page.evaluate(()=>getTeam('Alpha').score===2),'Alpha +2 (difficulty 2)');
+check(await h.page.evaluate(()=>getTeam('Alpha').score===20),'Alpha +20 (difficulty 2)');
 await h.page.evaluate(()=>{goToNextQuestion();revealAnswer();goToNextQuestion();});
 check(await h.page.evaluate(()=>currentScreen==='c_end'),'buzzer round ends on round-end screen');
 check(await waitFor(()=>m.page.evaluate(()=>/Manche suivante/.test(document.body.innerText))),'master offers next round');
@@ -80,7 +80,7 @@ await b.page.click('.ask-choice >> text=Vénus');
 check(await waitFor(()=>h.page.evaluate(()=>sim.closed)),'closed when every team answered');
 await h.page.evaluate(()=>revealSim());
 const qcmPts=await h.page.evaluate(()=>sim.results.Alpha.points);
-check(qcmPts>=2&&qcmPts<=3,'Alpha gets speed-weighted points: '+qcmPts);
+check(qcmPts>=20&&qcmPts<=30,'Alpha gets speed-weighted points: '+qcmPts);
 check(await h.page.evaluate(()=>sim.results.Beta.points===0),'Beta 0');
 check(await waitFor(()=>a.page.isVisible('.ask-result.good')),'phone A shows success');
 check(await waitFor(()=>b.page.isVisible('.ask-result.bad')),'phone B shows failure');
@@ -110,7 +110,7 @@ check(await b.page.isDisabled('#ask-body >> text=Valider')===false,'scientific n
 await b.page.fill('.ask-estimate input','200');await b.page.click('#ask-body >> text=Valider');
 await waitFor(()=>h.page.evaluate(()=>sim.closed));
 await h.page.evaluate(()=>revealSim());
-check(await h.page.evaluate(()=>sim.results.Alpha.points===2&&sim.results.Beta.points===0),'closest estimate wins');
+check(await h.page.evaluate(()=>sim.results.Alpha.points===20&&sim.results.Beta.points===0),'closest estimate wins');
 check(await h.page.isVisible('.sim-ranking li.win'),'ranking shown on host');
 await h.page.screenshot({path:SHOTS+'/5-estimate.png'});
 await h.page.evaluate(()=>goToNextQuestion());

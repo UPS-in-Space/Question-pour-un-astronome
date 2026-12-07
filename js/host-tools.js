@@ -23,7 +23,7 @@ function adjustQuestionTimer(deltaSec) {
 
 // ---------------------------------------------------------------------------
 // POINTS NÉGATIFS : mauvaise réponse au buzzer (réglage général, ou propre à la manche d'un quiz personnalisé)
-// 0 = pas de pénalité, 1 = −1 point, 2 = − les points de la question
+// 0 = pas de pénalité, 1 = −10 points (à l'échelle de la manche), 2 = − les points de la question
 // ---------------------------------------------------------------------------
 function wrongAnswerPenaltyMode() {
     const r = typeof currentRound === 'function' ? currentRound() : null;
@@ -36,7 +36,7 @@ function applyWrongPenalty(teamName) {
     if (currentPhase === 'tiebreak') return 0;
     const mode = wrongAnswerPenaltyMode();
     if (!mode || !getTeam(teamName)) return 0;
-    const p = mode === 2 ? getCurrentQuestionPoints() : 1;
+    const p = mode === 2 ? getCurrentQuestionPoints() : (typeof gameFixedPoints === 'function' ? gameFixedPoints(10) : 10);
     return -addPoints(teamName, -p);   // Ce qui a vraiment été retiré (le score ne passe pas sous 0)
 }
 

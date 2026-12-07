@@ -7,7 +7,7 @@
 // À changer à chaque mise en ligne (commande : node outils/maj-version.js), en même temps que
 // les « ?v=… » des fichiers .html : un téléphone ou une télécommande restés ouverts avec une
 // ancienne version le voient en se connectant à l'écran, et se rechargent tout seuls.
-const APP_VERSION = '2026.12.07-2027';
+const APP_VERSION = '2026.12.07-2132';
 
 // Appelé par les téléphones et la télécommande avec la version annoncée par l'écran de jeu.
 // Recharge la page une seule fois par version (pas de boucle si l'écran est lui-même en retard).

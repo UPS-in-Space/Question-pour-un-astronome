@@ -1624,7 +1624,7 @@ function geoBlockHtml(q) {
                 ${segBtn('question', q.id, 'scoring.mode', 'zone', 'Tous dans le cercle', mode)}
                 ${segBtn('question', q.id, 'scoring.mode', 'closest', 'Le plus proche', mode)}
             </div>
-            ${mode === 'gradient' ? `<small class="hint">Tous les points (${pts}) dans le petit cercle, puis de moins en moins jusqu'à 0 au bord du grand.${pts < 3 ? ' <b>Mettez des points libres (ex. 10) pour un dégradé fin.</b>' : ''}</small>` : ''}</div>
+            ${mode === 'gradient' ? `<small class="hint">Tous les points (${pts}) dans le petit cercle, puis de moins en moins jusqu'à 0 au bord du grand.${pts < 5 ? ' <b>Mettez au moins 5 points (points libres) pour un dégradé fin.</b>' : ''}</small>` : ''}</div>
         <label class="f"><span class="f-label">${mode === 'gradient' ? 'Cercle des points max' : 'Rayon du cercle'} : <b data-radius-label="${q.id}">${pctLabel(p.radius)}</b></span>
             <input type="range" min="0.2" max="15" step="0.1" ${B('pin.radius', 'pct', 'data-live="pin"')} value="${p.radius * 100}">
             <small class="hint">${radiusHint} En % de la largeur de la carte.</small></label>

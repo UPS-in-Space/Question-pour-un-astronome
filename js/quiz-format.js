@@ -15,7 +15,9 @@
     'use strict';
 
     const FORMAT = 'qpa-quiz';
-    const VERSION = 1;
+    // v2 : points ×10 (une question vaut 10, 20 ou 30 points selon sa difficulté), barème en pourcentage par manche
+    const VERSION = 2;
+    const POINT_SCALE = 10;     // Points par niveau de difficulté (Facile 10, Moyenne 20, Difficile 30)
 
     // Limites de sécurité à la lecture d'un zip (évite les « bombes zip »)
     const MAX_FILES = 2000;
@@ -160,6 +162,11 @@
 
     const DIFFICULTY_LABELS = { 1: 'Facile', 2: 'Moyenne', 3: 'Difficile' };
 
+    // Barème : « points » = les points des questions s'additionnent tels quels ;
+    // « percent » = chaque manche pèse un pourcentage de la partie, notée sur `total` points
+    const SCORING_MODES = { points: 'Points des questions', percent: 'Pourcentage par manche' };
+    const SCORING_TOTAL = 1000;
+
     // Qualité des images envoyées aux téléphones (variante « épingle »)
     const PHONE_QUALITY = {
         tiny: { label: 'Très légère', maxSide: 480, quality: 0.5 },
@@ -196,6 +203,7 @@
             version: VERSION,
             meta: { title: '', author: '', description: '', rules: '', cover: null, playMode: 'teams', created: t, updated: t },
             settings: { timer: 20, stealTimer: 10, answerTime: 5, falseStart: 0 },
+            scoring: { mode: 'points', total: SCORING_TOTAL },
             rounds: []
         };
     }
@@ -232,6 +240,7 @@
             intro: '',
             rules: '',
             duel: '', sudden: false, catchup: false,
+            weight: null,      // Barème en pourcentage : part de la partie (%) ; null = part égale du reste
             draw: { mode: 'all', count: 10, order: 'fixed' },
             settings: defaultRoundSettings(type)
         };
@@ -437,7 +446,16 @@
         delete s.jokers;
         quiz.settings = s;
 
+        const sc = Object.assign({}, base.scoring, isPlainObject(raw.scoring) ? raw.scoring : {});
+        sc.mode = SCORING_MODES[sc.mode] ? sc.mode : 'points';
+        sc.total = clampInt(sc.total, 10, 100000, SCORING_TOTAL);
+        quiz.scoring = sc;
+
         quiz.rounds = Array.isArray(raw.rounds) ? raw.rounds.filter(isPlainObject).map(normalizeRound) : [];
+        // Quiz de la v1 (points de 1 à 3) : les points libres passent à la nouvelle échelle (×10)
+        if (Number(raw.version) === 1) {
+            forEachQuestion(quiz, q => { if (q.points != null) q.points = Math.min(10000, q.points * POINT_SCALE); });
+        }
         return quiz;
     }
 
@@ -453,6 +471,7 @@
         r.duel = DUEL_MODES[raw.duel] && raw.duel ? raw.duel : '';
         r.sudden = raw.sudden === true;     // Mort subite : une erreur et l'équipe ne joue plus de la manche
         r.catchup = raw.catchup === true;   // Rattrapage : seule la moitié la moins bien classée joue
+        r.weight = (raw.weight == null || raw.weight === '') ? null : clampInt(raw.weight, 0, 100, null);
         r.draw = Object.assign(base.draw, isPlainObject(raw.draw) ? raw.draw : {});
         r.draw.mode = r.draw.mode === 'random' ? 'random' : 'all';
         r.draw.count = clampInt(r.draw.count, 1, 500, 10);
@@ -499,7 +518,7 @@
         q.d = str(raw.d);
         q.notes = str(raw.notes);
         q.difficulty = clampInt(raw.difficulty != null ? raw.difficulty : raw.pts, 1, 3, 1);
-        q.points = (raw.points == null || raw.points === '') ? null : clampInt(raw.points, 0, 1000, null);
+        q.points = (raw.points == null || raw.points === '') ? null : clampInt(raw.points, 0, 10000, null);
         q.img = cleanPath(raw.img);
         q.imgAnswer = cleanPath(raw.imgAnswer);
         q.media = cleanMediaPath(raw.media);
@@ -718,9 +737,61 @@
         return paths;
     }
 
-    // Points d'une question : points libres s'ils sont renseignés, sinon la difficulté
+    // Points d'une question : points libres s'ils sont renseignés, sinon la difficulté × 10
     function questionPoints(q) {
-        return (q.points != null && q.points !== '') ? Number(q.points) : q.difficulty;
+        return (q.points != null && q.points !== '') ? Number(q.points) : q.difficulty * POINT_SCALE;
+    }
+
+    // Points multipliés par le coefficient d'une manche (barème en pourcentage), arrondis ; au moins 1 si le coefficient n'est pas nul
+    function scaledPoints(points, coef) {
+        if (!(points > 0)) return 0;
+        if (coef == null || coef === 1) return points;
+        return coef > 0 ? Math.max(1, Math.round(points * coef)) : 0;
+    }
+
+    // Maximum qu'une équipe peut gagner dans une manche, en points de base (sans spéciaux ni vol).
+    // Tirage au sort : nombre tiré × valeur moyenne. À la carte : questions de son thème (dépend du nombre d'équipes).
+    function roundMaxPoints(round, nTeams) {
+        const sum = list => list.reduce((t, q) => t + questionPoints(q), 0);
+        if (round.themes) {
+            const themes = round.themes.filter(t => t.questions.length);
+            const all = themes.flatMap(t => t.questions);
+            if (!all.length) return 0;
+            const longest = Math.max(...themes.map(t => t.questions.length));
+            const per = round.settings.perTheme > 0 ? round.settings.perTheme : longest;
+            const n = Math.max(1, Math.min(per, longest, Math.floor((round.settings.maxTotal || 30) / Math.max(1, nTeams || 1))));
+            return sum(all) / all.length * n;
+        }
+        const list = round.questions || [];
+        if (!list.length) return 0;
+        if (round.draw && round.draw.mode === 'random') return sum(list) / list.length * Math.min(round.draw.count, list.length);
+        return sum(list);
+    }
+
+    // Barème de la partie : pour chaque manche, maximum par équipe, part de la partie (%) et coefficient des points.
+    // Mode « points » : coefficient 1, la part est celle des maximums. Mode « percent » : les manches sans poids se
+    // partagent ce que laissent les autres ; si le total n'est pas 100 %, les parts sont ramenées à 100 %.
+    function scoringPlan(quiz, nTeams) {
+        const sc = quiz.scoring || { mode: 'points', total: SCORING_TOTAL };
+        const percent = sc.mode === 'percent';
+        const rows = quiz.rounds.map(r => ({ id: r.id, max: roundMaxPoints(r, nTeams), weight: r.weight == null ? null : r.weight, share: 0, coef: 1 }));
+        const playable = rows.filter(x => x.max > 0);
+        if (!percent) {
+            const tot = playable.reduce((t, x) => t + x.max, 0);
+            playable.forEach(x => { x.share = tot ? x.max / tot * 100 : 0; });
+            return { percent, total: Math.round(tot), rows, setSum: 0, normalized: false };
+        }
+        const set = playable.filter(x => x.weight != null), free = playable.filter(x => x.weight == null);
+        const setSum = set.reduce((t, x) => t + x.weight, 0);
+        const rest = Math.max(0, 100 - setSum);
+        playable.forEach(x => { x.w = x.weight != null ? x.weight : (free.length ? rest / free.length : 0); });
+        const sumW = playable.reduce((t, x) => t + x.w, 0);
+        playable.forEach(x => {
+            x.share = sumW ? x.w / sumW * 100 : 0;
+            x.coef = x.share / 100 * sc.total / x.max;
+            delete x.w;
+        });
+        return { percent, total: sc.total, rows, setSum, normalized: playable.length > 0 && Math.abs(sumW - 100) > 0.01 };
     }
 
     // Nombre de questions jouées dans une manche
@@ -776,11 +847,12 @@
 
     // Placer sur l'image (épingle) : distance à la bonne position, en fraction de la largeur de l'image,
     // et points gagnés selon le mode (« closest » : à départager entre joueurs, donc points = null ici)
-    function pinScore(q, guess) {
+    // `full` : points de la question pendant la partie (coefficient de la manche, bonus), par défaut ses points
+    function pinScore(q, guess, full) {
         const p = q.pin;
         const aspect = p.aspect || 1;
         const distance = Math.hypot(guess.x - p.x, (guess.y - p.y) * aspect);
-        const full = questionPoints(q);
+        if (full == null) full = questionPoints(q);
         let points = null;
         if (q.scoring.mode === 'zone') points = distance <= p.radius ? full : 0;
         else if (q.scoring.mode === 'gradient') {
@@ -798,9 +870,9 @@
         const c = Math.sin(a.dec * R) * Math.sin(b.dec * R) + Math.cos(a.dec * R) * Math.cos(b.dec * R) * Math.cos((a.ra - b.ra) * R);
         return Math.acos(Math.max(-1, Math.min(1, c))) / R;
     }
-    function skyScore(q, guess) {
+    function skyScore(q, guess, full) {
         const distance = skyDistance(q.target, guess);
-        const full = questionPoints(q);
+        if (full == null) full = questionPoints(q);
         const { mode, radius, outer } = q.scoring;
         let points = null;
         if (mode === 'zone') points = distance <= radius ? full : 0;
@@ -945,6 +1017,10 @@
         if (!quiz.meta.title.trim()) add('warning', 'Le quiz n\'a pas de titre.');
         if (quiz.meta.cover && !hasImage(quiz.meta.cover)) add('error', 'L\'image de couverture est introuvable.');
         if (!quiz.rounds.length) add('error', 'Le quiz ne contient aucune manche.');
+        if (quiz.scoring && quiz.scoring.mode === 'percent' && quiz.rounds.length) {
+            const plan = scoringPlan(quiz, 6);
+            if (plan.normalized) add('warning', `Barème : les poids des manches font ${plan.setSum} % ; ils sont ramenés à 100 %.`);
+        }
 
         quiz.rounds.forEach((round, ri) => {
             const where = { roundId: round.id };
@@ -1048,7 +1124,7 @@
                     if (q.pin.x == null || q.pin.y == null) err("la position correcte n'est pas placée sur l'image.");
                     if (q.scoring.mode === 'gradient') {
                         if (q.pin.outer <= q.pin.radius) err('le cercle du dégradé doit être plus grand que le cercle des points max.');
-                        if (questionPoints(q) < 2) warn('avec 1 point, le dégradé ne donne que 1 ou 0 : mettez des points libres (ex. 10).');
+                        if (questionPoints(q) < 5) warn('avec si peu de points, le dégradé est grossier : mettez au moins 5 points (points libres).');
                     }
                 }
                 break;
@@ -1061,7 +1137,7 @@
                     && SkyAstro.observer(q.site.date, q.site.lat, q.site.lon).toHor(q.target.ra, q.target.dec).alt < 0) warn("l'objet est sous l'horizon à cette date : les joueurs ne le verront pas.");
                 if (q.scoring.mode === 'gradient') {
                     if (q.scoring.outer <= q.scoring.radius) err('le cercle du dégradé doit être plus grand que la zone juste.');
-                    if (questionPoints(q) < 2) warn('avec 1 point, le dégradé ne donne que 1 ou 0 : mettez des points libres (ex. 10).');
+                    if (questionPoints(q) < 5) warn('avec si peu de points, le dégradé est grossier : mettez au moins 5 points (points libres).');
                 }
                 break;
             case 'skyid': {
@@ -1087,7 +1163,7 @@
                 if (q.pin.x == null || q.pin.y == null) err("le bon endroit n'est pas placé sur la carte.");
                 if (q.scoring.mode === 'gradient') {
                     if (q.pin.outer <= q.pin.radius) err('le cercle du dégradé doit être plus grand que le cercle des points max.');
-                    if (questionPoints(q) < 2) warn('avec 1 point, le dégradé ne donne que 1 ou 0 : mettez des points libres (ex. 10).');
+                    if (questionPoints(q) < 5) warn('avec si peu de points, le dégradé est grossier : mettez au moins 5 points (points libres).');
                 }
                 break;
             case 'order': {
@@ -1303,13 +1379,13 @@
     }
 
     window.QuizFormat = {
-        statKey, FORMAT, VERSION, TYPES, TYPE_KEYS, MIX_TYPES, DIFFICULTY_LABELS, ORDER_MODES, PHONE_QUALITY, IMAGE_TYPES, MEDIA_TYPES, REVEAL_MODES, QUESTION_SPECIALS, DUEL_MODES, QUIZ_JOKERS,
+        statKey, FORMAT, VERSION, POINT_SCALE, SCORING_MODES, SCORING_TOTAL, TYPES, TYPE_KEYS, MIX_TYPES, DIFFICULTY_LABELS, ORDER_MODES, PHONE_QUALITY, IMAGE_TYPES, MEDIA_TYPES, REVEAL_MODES, QUESTION_SPECIALS, DUEL_MODES, QUIZ_JOKERS,
         uid, clone, extOf, cleanPath, cleanMediaPath, isMediaPath,
         normalizeAnswer, textAnswerMatches, sequenceScore,
         newQuiz, newRound, newTheme, newQuestion,
         normalizeQuiz, normalizeRound, normalizeQuestion,
         forEachQuestion, roundQuestions, countQuestions, collectImagePaths,
-        questionPoints, playedCount, drawQuestions, orderQuestions, choiceOrder, pinScore, skyScore, skyDistance, traceScore, newSite, normalizeSite, SKY_VIEWS, SKY_SHOW, SKY_MAGS, SKY_BODIES, GEO_MAP_KEYS,
+        questionPoints, scaledPoints, roundMaxPoints, scoringPlan, playedCount, drawQuestions, orderQuestions, choiceOrder, pinScore, skyScore, skyDistance, traceScore, newSite, normalizeSite, SKY_VIEWS, SKY_SHOW, SKY_MAGS, SKY_BODIES, GEO_MAP_KEYS,
         questionType, subRound, effectiveRound,
         escapeHtml, formatText, plainText, hasMarkup, answerText, formatNumber, formatBytes,
         validateQuiz, validateQuestion,

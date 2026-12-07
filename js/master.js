@@ -301,9 +301,9 @@ function renderScoreList(teamsList){
         const more = el('div', 'score-more');
         more.hidden = !open;
         const five = el('div', 'score-five');
-        [[-5, 'minus', '−5'], [5, 'plus', '+5']].forEach(([delta, cls, label]) => {
+        [[-10, 'minus', '−10'], [10, 'plus', '+10']].forEach(([delta, cls, label]) => {
             const b = el('button', 'btn-tiny wide ' + cls, label);
-            b.setAttribute('aria-label', (delta > 0 ? 'Ajouter 5 points à ' : 'Retirer 5 points à ') + t.name);
+            b.setAttribute('aria-label', (delta > 0 ? 'Ajouter 10 points à ' : 'Retirer 10 points à ') + t.name);
             b.addEventListener('click', () => sendScoreCmd(t.name, delta));
             five.appendChild(b);
         });

@@ -193,7 +193,7 @@ const LOGO = path.join(ROOT, 'assets/logo.png');
     const files = fflate.unzipSync(fs.readFileSync(zipPath));
     const names = Object.keys(files);
     const json = JSON.parse(fflate.strFromU8(files['quiz.json']));
-    check(json.format === 'qpa-quiz' && json.version === 1 && json.rounds.length === 6, 'quiz.json format/version/rounds');
+    check(json.format === 'qpa-quiz' && json.version === 2 && json.rounds.length === 6, 'quiz.json format/version/rounds');
     const pinQ = json.rounds[3].questions[1];
     check(pinQ.phoneImg && names.includes(pinQ.phoneImg), 'phone image generated: ' + pinQ.phoneImg + ' (' + (files[pinQ.phoneImg] || []).length + ' o)');
     check(names.filter(n => n.startsWith('images/')).length === 2, 'two board images in zip: ' + names.join(', '));

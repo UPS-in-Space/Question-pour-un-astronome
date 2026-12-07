@@ -53,7 +53,7 @@ check(await m.evaluate(()=>[...document.querySelectorAll('.score-more')].every(x
 await m.click('#score-list .score-row:has-text("Gamma") .score-who');
 check(await waitFor(()=>m.isVisible('#score-list .score-row:has-text("Gamma") .score-more')),'tap a team: its management unfolds');
 await m.click('#score-list .score-row:has-text("Gamma") .btn-tiny.plus.wide');
-check(await waitFor(()=>h.evaluate(()=>getTeam('Gamma').score===8)),'+5 from the remote');
+check(await waitFor(()=>h.evaluate(()=>getTeam('Gamma').score===13)),'+10 from the remote');
 check(await waitFor(()=>m.evaluate(()=>/Gamma/.test(document.querySelector('#score-list .score-row').textContent))),'list re-sorted, Gamma now first');
 check(await m.isVisible('#score-list .score-row:has-text("Gamma") .score-more'),'unfolded team stays open after the update');
 await m.click('#score-list .score-row:has-text("Beta") .btn-tiny.minus >> nth=0');

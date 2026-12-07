@@ -31,7 +31,7 @@ const SETTINGS_SCHEMA = [
         items: [
             { key: 'falseStart', label: 'Faux départ', type: 'choice', def: 0, options: [[0, 'Désactivé'], [1, 'Doux'], [2, 'Strict'], [3, 'Verrouillé']],
               hint: "Les buzzers s'ouvrent après le temps de lecture de la question. Doux : buzzer trop tôt = 2 s de pénalité. Strict : buzzer trop tôt = bloqué pour la question. Verrouillé : le bouton ne réagit pas pendant la lecture, sans pénalité." },
-            { key: 'negative', label: 'Mauvaise réponse au buzzer', type: 'choice', def: 0, options: [[0, 'Sans pénalité'], [1, '−1 point'], [2, '− les points']],
+            { key: 'negative', label: 'Mauvaise réponse au buzzer', type: 'choice', def: 0, options: [[0, 'Sans pénalité'], [1, '−10 points'], [2, '− les points']],
               hint: "Points retirés à l'équipe qui se trompe (pas au départage), sans jamais descendre sous 0. Un quiz personnalisé peut le régler manche par manche." },
             { key: 'kids', label: 'Version enfants', type: 'toggle', def: 0,
               hint: 'Minuteurs 50 % plus longs, jamais de points négatifs, textes plus gros sur les téléphones.' },
@@ -50,7 +50,7 @@ const SETTINGS_SCHEMA = [
             { key: 'jokerTime', label: 'Joker temps (+10 s)', type: 'stepper', min: 0, max: 3, def: 0, unit: '/ équipe', zero: 'Aucun',
               hint: "Question où chacun répond sur son téléphone : 10 secondes de plus pour cette équipe." },
             { key: 'jokerHint', label: 'Joker indice', type: 'stepper', min: 0, max: 3, def: 0, unit: '/ équipe', zero: 'Aucun',
-              hint: "Affiche sur le téléphone l'indice prévu dans le quiz (éditeur), contre 1 point." },
+              hint: "Affiche sur le téléphone l'indice prévu dans le quiz (éditeur), contre 10 points." },
             { key: 'jokerSteal', label: 'Joker vol', type: 'stepper', min: 0, max: 3, def: 0, unit: '/ équipe', zero: 'Aucun',
               hint: "Après l'erreur d'une autre équipe au buzzer : l'équipe prend la main sans attendre de buzzer." },
             { key: 'stealWait', label: 'Temps réservé au vol', type: 'stepper', min: 0, max: 10, def: 2, unit: 's', zero: 'Aucun',

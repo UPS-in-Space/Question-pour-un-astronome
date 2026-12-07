@@ -799,3 +799,16 @@ html.ed-light .seg-btn.on { background: #191631; color: #FAF0C9; }
 .sky-site-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0.5rem 0.8rem; margin: 0.2rem 0 0.3rem; }
 .sky-site-quick > span { display: flex; gap: 0.3rem; flex-wrap: wrap; }
 .ph-eyepiece { border-radius: 50%; aspect-ratio: 1; }
+
+/* Barème : poids des manches */
+.plan-table { width: 100%; border-collapse: collapse; margin: 1rem 0 0.8rem; font-size: 0.92rem; }
+.plan-table th { text-align: left; font: 700 0.72rem/1.2 var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--slate-light); padding: 0 0.6rem 0.5rem; }
+.plan-table td { padding: 0.45rem 0.6rem; border-top: 1px solid var(--line); vertical-align: middle; }
+.plan-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.plan-round { display: flex; align-items: center; gap: 0.55rem; min-width: 0; }
+.plan-title { font-weight: 700; color: var(--cream); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 18rem; }
+.plan-weight { width: 5.2rem; text-align: right; padding: 0.3rem 0.5rem; }
+.plan-share { display: flex; align-items: center; gap: 0.6rem; min-width: 9rem; }
+.plan-share b { font-variant-numeric: tabular-nums; min-width: 3rem; text-align: right; }
+.plan-bar { flex: 1; height: 0.45rem; border-radius: var(--pill); background: var(--ink); overflow: hidden; }
+.plan-bar i { display: block; height: 100%; background: var(--sun); border-radius: inherit; transition: width 0.2s; }

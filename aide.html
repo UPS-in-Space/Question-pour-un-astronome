@@ -6,8 +6,8 @@
     <title>Aide - Questions pour un Astronome</title>
     <link rel="icon" type="image/png" href="assets/logo.png">
     <link rel="manifest" href="manifest.webmanifest">
-    <link href="vendor/fonts/fonts.css?v=2026.12.07-2027" rel="stylesheet">
-    <link rel="stylesheet" href="css/theme.css?v=2026.12.07-2027">
+    <link href="vendor/fonts/fonts.css?v=2026.12.07-2132" rel="stylesheet">
+    <link rel="stylesheet" href="css/theme.css?v=2026.12.07-2132">
     <style>
         body { margin: 0; background: var(--navy, #191631); color: var(--white, #fff); font-family: var(--font-body, "Josefin Sans", sans-serif); line-height: 1.55; }
         .wrap { max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
@@ -85,7 +85,7 @@
         <ul>
             <li>Il faut le code du salon <b>et</b> le code télécommande (4 chiffres, touche <kbd>P</kbd> sur l'écran de jeu).</li>
             <li>Vous y voyez la question, la réponse, vos notes et l'équipe qui a la main ; vous validez Vrai / Faux et passez à la suite.</li>
-            <li>Outils : pause, son, scores (classement, ±1 sur chaque ligne ; toucher une équipe pour ±5, faux départ, renommer, buzzer pour elle, retirer).</li>
+            <li>Outils : pause, son, scores (classement, ±1 sur chaque ligne ; toucher une équipe pour ±10, faux départ, renommer, buzzer pour elle, retirer).</li>
             <li>Écran des règles : « Toutes » ou « Une par une » (cartes qui défilent, ‹ ›), aussi depuis l'écran de jeu (flèches ← →).</li>
             <li><b>✦ Spéciaux</b> : bonus ×2, tout ou rien ×3, paris, duel, manche spéciale en cours et jokers restants, dans un panneau à part. Annuler un pari ou finir un duel demande un second appui ; une bande au-dessus des commandes montre ce qui est en cours.</li>
             <li><b>Déroulé</b> (en haut) : les étapes de la soirée, l'étape en cours, ce qu'il faut dire et ce qu'il faut faire ensuite. Idéal pour une première animation ; « Masquer » le replie.</li>
@@ -103,7 +103,7 @@
             <tr><td><b>Intrus</b></td><td>Trouver l'élément qui n'a rien à faire dans la liste.</td></tr>
             <tr><td><b>Estimation</b></td><td>Une valeur à deviner : la plus proche gagne (ou points selon l'écart).</td></tr>
             <tr><td><b>Ligne du temps</b></td><td>Placer une date sur une frise : plus on est près, plus on gagne.</td></tr>
-            <tr><td><b>Vrai/faux en rafale</b></td><td>Une série d'affirmations à enchaîner avant la fin du temps : 1 point par bonne réponse.</td></tr>
+            <tr><td><b>Vrai/faux en rafale</b></td><td>Une série d'affirmations à enchaîner avant la fin du temps : les points de la question au prorata des bonnes réponses.</td></tr>
             <tr><td><b>Placer sur l'image</b></td><td>Toucher le bon endroit sur l'image.</td></tr>
             <tr><td><b>Géolocalisation</b></td><td>Une photo ou une vidéo s'affiche : chacun place sur la carte de son téléphone (Lune, Mars, Terre, Système solaire ou carte importée) l'endroit où elle a été faite. Plus on est près, plus on gagne.</td></tr>
             <tr><td><b>Carte du ciel</b></td><td>Placer une étoile, une constellation, une nébuleuse ou une planète sur la carte du ciel. Selon la question : un champ fixe, tout le ciel à parcourir (glisser pour se déplacer, pincer pour zoomer), ou un <b>oculaire</b> de télescope à pointer (glisser, bouton « Chercheur » pour un champ plus large, valider quand l'objet est au centre). Le ciel peut être celui d'une date et d'un lieu, vu depuis l'horizon. Plus on est près, plus on gagne.</td></tr>
@@ -129,7 +129,7 @@
         <p>Les jokers temps, indice, vol et bouclier s'affichent en cartes en bas du téléphone : petites et grises tant qu'ils ne servent pas, grandes et jaunes quand ils peuvent servir :</p>
         <ul>
             <li><b>⏱ Temps +10 s</b> : question où chacun répond sur son téléphone ; elle reste ouverte 10 s de plus pour l'équipe.</li>
-            <li><b>💡 Indice</b> : l'indice écrit dans le quiz (éditeur) s'affiche sur le téléphone, contre 1 point.</li>
+            <li><b>💡 Indice</b> : l'indice écrit dans le quiz (éditeur) s'affiche sur le téléphone, contre 10 points.</li>
             <li><b>🦊 Vol</b> : une autre équipe vient de se tromper au buzzer ; l'équipe prend la main sans course au buzzer. Les buzzers restent fermés 2 s (« Vol possible ») pour lui en laisser le temps (Paramètres › Jokers › Attente du vol).</li>
             <li><b>🛡 Bouclier</b> : juste après une erreur qui a coûté des points, l'équipe les récupère.</li>
         </ul>
@@ -166,6 +166,7 @@
             <li>Règles : « Règles du jeu » dans le panneau du quiz, et « Règle de la manche » dans chaque manche (sinon l'explication est automatique). Elles s'affichent sur l'écran des règles ; « Voir l'écran des règles » l'ouvre tel qu'il sera projeté.</li>
             <li>Jokers et spéciaux : nombre de jokers par équipe et grand pari final dans le panneau du quiz ; question « Bonus ×2 », « Pariée » ou « Tout ou rien ×3 » et « Indice » dans « Plus d'options » ; « Manche en duel », « Mort subite » et « Rattrapage » dans chaque manche.</li>
             <li>Le ciel : « Ajouter une manche » › famille « Le ciel » (carte du ciel, quel astre ?, tracer la constellation). « Date et lieu » place le Soleil, la Lune et les planètes au jour choisi, avec une vue horizon ; <b>✨ Le ciel de ce soir</b> fabrique toute une manche pour une date et un lieu (phase de la Lune, planètes visibles, étoile brillante, constellation à tracer).</li>
+            <li>Barème (Le quiz › Barème) : une question vaut 10, 20 ou 30 points selon sa difficulté. « Pourcentage par manche » : chaque manche compte pour une part de la partie, notée sur 1000 points par défaut ; le tableau montre le maximum, la part et la valeur d'une question de chaque manche.</li>
             <li>La réussite de chaque question déjà jouée s'affiche sur sa fiche (✓ 72 %) ; le détail est dans l'accueil › Historique › « Statistiques des questions » (trop facile, trop dure, export CSV).</li>
             <li>Pour tester le jeu à la main : le quiz « Banc d'essai (test du jeu) » de l'accueil joue une manche de chaque type, réponses écrites dans les questions.</li>
             <li>« Exporter » crée le fichier <b>.quiz.zip</b> à ouvrir sur l'écran de jeu.</li>

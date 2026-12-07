@@ -49,6 +49,30 @@ function currentRound() {
     return seg || customGame.quiz.rounds[customGame.roundIndex] || null;
 }
 
+// Barème en pourcentage : coefficient des points de la manche (1 sinon). Calculé une fois par partie, avec le
+// nombre d'équipes au premier besoin (À la carte en dépend) ; une manche mixte garde celui de la manche entière.
+function roundCoef(r = currentRound()) {
+    if (!customGame || !r) return 1;
+    const quiz = customGame.quiz;
+    if (!quiz.scoring || quiz.scoring.mode !== 'percent') return 1;
+    if (!customGame.coefs) {
+        customGame.coefs = {};
+        QF_().scoringPlan(quiz, Math.max(1, teams.length)).rows.forEach(x => { customGame.coefs[x.id] = x.coef; });
+    }
+    const c = customGame.coefs[r.mixedFrom || r.id];
+    return c == null ? 1 : c;
+}
+
+// Valeur d'une question pendant la partie : ses points (10, 20, 30 ou libres) × coefficient de la manche
+function gamePoints(q, r) {
+    return QF_().scaledPoints(QF_().questionPoints(q), roundCoef(r));
+}
+
+// Valeur fixe (pénalité « −10 points ») à l'échelle de la manche en cours
+function gameFixedPoints(n) {
+    return customGame ? QF_().scaledPoints(n, roundCoef()) : n;
+}
+
 function customWords() {
     return customGame && customGame.quiz.meta.playMode === 'solo'
         ? { one: 'joueur', many: 'joueurs', each: 'chaque joueur', Each: 'Chaque joueur' }
@@ -282,7 +306,7 @@ function roundHowTo(r) {
         case 'text': return `${w.Each} tape sa réponse sur son téléphone. Les petites fautes sont pardonnées.`;
         case 'intrus': return `${w.Each} trouve l'intrus parmi les propositions, sur son téléphone${r.settings.speedBonus ? ', et plus on répond vite, plus on gagne' : ''}.`;
         case 'timeline': return `${w.Each} place l'événement sur la frise : plus on est près de la bonne date, plus on gagne.`;
-        case 'rafale': return `${w.Each} enchaîne les affirmations (vrai ou faux) avant la fin du temps : des points pour chaque bonne réponse.`;
+        case 'rafale': return `${w.Each} enchaîne les affirmations (vrai ou faux) avant la fin du temps : plus on a de bonnes réponses, plus on gagne.`;
         case 'reveal': return `L'image devient nette petit à petit : le premier qui buzze répond.`;
         case 'mixed': {
             const QF = QF_();
@@ -304,13 +328,16 @@ function customRulesHtml() {
     const settings = readSettings();
     const hasBuzzer = quiz.rounds.some(r => r.type === 'mixed' ? r.questions.some(q => QF_().TYPES[QF_().questionType(q, r)].buzzer) : QF_().TYPES[r.type].buzzer);
     const reorder = typeof canReorderRounds === 'function' && canReorderRounds();
+    // Barème en pourcentage : part de chaque manche, partie notée sur le total
+    const plan = quiz.scoring && quiz.scoring.mode === 'percent' ? QF_().scoringPlan(quiz, Math.max(1, teams.length)) : null;
+    const shareOf = id => { const row = plan && plan.rows.find(x => x.id === id); return row && row.max > 0 ? ` · <b>${Math.round(row.share)} %</b> des points` : ''; };
     const cards = quiz.rounds.map((r, i) => `
         <article class="rule-card">
             <span class="rule-num">${i + 1}</span>
             ${reorder ? `<span class="rule-move"><button class="btn-move" onclick="moveCustomRound(${i}, -1)" ${i === 0 ? 'disabled' : ''} aria-label="Monter la manche">↑</button><button class="btn-move" onclick="moveCustomRound(${i}, 1)" ${i === quiz.rounds.length - 1 ? 'disabled' : ''} aria-label="Descendre la manche">↓</button></span>` : ''}
             <h3>${escapeHtml(r.title || QF_().TYPES[r.type].label)}</h3>
             <ul>
-                <li><strong>${roundPlayedLabel(r)}</strong> · ${QF_().TYPES[r.type].label}</li>
+                <li><strong>${roundPlayedLabel(r)}</strong> · ${QF_().TYPES[r.type].label}${shareOf(r.id)}</li>
                 <li>${roundRuleHtml(r)}</li>
             </ul>
         </article>`).join('');
@@ -323,6 +350,7 @@ function customRulesHtml() {
         ${quiz.meta.description ? `<p class="rules-intro">${QF_().formatText(quiz.meta.description)}</p>` : ''}
         ${quiz.meta.rules && quiz.meta.rules.trim() ? `<div class="rules-own">${QF_().formatText(quiz.meta.rules)}</div>` : ''}
         ${hasBuzzer ? `<p class="rules-intro"><span>Manches à buzzer : une seule tentative par ${customWords().one} et par question${settings.timer ? `, ${settings.timer} secondes pour buzzer` : ''}, puis <b>${settings.answerTime} secondes</b> pour répondre.</span></p>` : ''}
+        ${plan ? `<p class="rules-intro"><span>Partie notée sur <b>${plan.total} points</b>, répartis entre les manches.</span></p>` : ''}
         <div class="rules-grid rules-custom ${quiz.rounds.length > 6 ? 'rules-many' : ''}">${cards}</div>
         <div class="screen-actions">
             <button class="btn btn-primary btn-lg" onclick="startPhase1()">Lancer la partie</button>
@@ -342,7 +370,7 @@ function toLegacy(q, round) {
         a: escapeHtml(q.a),
         d: QF.formatText(q.d),
         notes: q.notes ? QF.formatText(q.notes) : '',
-        pts: QF.questionPoints(q),
+        pts: gamePoints(q, round),
         img: q.img || null,
         imgAnswer: q.imgAnswer || null,
         media: q.media || null,
@@ -360,6 +388,7 @@ function startCustomRound(index) {
     const rounds = customGame.quiz.rounds;
     if (index >= rounds.length) { preparePodiumTransition(); return; }
     customGame.roundIndex = index;
+    if (index === 0) customGame.coefs = null;   // Nouvelle partie : coefficients recalculés avec les équipes inscrites
     customGame.segments = null;
     customGame.segIndex = 0;
     const r = rounds[index];
@@ -591,7 +620,7 @@ function toggleTextVerdict(teamName) {
     const now = !textVerdict(teamName);
     sim.verdicts[teamName] = now;
     const before = sim.results[teamName] ? sim.results[teamName].points : 0;
-    const P = QF_().questionPoints(sim.q) * bonusFactor();
+    const P = gamePoints(sim.q) * bonusFactor();
     const after = now ? P : 0;
     sim.results[teamName] = { correct: now, points: after };
     if (after !== before) addPoints(teamName, after - before);
@@ -962,7 +991,8 @@ function closeSimAnswers() {
 function computeSimResults() {
     const QF = QF_();
     const q = sim.q;
-    const P = QF.questionPoints(q) * bonusFactor();
+    const base = gamePoints(q);
+    const P = base * bonusFactor();
     const res = {};
     const entries = Object.entries(sim.answers);
     // Bonus de rapidité : de 100 % (réponse immédiate) à 50 % (dernière seconde) des points
@@ -993,7 +1023,7 @@ function computeSimResults() {
             const dists = entries.map(([t, a]) => [t, QF.skyDistance(q.target, a.value)]);
             if (dists.length) closestWins(dists);
         } else {
-            entries.forEach(([t, a]) => { const s = QF.skyScore(q, a.value); const pts = s.points * bonusFactor(); res[t] = { correct: pts > 0, points: pts }; });
+            entries.forEach(([t, a]) => { const s = QF.skyScore(q, a.value, base); const pts = s.points * bonusFactor(); res[t] = { correct: pts > 0, points: pts }; });
         }
     } else if (sim.type === 'trace') {
         entries.forEach(([t, a]) => {
@@ -1009,7 +1039,7 @@ function computeSimResults() {
             const dists = entries.map(([t, a]) => [t, QF.pinScore(q, a.value).distance]);
             if (dists.length) closestWins(dists);
         } else {
-            entries.forEach(([t, a]) => { const s = QF.pinScore(q, a.value); const pts = s.points * bonusFactor(); res[t] = { correct: pts > 0, points: pts }; });
+            entries.forEach(([t, a]) => { const s = QF.pinScore(q, a.value, base); const pts = s.points * bonusFactor(); res[t] = { correct: pts > 0, points: pts }; });
         }
     } else if (sim.type === 'order' || sim.type === 'match') {
         const n = (sim.items || sim.pairs).length;
@@ -1023,7 +1053,8 @@ function computeSimResults() {
         entries.forEach(([t, a]) => { const ok = textVerdict(t); res[t] = { correct: ok, points: ok ? timed(a.elapsed) : 0 }; });
     } else if (sim.type === 'rafale') {
         const n = sim.statements.length;
-        entries.forEach(([t, a]) => { const good = rafaleGood(a.value); res[t] = { correct: good === n, points: good * P, good }; });
+        // Les points de la question, au prorata des bonnes réponses : une rafale vaut une question
+        entries.forEach(([t, a]) => { const good = rafaleGood(a.value); res[t] = { correct: good === n, points: n ? Math.round(P * good / n) : 0, good }; });
     }
     return res;
 }

@@ -74,7 +74,7 @@ Faux départ (option, désactivée par défaut, réglable depuis la télécomman
 Animateur :
 - Scores de la télécommande : classement (🥇 🥈 🥉, puis le rang), avatar, score, écart avec la tête et une barre de
   progression ; en haut, le nombre d'équipes et de téléphones connectés. −1 / +1 directement sur chaque ligne.
-  Toucher une équipe déplie sa gestion : −5 / +5, faux départ, ✎ Renommer, 🔔 Buzzer pour elle (sans téléphone),
+  Toucher une équipe déplie sa gestion : −10 / +10, faux départ, ✎ Renommer, 🔔 Buzzer pour elle (sans téléphone),
   ✕ Retirer. Elle reste dépliée pendant que les scores changent.
 - Retirer une équipe (en cas de souci) : télécommande > Scores > toucher l'équipe > « ✕ Retirer » puis « Retirer ? »
   dans les 4 secondes.
@@ -162,15 +162,16 @@ Charte graphique :
   crée la manche.
 - Pour commencer : « Partir de zéro », « Ouvrir un .zip » (modifier un quiz déjà exporté, ou glisser le .zip sur la page),
   ou « Importer le quiz de base » (les 3 manches et toutes les questions de js/questions.js).
-- Chaque question : texte (**gras**, *italique*), réponse, anecdote, difficulté (1 à 3, sert au tirage équilibré),
-  points libres facultatifs (remplacent la difficulté pour le score), image de la question et image de la réponse.
+- Chaque question : texte (**gras**, *italique*), réponse, anecdote, difficulté (facile 10 points, moyenne 20,
+  difficile 30 ; sert aussi au tirage équilibré), points libres facultatifs (remplacent la difficulté pour le score),
+  image de la question et image de la réponse.
 - Placer sur l'image :
   - Grille : choisir le nombre de lignes et colonnes, puis cliquer la ou les cases correctes. Option « Image allégée sur les
     téléphones » (cochée par défaut) : la grille s'affiche sur une petite version de l'image, envoyée une seule fois.
   - Épingle : cliquer l'endroit exact sur l'image, régler le rayon du cercle, choisir l'image envoyée aux téléphones
     (très légère 480 px ou légère 800 px ; son poids est affiché).
   - « Dégradé de points » (épingle) : tous les points dans le petit cercle, puis de moins en moins jusqu'à 0 au bord
-    du grand cercle. Le maximum est la difficulté (ou les points libres : mettre par ex. 10 pour un dégradé plus fin).
+    du grand cercle. Le maximum est la valeur de la question (10, 20, 30 ou les points libres).
   - En cas d'égalité, toutes les équipes à égalité marquent.
 - Carte du ciel (placer un objet du ciel sur une carte interactive, dessinée sur chaque appareil, aucune image à fournir) :
   - Objet à placer : chercher dans le catalogue (étoiles nommées, constellations, Messier, NGC / IC : « Véga », « Orion »,
@@ -356,7 +357,7 @@ Jokers et spéciaux (Paramètres > sections « Jokers » et « Spéciaux », sur
   - Joker temps (+10 s) : sur une question où chacun répond sur son téléphone, avant la fin du temps. À la fin du
     minuteur, la question reste ouverte 10 s de plus pour cette équipe seulement (les autres sont closes).
   - Joker indice : seulement si la question a un indice (éditeur). L'indice s'affiche en haut du téléphone ; il
-    coûte 1 point.
+    coûte 10 points.
   - Joker vol : quand une autre équipe vient de se tromper au buzzer et que personne n'a la main, l'équipe prend la
     main directement, sans course au buzzer.
   - Attente du vol (Paramètres > Jokers, 2 s par défaut, de « Aucun » à 10 s) : après une mauvaise réponse, si une
@@ -460,7 +461,8 @@ Animateur, outils en plus :
 - Renommer une équipe : double-clic sur son nom à l'inscription, ou télécommande > Scores > toucher l'équipe > ✎ Renommer.
 - Équipes sans téléphone : ajoutées à la main à l'inscription ; l'animateur buzze pour elles (touches 1 à 9, ou 🔔 dans
   les scores de la télécommande).
-- Points retirés après une mauvaise réponse au buzzer : réglage général, ou propre à une manche (éditeur).
+- Points retirés après une mauvaise réponse au buzzer : réglage général, ou propre à une manche (éditeur) :
+  sans pénalité, −10 points, ou les points de la question.
 - Un score ne descend jamais sous 0 (pénalité, tout ou rien, pari perdu, indice) : on ne retire que ce que l'équipe a.
 - Aperçu de la question suivante sur la télécommande, après la révélation.
 - Ordre des manches modifiable au dernier moment (écran des règles et télécommande).
@@ -508,8 +510,8 @@ Nouveaux types (v1.1) :
 - Intrus : quatre éléments, un seul n'a rien à faire là (se joue comme un QCM sur les téléphones).
 - Ligne du temps : chaque équipe place l'année sur une frise (curseur ou clavier) ; points selon l'écart
   (« Écart maximal » : 0 point au-delà). L'écran montre la frise avec la bonne date et les équipes.
-- Vrai/faux en rafale : une série d'affirmations à enchaîner avant la fin du temps ; 1 point par bonne réponse,
-  chaque réponse compte même si la série n'est pas finie.
+- Vrai/faux en rafale : une série d'affirmations à enchaîner avant la fin du temps ; les points de la question au
+  prorata des bonnes réponses (une rafale vaut une question), chaque réponse compte même si la série n'est pas finie.
 
 Options de jeu (Paramètres) :
 - Version enfants (Règles) : minuteurs 50 % plus longs, jamais de points négatifs, textes plus gros sur les téléphones.
@@ -549,6 +551,24 @@ Télécommande, bouton « ✦ Spéciaux » (le chiffre = spéciaux en cours) :
 - Plein écran avec un grand QR code, l'adresse, le code du salon et le titre de la soirée ; chaque équipe qui arrive
   apparaît avec une petite animation. Compte à rebours facultatif (2, 5, 10, 15 min) : « La partie commence dans 4:59 ».
 - Se ferme avec « Fermer », Échap, la touche A, la télécommande, ou en passant aux règles.
+
+Barème (points) :
+- Une question vaut 10, 20 ou 30 points selon sa difficulté (facile, moyenne, difficile), ou ses points libres.
+- Toute réponse rapporte une part de ces points : juste ou faux, dégradé selon l'écart (épingle, ciel, carte, frise),
+  bonus de rapidité (de 100 % à 50 %), part de bonnes places, de bons traits ou de bonnes réponses (rafale).
+- Éditeur > Le quiz > Barème, « Calcul du score » :
+  - Points des questions : les points s'additionnent tels quels. Le tableau montre le maximum de chaque manche et sa
+    part de la partie, qui dépend alors de son nombre de questions.
+  - Pourcentage par manche : chaque manche compte pour une part de la partie, notée sur un total (1000 par défaut).
+    Poids de chaque manche dans le tableau ou dans la manche ; vide = part égale de ce qui reste. Les points des
+    questions de la manche sont multipliés pour qu'elle pèse sa part ; le tableau montre la valeur d'une question.
+    L'écran des règles affiche la part de chaque manche et le total.
+  - « Équipes prévues » : pour le calcul (le nombre de questions par thème À la carte en dépend). Pendant la partie, le
+    calcul se fait avec les équipes inscrites.
+- Au buzzer, une seule équipe marque par question : ces manches rapportent moins en pratique que celles où tout le
+  monde répond sur son téléphone. Donnez-leur un peu plus de poids si elles doivent compter autant.
+- Bonus ×2, tout ou rien, paris et vols s'ajoutent au barème. La pénalité de −10 points suit le coefficient de la manche.
+- Les quiz créés avant (points de 1 à 3) sont convertis à l'ouverture : leurs points libres sont multipliés par 10.
 
 Statistiques des questions :
 - Chaque question révélée est comptée sur cet ordinateur (pas en entraînement, ni en répétition automatique, ni au

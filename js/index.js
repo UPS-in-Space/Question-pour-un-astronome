@@ -795,7 +795,7 @@ function showRules() {
         </div>
 
         <p class="rules-intro">
-            Chaque manche mélange des questions <b>faciles (1 pt)</b>, <b>moyennes (2 pts)</b> et <b>difficiles (3 pts)</b>.<br>
+            Chaque manche mélange des questions <b>faciles (10 pts)</b>, <b>moyennes (20 pts)</b> et <b>difficiles (30 pts)</b>.<br>
             <span>Une seule tentative par équipe et par question${settings.timer ? `, ${settings.timer} secondes pour buzzer` : ''}.</span><br>
             <span>Après un buzz, <b>${settings.answerTime} secondes</b> pour répondre.</span>
             ${settings.falseStart === 3 ? "<br><span><b>Lecture de la question :</b> les buzzers restent verrouillés jusqu'à la fin de la lecture.</span>" : settings.falseStart ? `<br><span><b>Faux départ :</b> attendez la fin de la lecture pour buzzer, sinon ${settings.falseStart === 2 ? "l'équipe est bloquée pour la question" : 'buzzer impossible pendant 2 secondes'}.</span>` : ''}
@@ -990,15 +990,17 @@ function shuffle(array) {
 
 function buildGameQuestions() {
     const s = readSettings();
+    // La banque note la difficulté de 1 à 3 ; une question vaut 10, 20 ou 30 points
+    const scale = list => list.map(q => Object.assign({}, q, { pts: q.pts * QuizFormat.POINT_SCALE }));
     QUESTIONS = {
-        phase1: selectQuestions(window.QUESTION_BANK.phase1, s.p1),
+        phase1: scale(selectQuestions(window.QUESTION_BANK.phase1, s.p1)),
         phase2: {},
-        phase3: selectQuestions(window.QUESTION_BANK.phase3, s.p3)
+        phase3: scale(selectQuestions(window.QUESTION_BANK.phase3, s.p3))
     };
 
     // Boucle sur les catégories de la Phase 2
     Object.keys(window.QUESTION_BANK.phase2).forEach(cat => {
-        QUESTIONS.phase2[cat] = selectQuestions(window.QUESTION_BANK.phase2[cat], s.p2);
+        QUESTIONS.phase2[cat] = scale(selectQuestions(window.QUESTION_BANK.phase2[cat], s.p2));
     });
 
     // Remise à zéro de la manche 2 (nouvelle partie)
@@ -2416,7 +2418,7 @@ function handleMasterCommand(data) {
     else if (data.action === 'moveRound') moveCustomRound(Number(data.index), Number(data.dir) > 0 ? 1 : -1);
     else if (data.action === 'updateScore') {
         const delta = Number(data.delta);
-        if ([1, -1, 5, -5].includes(delta)) addPoints(data.teamName, delta);
+        if ([1, -1, 5, -5, 10, -10].includes(delta)) addPoints(data.teamName, delta);
     }
     else if (data.action === 'updateSettings') {
         // Les réglages qui fixent la partie ne changent plus une fois la partie lancée
