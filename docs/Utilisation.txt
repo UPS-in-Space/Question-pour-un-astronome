@@ -75,10 +75,11 @@ Animateur :
 - Annuler la décision : après un « Vrai » ou « Faux », le bouton « Annuler la décision » (écran, télécommande, ou Ctrl + Z)
   remet les points et la question comme avant ce choix. Une seule décision, et seulement tant qu'on est sur la même question.
 - Les téléphones affichent le score et le rang de l'équipe pendant la partie.
-- Accueil : le logo, le cadre « Quiz joué » (quiz de base ou quiz chargé, avec « Ouvrir un quiz (.zip) » / « Changer »)
-  et « Démarrer » ; dessous, les quiz de l'association ; tout en bas, les outils rangés par usage : Préparer (Éditeur,
-  Mode entraînement, Répétition automatique), Parties (Reprendre depuis un fichier, Historique), Plus (Aide,
-  Paramètres, À propos).
+- Accueil : le logo puis un seul cadre qui regroupe la partie en cours (« Reprendre la partie », s'il y en a une),
+  le « Quiz joué » (quiz de base ou quiz chargé, avec « Ouvrir un quiz (.zip) » / « Changer ») et le grand bouton
+  « Démarrer » (« Nouvelle partie » quand une partie peut être reprise) ; dessous, les quiz de l'association ; tout en
+  bas, une ligne discrète d'outils (Éditeur, Mode entraînement, Répétition automatique, Reprendre depuis un fichier,
+  Historique, Paramètres, Aide, À propos). La page s'adapte à la taille de l'écran sans jamais défiler.
 - Mode entraînement (bouton sur l'accueil) : partie courte avec 4 équipes fictives, les touches 1 à 9 simulent leurs buzz.
   Rien n'est sauvegardé : une vraie partie en cours n'est pas effacée. « Quitter » dans le bandeau jaune pour sortir.
 - Tester seul sur un ordinateur, avec de vrais buzzers : ouvrir l'écran de jeu, puis buzzer.html?code=XXXXX dans

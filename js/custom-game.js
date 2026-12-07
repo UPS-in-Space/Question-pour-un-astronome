@@ -196,12 +196,29 @@ async function startPreviewFromEditor(roundId, questionId, rulesScreen) {
 // ---------------------------------------------------------------------------
 // Accueil, règles
 // ---------------------------------------------------------------------------
+// Icônes de l'accueil (traits, couleur du texte)
+const HOME_ICONS = (() => {
+    const svg = d => `<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+    return {
+        edit: svg('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'),
+        target: svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'),
+        replay: svg('<path d="M17 2l4 4-4 4"/><path d="M3 11V10a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>'),
+        folder: svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
+        history: svg('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/><path d="M12 8v4l3 2"/>'),
+        settings: svg('<path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/>'),
+        help: svg('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .8c0 1.7-2.5 2.2-2.5 4"/><path d="M12 17.2h.01"/>'),
+        info: svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5h.01"/>'),
+        star: svg('<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z"/>'),
+        sparkle: svg('<path d="M12 3c.5 4.5 2.5 6.5 7 7-4.5.5-6.5 2.5-7 7-.5-4.5-2.5-6.5-7-7 4.5-.5 6.5-2.5 7-7z"/><path d="M19 15c.2 1.5.8 2.1 2.3 2.3-1.5.2-2.1.8-2.3 2.3-.2-1.5-.8-2.1-2.3-2.3 1.5-.2 2.1-.8 2.3-2.3z"/>')
+    };
+})();
+
 // Accueil : le quiz qui sera joué (quiz de base ou quiz personnalisé), avec de quoi en changer
 function customHomeHtml() {
     if (!customGame || customGame.source !== 'file') {
         return `
         <div class="home-quiz">
-            <span class="home-quiz-icon" aria-hidden="true">★</span>
+            <span class="home-ico" aria-hidden="true">${HOME_ICONS.star}</span>
             <span class="home-quiz-text"><span class="eyebrow">Quiz joué</span><strong>Quiz de base</strong>
                 <span>Qualifications, à la carte et jeu décisif</span></span>
             <span class="home-quiz-actions"><button class="btn btn-ghost" onclick="pickCustomQuizFile()" title="Fichier .quiz.zip créé avec l'éditeur, ou à glisser sur cette page">Ouvrir un quiz (.zip)</button></span>
@@ -211,7 +228,7 @@ function customHomeHtml() {
     const n = QF_().countQuestions(quiz);
     return `
         <div class="home-quiz custom-quiz-box">
-            <span class="home-quiz-icon" aria-hidden="true">✦</span>
+            <span class="home-ico" aria-hidden="true">${HOME_ICONS.sparkle}</span>
             <span class="home-quiz-text"><span class="eyebrow">Quiz joué</span><strong>${escapeHtml(quiz.meta.title || 'Sans titre')}</strong>
                 <span>${quiz.rounds.length} manche${quiz.rounds.length > 1 ? 's' : ''} · ${n} question${n > 1 ? 's' : ''}${quiz.meta.author ? ' · ' + escapeHtml(quiz.meta.author) : ''}</span></span>
             <span class="home-quiz-actions custom-quiz-actions">

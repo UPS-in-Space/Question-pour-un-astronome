@@ -511,42 +511,45 @@ function showHome() {
     if (saved && saved.screen !== 'home') {
         const time = new Date(saved.savedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
         resumeHtml = `
-            <div class="resume-box">
-                <p>Une partie en cours a été trouvée<span>Salon ${escapeHtml(saved.roomCode)} · ${saved.teams.length} équipe(s) · sauvegardée à ${time}</span></p>
-                <button class="btn btn-primary" onclick="resumeSavedGame()">Reprendre la partie</button>
-            </div>`;
+                <div class="resume-box">
+                    <span class="home-ico" aria-hidden="true">${HOME_ICONS.history}</span>
+                    <span class="resume-text"><strong>Une partie en cours a été trouvée</strong>
+                        <span>Salon ${escapeHtml(saved.roomCode)} · ${saved.teams.length} équipe(s) · sauvegardée à ${time}</span></span>
+                    <button class="btn btn-primary" onclick="resumeSavedGame()">Reprendre la partie</button>
+                </div>`;
     }
 
-    // Accueil : le logo, le quiz choisi et « Démarrer » ; les outils de l'animateur en bas, rangés par usage
-    const tool = (icon, label, attrs, title) => `<${attrs.startsWith('href') ? 'a' : 'button type="button"'} class="home-tool" ${attrs}${title ? ` title="${title}"` : ''}><span class="home-tool-icon" aria-hidden="true">${icon}</span><span>${label}</span></${attrs.startsWith('href') ? 'a' : 'button'}>`;
+    // Accueil : le logo, puis un seul panneau (partie en cours, quiz joué, bouton principal) ;
+    // les outils de l'animateur en bas, sur une ligne discrète
+    const tool = (icon, label, attrs, title) => {
+        const tag = attrs.startsWith('href') ? 'a' : 'button';
+        return `<${tag} ${tag === 'button' ? 'type="button" ' : ''}class="home-tool" ${attrs}${title ? ` title="${title}"` : ''}><span class="home-tool-icon" aria-hidden="true">${HOME_ICONS[icon]}</span><span>${label}</span></${tag}>`;
+    };
     renderView(`
         ${QPA.assoLogoHtml('assoc-logo')}
         <div class="home-container">
             <img src="assets/logo.png" alt="Questions pour un Astronome" class="home-logo">
-            ${resumeHtml}
-            <div class="home-main">
+            <section class="home-panel">
+                ${resumeHtml}
                 ${customHomeHtml()}
                 <button class="btn ${resumeHtml ? 'btn-secondary' : 'btn-primary'} btn-lg home-start" onclick="startGame()">${resumeHtml ? 'Nouvelle partie' : 'Démarrer'}</button>
-            </div>
+            </section>
             ${customGame && customGame.source === 'file' ? '' : sharedQuizzesHtml()}
             <nav class="home-links" aria-label="Outils de l'animateur">
-                <div class="home-tool-group">
-                    <span class="home-tool-title">Préparer</span>
-                    ${tool('✏️', 'Éditeur de quiz', 'href="editor.html" target="_blank" rel="noopener"')}
-                    ${tool('🎯', 'Mode entraînement', 'onclick="startPractice()"', "Équipes fictives : pour découvrir les commandes, rien n'est gardé")}
-                    ${tool('🤖', 'Répétition automatique', 'onclick="startRehearsal()"', 'Le quiz chargé est joué tout seul par des équipes fictives, avec un rapport à la fin')}
-                </div>
-                <div class="home-tool-group">
-                    <span class="home-tool-title">Parties</span>
-                    ${tool('📂', 'Reprendre depuis un fichier', `onclick="document.getElementById('save-file-input').click()"`, 'Fichier .qpa.json créé avec « Sauvegarder la partie » (Paramètres)')}
-                    ${tool('🕘', 'Historique', 'onclick="showHistory()"', 'Parties terminées sur cet ordinateur, tournoi, questions déjà jouées')}
-                </div>
-                <div class="home-tool-group">
-                    <span class="home-tool-title">Plus</span>
-                    ${tool('❔', 'Aide', 'href="aide.html" target="_blank" rel="noopener"')}
-                    ${tool('⚙', 'Paramètres', 'onclick="toggleSettings(true)"', 'Touche S')}
-                    ${tool('ℹ️', 'À propos', 'onclick="QPA.openAbout()"')}
-                </div>
+                <span class="home-tool-group">
+                    ${tool('edit', 'Éditeur de quiz', 'href="editor.html" target="_blank" rel="noopener"')}
+                    ${tool('target', 'Mode entraînement', 'onclick="startPractice()"', "Équipes fictives : pour découvrir les commandes, rien n'est gardé")}
+                    ${tool('replay', 'Répétition automatique', 'onclick="startRehearsal()"', 'Le quiz chargé est joué tout seul par des équipes fictives, avec un rapport à la fin')}
+                </span>
+                <span class="home-tool-group">
+                    ${tool('folder', 'Reprendre depuis un fichier', `onclick="document.getElementById('save-file-input').click()"`, 'Fichier .qpa.json créé avec « Sauvegarder la partie » (Paramètres)')}
+                    ${tool('history', 'Historique', 'onclick="showHistory()"', 'Parties terminées sur cet ordinateur, tournoi, questions déjà jouées')}
+                </span>
+                <span class="home-tool-group">
+                    ${tool('settings', 'Paramètres', 'onclick="toggleSettings(true)"', 'Touche S')}
+                    ${tool('help', 'Aide', 'href="aide.html" target="_blank" rel="noopener"')}
+                    ${tool('info', 'À propos', 'onclick="QPA.openAbout()"')}
+                </span>
             </nav>
         </div>
     `);

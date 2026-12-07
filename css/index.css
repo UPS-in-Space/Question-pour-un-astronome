@@ -53,6 +53,8 @@ body:has(#btn-skip-question[style*="block"]) main { padding-bottom: 6.5rem; }
 /* Centré verticalement quand il tient, aligné en haut sinon (rien n'est coupé) */
 .fit-outer { width: 100%; margin: auto 0; flex: none; }
 .fit-inner { width: 100%; transform-origin: top left; }
+/* Contenu réduit : Firefox compte sinon la hauteur d'avant réduction et la page défile dans le vide */
+body.view-scaled .fit-outer { overflow: hidden; overflow: clip; overflow-clip-margin: 1rem; }
 
 .animate-enter {
     width: 100%;
@@ -74,53 +76,61 @@ h3 { font-size: 1.6rem; }
 .screen-actions { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; margin-top: 2.5rem; }
 
 /* --- Accueil --- */
-.home-container { display: flex; flex-direction: column; align-items: center; gap: 2rem; width: 100%; }
-.home-logo { width: min(56vw, 760px); max-height: 44vh; object-fit: contain; animation: floatLogo 6s ease-in-out infinite; }
-/* Quiz joué + Démarrer, sur une ligne */
-.home-main { display: flex; align-items: stretch; justify-content: center; gap: 1rem; flex-wrap: wrap; width: min(980px, 100%); }
-.home-quiz {
-    flex: 1 1 520px; display: flex; align-items: center; gap: 1.1rem;
-    padding: 1rem 1.2rem 1rem 1.3rem; border-radius: var(--radius-lg);
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02)); box-shadow: inset 0 0 0 1.5px var(--line);
-    text-align: left;
+.home-container { display: flex; flex-direction: column; align-items: center; gap: clamp(1.2rem, 3vh, 2.2rem); width: 100%; }
+.home-logo { width: min(52vw, 720px); max-height: 38vh; object-fit: contain; animation: floatLogo 6s ease-in-out infinite; }
+@keyframes floatLogo { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+.home-ico { flex: none; display: grid; place-items: center; width: 2.8rem; height: 2.8rem; border-radius: 50%; background: var(--surface-2); color: var(--sun); font-size: 1.25rem; }
+
+/* Un seul panneau : partie en cours, quiz joué, bouton principal */
+.home-panel {
+    display: flex; flex-direction: column; gap: 0.9rem; width: min(680px, 100%);
+    padding: 1rem; border-radius: calc(var(--radius-lg) + 0.4rem);
+    background: rgba(255, 255, 255, 0.035); box-shadow: inset 0 0 0 1px var(--line), 0 24px 60px rgba(0, 0, 0, 0.25);
 }
-.home-quiz.custom-quiz-box { box-shadow: inset 0 0 0 1.5px rgba(255, 222, 59, 0.45); }
-.home-quiz-icon { flex: none; display: grid; place-items: center; width: 3.2rem; height: 3.2rem; border-radius: 50%; background: var(--surface-2); color: var(--sun); font-size: 1.5rem; }
-.home-quiz-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
-.home-quiz-text strong { font-family: var(--font-title); font-weight: 400; font-size: 1.6rem; line-height: 1.1; color: var(--cream); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.home-quiz-text > span:not(.eyebrow) { color: var(--muted); font-size: 0.95rem; }
-.home-quiz-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem; }
-.home-quiz-actions .btn { padding: 0.55em 1em; font-size: 0.9rem; }
-.home-start { flex: 0 0 auto; min-width: 13rem; font-size: 1.35rem; }
-/* Outils de l'animateur, rangés par usage */
-.home-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem 2rem; padding-top: 1.2rem; border-top: 1px solid var(--line); width: min(1100px, 100%); }
-.home-tool-group { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 0.3rem; }
-.home-tool-title { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--slate-light); margin-right: 0.4rem; }
+.home-panel .resume-box, .home-quiz {
+    display: flex; flex-direction: row; align-items: center; gap: 1rem; text-align: left;
+    padding: 0.85rem 1rem; border-radius: var(--radius-lg); background: var(--surface); box-shadow: none;
+}
+.home-panel .resume-box { background: rgba(255, 222, 59, 0.08); box-shadow: inset 0 0 0 1px rgba(255, 222, 59, 0.35); }
+.resume-text, .home-quiz-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+.resume-text strong { color: var(--cream); font-size: 1.05rem; }
+.resume-text > span, .home-quiz-text > span:not(.eyebrow) { color: var(--muted); font-size: 0.88rem; }
+.home-quiz.custom-quiz-box { display: flex; flex-direction: row; align-items: center; text-align: left; padding: 0.85rem 1rem; }
+.home-quiz-text strong { font-family: var(--font-title); font-weight: 400; font-size: 1.5rem; line-height: 1.1; color: var(--cream); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-quiz-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.3rem; margin: 0; }
+.home-quiz-actions .btn, .resume-box .btn { padding: 0.55em 1.05em; font-size: 0.88rem; white-space: nowrap; }
+.home-quiz-actions .btn-ghost { box-shadow: inset 0 0 0 1px var(--line); }
+.home-quiz-actions .btn-ghost:hover { box-shadow: inset 0 0 0 1px var(--cream); }
+.home-quiz-text > span:not(.eyebrow) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-start { width: 100%; font-size: 1.3rem; padding-top: 0.85em; padding-bottom: 0.85em; }
+
+/* Outils de l'animateur : une ligne discrète, groupes séparés par un trait */
+.home-links { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.3rem 1.6rem; width: min(1100px, 100%); }
+.home-tool-group { display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 0.15rem; }
 .home-tool {
-    display: inline-flex; align-items: center; gap: 0.45em; padding: 0.5em 0.85em; border: 0; border-radius: var(--pill);
-    background: transparent; color: var(--muted); font: 600 0.92rem/1.2 var(--font-body); text-decoration: none; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 0.5em; padding: 0.5em 0.8em; border: 0; border-radius: var(--pill);
+    background: transparent; color: var(--muted); font: 600 0.9rem/1.2 var(--font-body); text-decoration: none; cursor: pointer;
     transition: background 0.2s, color 0.2s;
 }
 .home-tool:hover, .home-tool:focus-visible { background: var(--surface); color: var(--cream); }
-.home-tool-icon { font-size: 1.05em; filter: saturate(0.6); }
-.home-tool:hover .home-tool-icon { filter: none; }
+.home-tool-icon { display: inline-flex; font-size: 1.1em; color: var(--slate-light); transition: color 0.2s; }
+.home-tool:hover .home-tool-icon { color: var(--sun); }
+
 @media (max-width: 760px) {
-    .home-quiz { flex-wrap: wrap; }
-    .home-quiz-actions { width: 100%; justify-content: flex-start; }
-    .home-start { width: 100%; }
+    .home-logo { width: min(86vw, 520px); max-height: 30vh; }
+    .home-panel { padding: 0.7rem; }
+    .home-panel .resume-box, .home-quiz { flex-wrap: wrap; }
+    .home-quiz-actions, .resume-box .btn { width: 100%; justify-content: stretch; }
+    .home-quiz-actions .btn { flex: 1; }
+    .home-links { gap: 0.2rem 0.6rem; }
+    .assoc-logo { display: none; }   /* Petit écran : le logo de l'association chevaucherait le titre */
 }
-@keyframes floatLogo { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+@media (max-width: 480px) {
+    .home-ico { display: none; }
+    .home-tool { font-size: 0.82rem; padding: 0.45em 0.6em; }
+}
 .assoc-logo { position: fixed; top: 2.5rem; right: 3rem; width: clamp(90px, 9vw, 160px); z-index: 1; }
 
-.resume-box {
-    display: flex; align-items: center; gap: 2rem;
-    padding: 1.1rem 1.2rem 1.1rem 2rem;
-    border-radius: var(--pill);
-    background: var(--surface);
-    box-shadow: inset 0 0 0 1.5px var(--line);
-}
-.resume-box p { margin: 0; font-size: 1.15rem; line-height: 1.4; }
-.resume-box p span { display: block; font-size: 0.9rem; color: var(--muted); }
 .home-actions { display: flex; gap: 1rem; }
 
 /* --- Inscription des équipes --- */
@@ -370,7 +380,6 @@ h3 { font-size: 1.6rem; }
     .rules-grid.rules-custom { grid-template-columns: repeat(2, 1fr); max-width: 900px; }
     .category-grid { grid-template-columns: repeat(3, 1fr); }
     .join-panel { flex-direction: column; gap: 1.5rem; padding: 2rem; text-align: center; }
-    .resume-box { flex-direction: column; gap: 1rem; border-radius: var(--radius-lg); padding: 1.4rem; text-align: center; }
     .question-box { padding: 2rem; }
 }
 @media (max-width: 700px) {
