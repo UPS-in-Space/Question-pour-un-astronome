@@ -6,8 +6,8 @@
     <title>Aide - Questions pour un Astronome</title>
     <link rel="icon" type="image/png" href="assets/logo.png">
     <link rel="manifest" href="manifest.webmanifest">
-    <link href="vendor/fonts/fonts.css?v=2026.12.07-0907" rel="stylesheet">
-    <link rel="stylesheet" href="css/theme.css?v=2026.12.07-0907">
+    <link href="vendor/fonts/fonts.css?v=2026.12.07-0944" rel="stylesheet">
+    <link rel="stylesheet" href="css/theme.css?v=2026.12.07-0944">
     <style>
         body { margin: 0; background: var(--navy, #191631); color: var(--white, #fff); font-family: var(--font-body, "Josefin Sans", sans-serif); line-height: 1.55; }
         .wrap { max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
@@ -171,6 +171,7 @@
     <h2 id="depannage">Dépannage</h2>
     <div class="card">
         <ul>
+            <li><b>Tester seul</b> : ouvrez <code>buzzer.html?code=…</code> dans plusieurs onglets ou fenêtres du même navigateur : chacun devient un téléphone (une équipe), et le reste après rechargement. Sans téléphone : « Mode entraînement » ou « Répétition automatique » sur l'accueil.</li>
             <li><b>Un téléphone ne se connecte pas</b> : vérifier le code, essayer en 4G ou sur le Wi-Fi, utiliser « Tester la connexion » sous le QR code. Sur un Wi-Fi public, un relais TURN est recommandé (voir le README). Après deux essais ratés, le téléphone affiche la cause probable sous le buzzer (extension VPN ou anti-pistage qui bloque WebRTC, réseau fermé, relais injoignable).</li>
             <li><b>L'écran de jeu a été rechargé</b> : « Reprendre la partie » sur l'accueil (scores et équipes conservés, les téléphones reviennent seuls).</li>
             <li><b>Une équipe n'a plus de téléphone</b> : touches <kbd>1</kbd> à <kbd>9</kbd> sur l'écran ou 🔔 dans les scores de la télécommande.</li>

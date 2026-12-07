@@ -36,17 +36,66 @@ const bzTimer = { total: 0, remaining: 0, running: false, deadline: 0, expired: 
 // Temps pour répondre après un buzz (prioritaire sur le minuteur de la question)
 const bzAnswer = { total: 0, deadline: 0, expired: false, team: null, handle: null };
 
-// Identifiant unique et permanent de ce téléphone : permet de retrouver son équipe
-// après une coupure, même si le nom est retapé différemment.
+// Identifiant unique de ce téléphone : permet de retrouver son équipe après une coupure, même si
+// le nom est retapé différemment. Gardé pour l'onglet (sessionStorage : rechargement) et pour
+// l'appareil (localStorage : onglet fermé puis rouvert). Plusieurs onglets ou fenêtres privées du
+// même navigateur partagent le localStorage : chacun garde sa propre identité (voir claimIdentity).
+let myPlayerId = null;
+const tabStore = {
+    get(k) { try { return JSON.parse(sessionStorage.getItem(k)); } catch (e) { return null; } },
+    set(k, v) { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) { } },
+    remove(k) { try { sessionStorage.removeItem(k); } catch (e) { } }
+};
 function getPlayerId() {
-    let id = storageGet(PLAYER_ID_KEY);
-    if (!id) { id = randomId(); storageSet(PLAYER_ID_KEY, id); }
-    return id;
+    if (!myPlayerId) setPlayerId(tabStore.get(PLAYER_ID_KEY) || storageGet(PLAYER_ID_KEY) || randomId());
+    return myPlayerId;
+}
+function setPlayerId(id) {
+    myPlayerId = id;
+    tabStore.set(PLAYER_ID_KEY, id);
+    storageSet(PLAYER_ID_KEY, id);
+}
+function saveSession(value) {
+    tabStore.set(SESSION_KEY, value);
+    // Session de l'appareil : seulement pour l'identité de l'appareil (pas celle d'un onglet en plus)
+    if (myPlayerId && myPlayerId === storageGet(PLAYER_ID_KEY)) storageSet(SESSION_KEY, value);
 }
 
-window.onload = function() {
+// Les onglets ouverts se signalent l'identifiant qu'ils utilisent
+const idChannel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('qpa-buzzer-ids') : null;
+if (idChannel) idChannel.onmessage = e => {
+    if (e.data && e.data.ask && myPlayerId && e.data.ask === myPlayerId) idChannel.postMessage({ mine: myPlayerId });
+};
+
+// Au chargement : onglet rechargé = même identité ; sinon on reprend celle de l'appareil, sauf si un
+// autre onglet ouvert l'utilise déjà (test à plusieurs fenêtres sur un ordinateur) : nouveau téléphone.
+// Renvoie true pour un onglet « en plus » (pas de reconnexion automatique à l'équipe de l'autre onglet).
+function claimIdentity() {
+    const own = tabStore.get(PLAYER_ID_KEY);
+    if (own) { myPlayerId = own; return Promise.resolve(false); }
+    const stored = storageGet(PLAYER_ID_KEY);
+    if (!stored || !idChannel) { getPlayerId(); return Promise.resolve(false); }
+    return new Promise(resolve => {
+        let taken = false;
+        const listen = e => { if (e.data && e.data.mine === stored) taken = true; };
+        idChannel.addEventListener('message', listen);
+        idChannel.postMessage({ ask: stored });
+        setTimeout(() => {
+            idChannel.removeEventListener('message', listen);
+            if (taken) { myPlayerId = randomId(); tabStore.set(PLAYER_ID_KEY, myPlayerId); }
+            else setPlayerId(stored);
+            resolve(taken);
+        }, 250);
+    });
+}
+
+let identityReady = null;
+window.onload = async function() {
     const codeParam = new URLSearchParams(window.location.search).get('code');
-    const saved = storageGet(SESSION_KEY);
+    if (codeParam) document.getElementById('code-input').value = codeParam;
+    identityReady = claimIdentity();
+    const extraTab = await identityReady;
+    const saved = extraTab ? null : (tabStore.get(SESSION_KEY) || storageGet(SESSION_KEY));
     applySoloWording();
     renderAvatarPicker();
     renderReactionBar();
@@ -179,7 +228,8 @@ function setSecondChance(on) {
     b.disabled = false;
 }
 
-function joinGame() {
+async function joinGame() {
+    if (identityReady) await identityReady;   // Identité de l'onglet choisie avant de rejoindre
     const code = document.getElementById('code-input').value.trim();
     const teamName = document.getElementById('team-input').value.trim().slice(0, 15);
     if (!code || !teamName) return;
@@ -191,7 +241,7 @@ function startSession(code, teamName) {
     myTeamName = teamName;
     joined = false;
     showLoginError('');
-    storageSet(SESSION_KEY, { code, teamName });
+    saveSession({ code, teamName });
     keepScreenAwake();
 
     const btn = document.getElementById('btn-connect');
@@ -218,7 +268,7 @@ function resetToLogin(errorMessage) {
     joined = false;
     updateReactionBar();
     setSecondChance(false);
-    storageRemove(SESSION_KEY);
+    storageRemove(SESSION_KEY); tabStore.remove(SESSION_KEY);
     clearPhoneHistory(); lastScoreSeen = null;
     document.body.className = '';
     handleTimer({ total: 0 });
@@ -288,8 +338,8 @@ function handleData(data) {
         updateReactionBar();
         if (typeof data.teamName === 'string') {
             myTeamName = data.teamName; // Nom officiel (orthographe de l'écran)
-            const saved = storageGet(SESSION_KEY);
-            if (saved) storageSet(SESSION_KEY, { ...saved, teamName: myTeamName });
+            const saved = tabStore.get(SESSION_KEY) || storageGet(SESSION_KEY);
+            if (saved) saveSession({ ...saved, teamName: myTeamName });
         }
         document.getElementById('my-team-name').innerText = (typeof data.emoji === 'string' ? data.emoji + ' ' : '') + myTeamName;
         document.getElementById('login-screen').style.display = 'none';
@@ -371,7 +421,7 @@ function handleData(data) {
     }
     else if (data.type === 'removed') {
         if (data.reason === 'newGame') {
-            storageSet(PLAYER_ID_KEY, randomId());
+            setPlayerId(randomId());
             resetToLogin("Nouvelle partie ! Rejoignez-la avec un nom d'équipe.");
         } else teamRemoved();
     }
@@ -442,7 +492,7 @@ function handleAnswerTimer(d) {
 
 // Équipe retirée par l'animateur : nouvel identifiant pour pouvoir rejouer volontairement
 function teamRemoved() {
-    storageSet(PLAYER_ID_KEY, randomId());
+    setPlayerId(randomId());
     resetToLogin("Votre équipe a été retirée de la partie par l'animateur. Vous pouvez rejoindre la partie avec un nom d'équipe.");
 }
 

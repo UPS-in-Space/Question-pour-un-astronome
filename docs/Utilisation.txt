@@ -77,6 +77,10 @@ Animateur :
 - Les téléphones affichent le score et le rang de l'équipe pendant la partie.
 - Mode entraînement (bouton sur l'accueil) : partie courte avec 4 équipes fictives, les touches 1 à 9 simulent leurs buzz.
   Rien n'est sauvegardé : une vraie partie en cours n'est pas effacée. « Quitter » dans le bandeau jaune pour sortir.
+- Tester seul sur un ordinateur, avec de vrais buzzers : ouvrir l'écran de jeu, puis buzzer.html?code=XXXXX dans
+  d'autres onglets ou fenêtres (privées ou non) du même navigateur. Chaque onglet est un téléphone à part : il garde
+  son équipe s'il est rechargé. La télécommande (master.html) peut s'ouvrir dans un onglet de plus. Sans réseau ni
+  téléphone : « Mode entraînement » (touches 1 à 9) ou « Répétition automatique ».
 - Répétition automatique (bouton sur l'accueil) : le quiz chargé (ou le quiz de base) est joué de bout en bout, sans
   personne au clavier, par les équipes fictives : buzz jugés au hasard, réponses sur téléphone simulées, manches
   enchaînées. À la fin, un rapport : durée, manches et questions jouées, écran bloqué éventuel, erreurs relevées
