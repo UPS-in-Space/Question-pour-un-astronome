@@ -23,22 +23,29 @@ function openLobby() {
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-label', "Écran d'attente");
     const stars = Array.from({ length: 110 }, () => `<i style="left:${(Math.random() * 100).toFixed(2)}%;top:${(Math.random() * 100).toFixed(2)}%;--d:${(Math.random() * 4 + 2).toFixed(1)}s;--s:${(Math.random() * 2.6 + 0.8).toFixed(1)}px"></i>`).join('');
-    const title = customGame ? customGame.quiz.meta.title : 'Questions pour un Astronome';
+    const title = customGame ? (customGame.quiz.meta.title || '') : '';
+    // Quiz de base : le logo sert de titre. Quiz personnalisé : petit logo + titre du quiz.
+    const head = title
+        ? `<img src="assets/logo.png" alt="Questions pour un Astronome" class="lobby-logo small"><h1 class="lobby-title">${escapeHtml(title)}</h1>`
+        : `<h1 class="lobby-title-logo"><img src="assets/logo.png" alt="Questions pour un Astronome" class="lobby-logo"></h1>`;
     el.innerHTML = `
         <div class="ss-stars lobby-stars" aria-hidden="true">${stars}</div>
+        <div class="lobby-glow" aria-hidden="true"></div>
         <div class="lobby-grid">
-            <div class="lobby-join">
+            <section class="lobby-join">
+                <span class="lobby-label">Scannez pour jouer</span>
                 <div class="lobby-qr" id="lobby-qr"></div>
+                <div class="lobby-code"><span class="lobby-label">Code du salon</span><b id="lobby-code"></b></div>
                 <div class="lobby-url" id="lobby-url"></div>
-                <div class="lobby-code"><span>Code</span><b id="lobby-code"></b></div>
-            </div>
-            <div class="lobby-main">
-                <span class="lobby-eyebrow">Scannez pour jouer</span>
-                <h1 class="lobby-title">${escapeHtml(title || '')}</h1>
+            </section>
+            <section class="lobby-main">
+                <div class="lobby-head">${head}</div>
                 <div class="lobby-countdown" id="lobby-countdown" aria-live="polite"></div>
-                <div class="lobby-teams-head"><b id="lobby-n"></b></div>
-                <div class="lobby-teams" id="lobby-teams"></div>
-            </div>
+                <div class="lobby-teams-block">
+                    <div class="lobby-teams-head lobby-label"><i aria-hidden="true"></i><b id="lobby-n"></b></div>
+                    <div class="lobby-teams" id="lobby-teams"></div>
+                </div>
+            </section>
         </div>
         <div class="lobby-ctrl">
             <label>Compte à rebours
@@ -121,13 +128,13 @@ function renderLobbyCountdown() {
     const sel = document.getElementById('lobby-minutes');
     const left = lobbyLeftMs();
     if (left === null) {
-        el.innerHTML = '<span>La partie va bientôt commencer</span>';
+        el.innerHTML = '<span class="lobby-soon">La partie va bientôt commencer</span>';
         el.className = 'lobby-countdown';
         return;
     }
     const s = Math.ceil(left / 1000);
     el.className = 'lobby-countdown timed' + (s <= 10 ? ' soon' : '') + (s === 0 ? ' done' : '');
-    el.innerHTML = s ? `<span>La partie commence dans</span><b>${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</b>` : '<b>Ça commence !</b>';
+    el.innerHTML = s ? `<span class="lobby-label">La partie commence dans</span><b>${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</b>` : '<b>Ça commence !</b>';
 }
 
 // La liste suit les arrivées ; le QR suit le code du salon
