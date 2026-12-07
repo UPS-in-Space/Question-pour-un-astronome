@@ -21,7 +21,9 @@
 | Tout le monde répond sur son téléphone (QCM…) | Attendre les réponses, puis **Révéler** |
 | Ajouter ou retirer un point à la main | Télécommande : liste des scores, boutons **+1 / −1** |
 | Le son ou la vidéo ne se lance pas | Touche **L**, ou cliquer sur **▶ Lire** à l'écran |
-| Pause, entracte | Touche **E** (le minuteur s'arrête) |
+| Pause, entracte | Touche **E** ou bouton **⏸ Pause** en bas à droite (le minuteur s'arrête) |
+| Télécommande connectée : l'écran n'a plus de boutons | Normal (écran épuré) : tout se fait sur la télécommande. Le petit bouton **📱 Télécommande connectée** les réaffiche |
+| Écran qui saccade, animations gênantes | **Paramètres › Animations** : tout couper, ou une par une |
 | Arrêter la partie en plein milieu | **Paramètres › Zone de danger** (tout en bas) : Recommencer la partie, ou Revenir à l'accueil (deux appuis) |
 | Question bonus ×2 | Touche **B** avant la question, ou télécommande **✦ Spéciaux** |
 | Tout ou rien ×3 (points triplés, une erreur coûte autant) | Touche **X**, ou télécommande **✦ Spéciaux** (deux appuis) |

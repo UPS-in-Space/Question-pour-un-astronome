@@ -37,8 +37,7 @@ function applyWrongPenalty(teamName) {
     const mode = wrongAnswerPenaltyMode();
     if (!mode || !getTeam(teamName)) return 0;
     const p = mode === 2 ? getCurrentQuestionPoints() : 1;
-    addPoints(teamName, -p);
-    return p;
+    return -addPoints(teamName, -p);   // Ce qui a vraiment été retiré (le score ne passe pas sous 0)
 }
 
 // ---------------------------------------------------------------------------
@@ -211,3 +210,57 @@ document.addEventListener('keydown', e => {
         if (team && !isTeamOnline(team.name)) handleIncomingBuzz(team.name, null);
     }
 });
+
+// ---------------------------------------------------------------------------
+// ÉCRAN ÉPURÉ PENDANT QUE LA TÉLÉCOMMANDE PILOTE ; SANS TÉLÉCOMMANDE, BOUTONS PAUSE ET PARAMÈTRES
+// Télécommande connectée (pas en lecture seule) : l'écran ne montre que le jeu, sans boutons de
+// commande (tout se fait depuis la télécommande ; le clavier marche toujours). Un petit bouton
+// « Télécommande connectée » réaffiche les commandes au besoin.
+// ---------------------------------------------------------------------------
+let remoteShowControls = false;
+
+function remoteDriving() {
+    // Une télécommande muette depuis 20 s (onglet fermé, téléphone en veille) ne compte plus
+    const now = Date.now();
+    return typeof masterConns !== 'undefined' && [...masterConns].some(c => c.open && !c._readOnly && (!c._seen || now - c._seen < 20000));
+}
+
+function updateHostChrome() {
+    // Accueil, inscription (ajout à la main), podium et statistiques (diplômes, export) : boutons toujours là
+    const remote = remoteDriving() && !['home', 'teams', 'podium', 'stats'].includes(currentScreen) && !practiceMode;
+    if (!remote) remoteShowControls = false;
+    document.body.classList.toggle('remote-on', remote && !remoteShowControls);
+
+    let chip = document.getElementById('remote-chip');
+    if (remote) {
+        if (!chip) {
+            chip = document.createElement('button');
+            chip.id = 'remote-chip';
+            chip.type = 'button';
+            chip.className = 'remote-chip';
+            chip.addEventListener('click', () => { remoteShowControls = !remoteShowControls; updateHostChrome(); });
+            document.body.appendChild(chip);
+        }
+        chip.textContent = remoteShowControls ? '📱 Masquer les commandes' : '📱 Télécommande connectée';
+        chip.title = remoteShowControls ? "Revenir à l'écran épuré" : "La télécommande pilote : cliquer pour afficher quand même les commandes sur cet écran";
+    } else if (chip) chip.remove();
+
+    // Sans télécommande, en partie : pause et paramètres à portée de souris (touches E et S)
+    const showDock = !remote && !['home', 'teams'].includes(currentScreen) && !standActive();
+    let dock = document.getElementById('host-dock');
+    if (showDock && !dock) {
+        dock = document.createElement('div');
+        dock.id = 'host-dock';
+        dock.className = 'host-dock';
+        dock.innerHTML = `<button type="button" class="btn btn-secondary" data-k="pause" title="Touche E">⏸ Pause</button>
+            <button type="button" class="btn btn-secondary" data-k="settings" title="Touche S" aria-label="Paramètres">⚙</button>`;
+        dock.querySelector('[data-k="pause"]').addEventListener('click', () => { togglePause(); updateHostChrome(); });
+        dock.querySelector('[data-k="settings"]').addEventListener('click', () => toggleSettings());
+        document.body.appendChild(dock);
+    }
+    if (dock) {
+        dock.hidden = !showDock || !!pauseState;
+    }
+}
+setInterval(updateHostChrome, 800);
+['renderView', 'startPause', 'resumeFromPause'].forEach(n => gameHooks.after(n, updateHostChrome));

@@ -132,8 +132,8 @@ gameHooks.after('recordOutcome', function (teamName, ok) {
     const stake = bets.stakes[teamName] || 0;
     if (!stake) return;
     bets.settled.add(teamName);
-    addPoints(teamName, ok ? stake : -stake);
-    showToast(`🎲 ${teamName} : ${ok ? '+' : '−'}${stake} (pari)`);
+    const got = addPoints(teamName, ok ? stake : -stake);
+    showToast(`🎲 ${teamName} : ${got >= 0 ? '+' : '−'}${Math.abs(got)} (pari)`);
     updateScoreboard();
     notifyPhonesScores();
 });
@@ -586,7 +586,7 @@ function toggleBetsHost() {
     else closeBets(true);
 }
 function toggleDuelHost() {
-    if (duel) { stopDuel(); showToast('Fin du duel.'); return; }
+    if (duel) { stopDuel(); return; }   // Le vainqueur s'affiche (js/fx.js)
     if (!specialOn('duel')) { showToast('Duel désactivé (Paramètres › Spéciaux).'); return; }
     if (!extrasPlaying()) { showToast('Duel : pendant une partie, avec au moins deux équipes.'); return; }
     if (document.getElementById('duel-overlay')) { document.getElementById('duel-overlay').remove(); return; }
@@ -749,7 +749,7 @@ gameHooks.before('replayGame', function () {
     if (buzzWindow) { clearTimeout(buzzWindow.timer); buzzWindow = null; }
     document.querySelectorAll('#main-content video, #main-content audio').forEach(m => { try { m.pause(); } catch (e) { } });
     if (bets) { bets = null; renderBetBanner(); teams.forEach(t => sendToTeam(t.name, { type: 'bet', open: false, stake: 0 })); }
-    if (duel || duelPick) stopDuel();
+    if (duel || duelPick) stopDuel(true);
     document.querySelectorAll('.gx-overlay').forEach(x => x.remove());
     plannedAppliedKey = null;
 });

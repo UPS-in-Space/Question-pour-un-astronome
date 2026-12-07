@@ -77,10 +77,17 @@ let currentScreen = 'home';
 // ---------------------------------------------------------------------------
 let settingsValues = settingDefaults();
 // Son et volume : gardés d'une partie à l'autre sur cet ordinateur
+// Son, volume et animations : gardés d'une partie à l'autre sur cet ordinateur
 const PREFS_KEY = 'qpa_prefs';
+const PREF_KEYS = ['sound', 'volume', ...SETTING_KEYS.filter(k => /^anim[A-Z]/.test(k))];
+function savePrefs() {
+    const out = {};
+    PREF_KEYS.forEach(k => { out[k] = settingsValues[k]; });
+    storageSet(PREFS_KEY, out);
+}
 (function loadPrefs() {
     const p = storageGet(PREFS_KEY);
-    if (p) ['sound', 'volume'].forEach(k => { const c = cleanSetting(k, p[k]); if (c !== undefined) settingsValues[k] = c; });
+    if (p) PREF_KEYS.forEach(k => { const c = cleanSetting(k, p[k]); if (c !== undefined) settingsValues[k] = c; });
 })();
 
 Sfx.configure(settingsValues.sound, settingsValues.volume);
@@ -109,7 +116,7 @@ function applySettings(values) {
 }
 
 function onSettingsChanged() {
-    storageSet(PREFS_KEY, { sound: settingsValues.sound, volume: settingsValues.volume });
+    savePrefs();
     if (typeof Sfx !== 'undefined') Sfx.configure(settingsValues.sound, settingsValues.volume);
     if (typeof onExtrasSettingsChanged === 'function') onExtrasSettingsChanged();
     if (isSettingsOpen()) renderSettingsPopup();
@@ -156,7 +163,7 @@ function resumeSavedGame() {
     // Partie d'un quiz personnalisé : il faut que ce même quiz soit chargé
     if (s.custom) {
         if (!customGame || customQuizKey(customGame.quiz) !== s.custom.key) {
-            alert("Cette partie utilisait un autre quiz personnalisé. Rechargez le même fichier .zip (« Jouer un quiz personnalisé »), puis reprenez la partie.");
+            alert("Cette partie utilisait un autre quiz personnalisé. Rechargez le même fichier .zip (« Ouvrir un quiz (.zip) »), puis reprenez la partie.");
             return;
         }
         if (typeof applyCustomRoundOrder === 'function') applyCustomRoundOrder(s.custom.order);
@@ -369,7 +376,7 @@ function updateScoreboard() {
             const deltaX = oldRect.left - newRect.left;
             const deltaY = oldRect.top - newRect.top;
 
-            if (deltaX !== 0 || deltaY !== 0) {
+            if ((deltaX !== 0 || deltaY !== 0) && (typeof animOn !== 'function' || animOn('animScores'))) {
                 el.style.transform = `translate(${deltaX}px, ${deltaY}px)`;
                 el.style.transition = 'none';
 
@@ -510,22 +517,37 @@ function showHome() {
             </div>`;
     }
 
+    // Accueil : le logo, le quiz choisi et « Démarrer » ; les outils de l'animateur en bas, rangés par usage
+    const tool = (icon, label, attrs, title) => `<${attrs.startsWith('href') ? 'a' : 'button type="button"'} class="home-tool" ${attrs}${title ? ` title="${title}"` : ''}><span class="home-tool-icon" aria-hidden="true">${icon}</span><span>${label}</span></${attrs.startsWith('href') ? 'a' : 'button'}>`;
     renderView(`
         ${QPA.assoLogoHtml('assoc-logo')}
         <div class="home-container">
             <img src="assets/logo.png" alt="Questions pour un Astronome" class="home-logo">
             ${resumeHtml}
-            <button class="btn ${resumeHtml ? 'btn-secondary' : 'btn-primary'} btn-lg" onclick="startGame()">${resumeHtml ? 'Nouvelle partie' : 'Démarrer'}</button>
-            ${customHomeHtml()}
-            <div class="home-links">
-                <button class="btn btn-ghost" onclick="startPractice()">Mode entraînement</button>
-                <button class="btn btn-ghost" onclick="startRehearsal()" title="Le quiz chargé est joué tout seul par des équipes fictives, avec un rapport à la fin">Répétition automatique</button>
-                <a class="btn btn-ghost" href="editor.html" target="_blank" rel="noopener">Éditeur de quiz</a>
-                <button class="btn btn-ghost" onclick="document.getElementById('save-file-input').click()" title="Fichier .qpa.json créé avec « Sauvegarder la partie » (Paramètres)">Reprendre depuis un fichier</button>
-                <button class="btn btn-ghost" onclick="showHistory()" title="Parties terminées sur cet ordinateur, tournoi, questions déjà jouées">Historique</button>
-                <a class="btn btn-ghost" href="aide.html" target="_blank" rel="noopener">Aide</a>
+            <div class="home-main">
+                ${customHomeHtml()}
+                <button class="btn ${resumeHtml ? 'btn-secondary' : 'btn-primary'} btn-lg home-start" onclick="startGame()">${resumeHtml ? 'Nouvelle partie' : 'Démarrer'}</button>
             </div>
-            <button type="button" class="about-link" onclick="QPA.openAbout()">À propos</button>
+            ${customGame && customGame.source === 'file' ? '' : sharedQuizzesHtml()}
+            <nav class="home-links" aria-label="Outils de l'animateur">
+                <div class="home-tool-group">
+                    <span class="home-tool-title">Préparer</span>
+                    ${tool('✏️', 'Éditeur de quiz', 'href="editor.html" target="_blank" rel="noopener"')}
+                    ${tool('🎯', 'Mode entraînement', 'onclick="startPractice()"', "Équipes fictives : pour découvrir les commandes, rien n'est gardé")}
+                    ${tool('🤖', 'Répétition automatique', 'onclick="startRehearsal()"', 'Le quiz chargé est joué tout seul par des équipes fictives, avec un rapport à la fin')}
+                </div>
+                <div class="home-tool-group">
+                    <span class="home-tool-title">Parties</span>
+                    ${tool('📂', 'Reprendre depuis un fichier', `onclick="document.getElementById('save-file-input').click()"`, 'Fichier .qpa.json créé avec « Sauvegarder la partie » (Paramètres)')}
+                    ${tool('🕘', 'Historique', 'onclick="showHistory()"', 'Parties terminées sur cet ordinateur, tournoi, questions déjà jouées')}
+                </div>
+                <div class="home-tool-group">
+                    <span class="home-tool-title">Plus</span>
+                    ${tool('❔', 'Aide', 'href="aide.html" target="_blank" rel="noopener"')}
+                    ${tool('⚙', 'Paramètres', 'onclick="toggleSettings(true)"', 'Touche S')}
+                    ${tool('ℹ️', 'À propos', 'onclick="QPA.openAbout()"')}
+                </div>
+            </nav>
         </div>
     `);
 }
@@ -1777,6 +1799,7 @@ function showPodium() {
     }, 100);
 
     setTimeout(() => {
+        if (typeof animOn === 'function' && !animOn('animPodium')) return;
         confetti({
             particleCount: 250,
             spread: 140,
@@ -2561,7 +2584,7 @@ function renderSettingsPopup() {
         nav: document.getElementById('settings-nav'),
         onChange: (key, value) => {
             settingsValues[key] = value;
-            storageSet(PREFS_KEY, { sound: settingsValues.sound, volume: settingsValues.volume });
+            savePrefs();
             Sfx.configure(settingsValues.sound, settingsValues.volume);
             if (key === 'volume' || key === 'sound') Sfx.play('reveal');
             // Réglage dont dépend un autre (le volume dépend du son) : on redessine

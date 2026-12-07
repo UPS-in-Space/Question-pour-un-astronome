@@ -49,13 +49,15 @@ function getTeam(name) {
     return teams.find(t => t.name === name);
 }
 
+// Un score ne descend jamais sous 0 : renvoie les points vraiment ajoutés (ou retirés)
 function addPoints(teamName, points) {
     const team = getTeam(teamName);
-    if (team) {
-        team.score += points;
-        updateScoreboard();
-        if (typeof saveGameState === 'function') saveGameState();
-    }
+    if (!team) return 0;
+    const before = team.score;
+    team.score = Math.max(0, before + (Number(points) || 0));
+    updateScoreboard();
+    if (typeof saveGameState === 'function') saveGameState();
+    return team.score - before;
 }
 
 function blockTeam(teamName) {

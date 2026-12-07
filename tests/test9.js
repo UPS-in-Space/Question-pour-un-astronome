@@ -30,7 +30,7 @@ const mk=async(n,ctx)=>{ctx=ctx||await br.newContext();const page=await ctx.newP
 
 // ---------- 1. Chargement du .zip sur l'écran de jeu
 const h=await mk('host');await h.page.goto(B+'/index.html');
-check(await h.page.isVisible('text=Jouer un quiz personnalisé (.zip)'),'home offers custom quiz button');
+check(await h.page.isVisible('text=Ouvrir un quiz (.zip)'),'home offers custom quiz button');
 const bytes=await h.page.evaluate(async b=>{const {quiz,png}=await eval(b);window.__testQuiz=quiz;const z=await QuizFormat.writeQuizZip(quiz,new Map([['images/ciel.png',png]]));return Array.from(z);},BUILD);
 await h.page.setInputFiles('#quiz-file-input',{name:'test.quiz.zip',mimeType:'application/zip',buffer:Buffer.from(bytes)});
 check(await waitFor(()=>h.page.isVisible('.custom-quiz-box >> text=Quiz Test')),'custom quiz loaded on home');
@@ -207,8 +207,8 @@ check(await pv2.evaluate(()=>localStorage.getItem('qpa_saved_game')===null),'pre
 await h.page.evaluate(()=>{clearSavedGame();});
 await h.page.goto(B+'/index.html');
 await waitFor(()=>h.page.isVisible('.custom-quiz-box'));
-await h.page.click('text=Revenir au quiz de base');
-check(await waitFor(()=>h.page.isVisible('text=Jouer un quiz personnalisé (.zip)')),'back to base quiz');
+await h.page.click('.custom-quiz-box >> text=Quiz de base');
+check(await waitFor(()=>h.page.isVisible('text=Ouvrir un quiz (.zip)')),'back to base quiz');
 await h.page.reload();await sleep(800);
 check(!(await h.page.isVisible('.custom-quiz-box')),'base quiz stays after reload');
 

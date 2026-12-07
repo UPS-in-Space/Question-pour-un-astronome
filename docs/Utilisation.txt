@@ -75,6 +75,10 @@ Animateur :
 - Annuler la décision : après un « Vrai » ou « Faux », le bouton « Annuler la décision » (écran, télécommande, ou Ctrl + Z)
   remet les points et la question comme avant ce choix. Une seule décision, et seulement tant qu'on est sur la même question.
 - Les téléphones affichent le score et le rang de l'équipe pendant la partie.
+- Accueil : le logo, le cadre « Quiz joué » (quiz de base ou quiz chargé, avec « Ouvrir un quiz (.zip) » / « Changer »)
+  et « Démarrer » ; dessous, les quiz de l'association ; tout en bas, les outils rangés par usage : Préparer (Éditeur,
+  Mode entraînement, Répétition automatique), Parties (Reprendre depuis un fichier, Historique), Plus (Aide,
+  Paramètres, À propos).
 - Mode entraînement (bouton sur l'accueil) : partie courte avec 4 équipes fictives, les touches 1 à 9 simulent leurs buzz.
   Rien n'est sauvegardé : une vraie partie en cours n'est pas effacée. « Quitter » dans le bandeau jaune pour sortir.
 - Tester seul sur un ordinateur, avec de vrais buzzers : ouvrir l'écran de jeu, puis buzzer.html?code=XXXXX dans
@@ -182,7 +186,7 @@ Charte graphique :
   le même navigateur sur le même ordinateur. Après une modification, relancer « Tester ».
 
 Jouer un quiz personnalisé :
-- Accueil > « Jouer un quiz personnalisé (.zip) » > choisir le .quiz.zip exporté par l'éditeur.
+- Accueil > « Ouvrir un quiz (.zip) » (dans le cadre « Quiz joué ») > choisir le .quiz.zip exporté par l'éditeur.
   Le quiz reste chargé (même après rechargement de la page) jusqu'à « Revenir au quiz de base ».
 - Puis « Démarrer » comme d'habitude : équipes, règles (générées d'après les manches du quiz), puis les manches dans l'ordre.
   Les règles se modifient dans l'éditeur : « Règles du jeu » (panneau du quiz, bloc affiché sur l'écran des règles) et
@@ -222,7 +226,7 @@ Jouer un quiz personnalisé :
 - « Exporter les résultats » à la fin liste les questions des manches jouées.
 
 Paramètres (bouton « Paramètres » à l'inscription, touche S pendant la partie, ou télécommande > Paramètres) :
-- Regroupés par thème : Nombre de questions, Temps, Règles du buzzer, Jokers, Spéciaux, Ambiance, Mode stand.
+- Regroupés par thème : Nombre de questions, Temps, Règles du buzzer, Jokers, Spéciaux, Ambiance, Animations, Mode stand.
   Les boutons en haut (Questions, Temps, Règles…) mènent directement à une section ; ils restent visibles en défilant.
 - Chaque réglage : son nom et sa commande sur une ligne, l'explication dessous. Sur un téléphone (télécommande, ou
   écran de jeu sur un petit écran), les explications sont repliées : toucher le « i » à côté du nom pour la lire, et
@@ -246,12 +250,36 @@ Effets sonores :
 - Désactivables : Paramètres > Ambiance > « Effets sonores », touche M, ou bouton « Son » de la télécommande.
   Le volume se règle au même endroit. Le choix est mémorisé sur cet ordinateur.
 
+Animations (Paramètres > Animations, gardées sur cet ordinateur d'une partie à l'autre) :
+- « Animations » : tout couper d'un coup (ordinateur lent, vidéoprojecteur qui saccade, personnes sensibles aux
+  mouvements). Les réactions des téléphones s'affichent alors sur place, sans bouger.
+- « Choisir une par une » (bloc dépliable) : Apparition des écrans (chaque bloc arrive l'un après l'autre),
+  Révélation de la réponse (sort du flou, reflet de lumière), Buzz et bonne réponse (onde de choc), Scores (points qui
+  montent, équipes qui changent de place), Fin du minuteur (les 5 dernières secondes battent), Vainqueur du duel,
+  Rafales de réactions, Podium et confettis, Décor animé (étoiles, logo qui flotte, étoile filante entre les questions).
+- Rafales de réactions : quand le même emoji arrive au moins 7 fois en 3 secondes (toutes équipes confondues), une
+  grande animation propre à l'emoji : 🔥 flammes, 👏 ovation, ❤️ cœurs, 😂 l'écran tremble, 🎉 confettis, 🚀 fusée,
+  🛸 soucoupe, ☄️ pluie de météores, ⭐ étoiles, 😴 Zzz, 😭 pluie… (une explosion de l'emoji pour les autres), avec un
+  compteur « 🔥 ×7 ». Pas deux fois la même dans les 9 secondes.
+
 Raccourcis clavier de l'écran de jeu :
 - S paramètres · M son · E pause / entracte · B question bonus · L lire le son / la vidéo · T pause du minuteur
 - O ouvrir les buzzers · P code télécommande · Ctrl + Z annuler la décision · Espace (jeu décisif) dévoiler le texte
 - J paris (ouvrir, clore, puis annuler) · D duel (choisir deux équipes ; de nouveau D pour finir)
 
-Pause / entracte (touche E ou télécommande « Pause ») :
+Écran de jeu sans télécommande :
+- En partie, deux boutons en bas à droite : « ⏸ Pause » (comme la touche E) et ⚙ (Paramètres, comme la touche S).
+  Ils s'effacent pendant une question après 4 secondes sans bouger la souris.
+
+Écran de jeu avec la télécommande (écran épuré) :
+- Dès qu'une télécommande est connectée (pas en lecture seule), l'écran ne montre plus que le jeu : plus de boutons de
+  commande (révéler, bonne / mauvaise réponse, question suivante, annuler, paramètres, pause). Tout se fait depuis la
+  télécommande ; le clavier de l'écran marche toujours. L'inscription (ajout d'une équipe à la main), le podium et les
+  statistiques (diplômes, export) gardent leurs boutons.
+- Petit bouton « 📱 Télécommande connectée » en bas à droite : un clic réaffiche les commandes, un autre les recache.
+- La télécommande fermée ou muette depuis 20 secondes (téléphone en veille) : les commandes reviennent seules.
+
+Pause / entracte (touche E, bouton « ⏸ Pause » de l'écran ou télécommande « Pause ») :
 - Grand écran avec le classement, le QR code et le code du salon (pour les retardataires). Le minuteur s'arrête,
   les téléphones affichent « Pause » et les buzz sont ignorés. Touche E ou « Reprendre la partie » pour continuer.
 
@@ -358,7 +386,8 @@ Animateur, outils en plus :
 - Renommer une équipe : double-clic sur son nom à l'inscription, ou télécommande > Scores > ✎.
 - Équipes sans téléphone : ajoutées à la main à l'inscription ; l'animateur buzze pour elles (touches 1 à 9, ou 🔔 dans
   les scores de la télécommande).
-- Points négatifs après une mauvaise réponse au buzzer : réglage général, ou propre à une manche (éditeur).
+- Points retirés après une mauvaise réponse au buzzer : réglage général, ou propre à une manche (éditeur).
+- Un score ne descend jamais sous 0 (pénalité, tout ou rien, pari perdu, indice) : on ne retire que ce que l'équipe a.
 - Aperçu de la question suivante sur la télécommande, après la révélation.
 - Ordre des manches modifiable au dernier moment (écran des règles et télécommande).
 - Télécommande en lecture seule pour un co-animateur ou un arbitre : second code, affiché avec la touche P.
@@ -422,6 +451,9 @@ Options de jeu (Paramètres) :
   Question marquée « Pariée » dans l'éditeur : les paris s'ouvrent tout seuls quand elle s'affiche.
 - Duel (télécommande > ✦ Spéciaux > Duel, ou touche D) : choisir deux équipes ; elles seules peuvent buzzer ou
   répondre. Touche D pendant un duel : fin du duel.
+  Fin du duel : les deux équipes face à face, puis le vainqueur (couronne, points gagnés pendant le duel) ou
+  « Égalité parfaite » ; les téléphones reçoivent aussi le résultat. Un clic ferme l'écran. Sans animation
+  (Paramètres > Animations), un simple message.
   Manche « en duel » dans l'éditeur : les 2 premiers, les 2 derniers du classement, ou au choix de l'animateur (l'écran
   et la télécommande le demandent au début de la manche). Le duel s'arrête à la fin de la manche. Il faut 3 équipes.
 

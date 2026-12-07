@@ -196,20 +196,27 @@ async function startPreviewFromEditor(roundId, questionId, rulesScreen) {
 // ---------------------------------------------------------------------------
 // Accueil, règles
 // ---------------------------------------------------------------------------
+// Accueil : le quiz qui sera joué (quiz de base ou quiz personnalisé), avec de quoi en changer
 function customHomeHtml() {
     if (!customGame || customGame.source !== 'file') {
-        return `${sharedQuizzesHtml()}<button class="btn btn-ghost" onclick="pickCustomQuizFile()">Jouer un quiz personnalisé (.zip)</button>`;
+        return `
+        <div class="home-quiz">
+            <span class="home-quiz-icon" aria-hidden="true">★</span>
+            <span class="home-quiz-text"><span class="eyebrow">Quiz joué</span><strong>Quiz de base</strong>
+                <span>Qualifications, à la carte et jeu décisif</span></span>
+            <span class="home-quiz-actions"><button class="btn btn-ghost" onclick="pickCustomQuizFile()" title="Fichier .quiz.zip créé avec l'éditeur, ou à glisser sur cette page">Ouvrir un quiz (.zip)</button></span>
+        </div>`;
     }
     const quiz = customGame.quiz;
     const n = QF_().countQuestions(quiz);
     return `
-        <div class="custom-quiz-box">
-            <span class="eyebrow">Quiz personnalisé</span>
-            <strong>${escapeHtml(quiz.meta.title || 'Sans titre')}</strong>
-            <span>${quiz.rounds.length} manche${quiz.rounds.length > 1 ? 's' : ''} · ${n} question${n > 1 ? 's' : ''}${quiz.meta.author ? ' · ' + escapeHtml(quiz.meta.author) : ''}</span>
-            <span class="custom-quiz-actions">
+        <div class="home-quiz custom-quiz-box">
+            <span class="home-quiz-icon" aria-hidden="true">✦</span>
+            <span class="home-quiz-text"><span class="eyebrow">Quiz joué</span><strong>${escapeHtml(quiz.meta.title || 'Sans titre')}</strong>
+                <span>${quiz.rounds.length} manche${quiz.rounds.length > 1 ? 's' : ''} · ${n} question${n > 1 ? 's' : ''}${quiz.meta.author ? ' · ' + escapeHtml(quiz.meta.author) : ''}</span></span>
+            <span class="home-quiz-actions custom-quiz-actions">
                 <button class="btn btn-ghost" onclick="pickCustomQuizFile()">Changer</button>
-                <button class="btn btn-ghost" onclick="unloadCustomQuiz()">Revenir au quiz de base</button>
+                <button class="btn btn-ghost" onclick="unloadCustomQuiz()">Quiz de base</button>
             </span>
         </div>`;
 }
@@ -1149,7 +1156,7 @@ function sharedQuizzesHtml() {
     if (!sharedQuizzes.length) return '';
     return `
         <div class="shared-quizzes">
-            <span class="eyebrow">Quiz de l'association</span>
+            <span class="eyebrow">Ou choisir un quiz de l'association</span>
             <div class="shared-list">${sharedQuizzes.map((q, i) => `
                 <button class="shared-quiz" onclick="openSharedQuiz(${i})">
                     <strong>${escapeHtml(q.title || q.file)}</strong>

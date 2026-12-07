@@ -237,10 +237,10 @@ function renderBet(data) {
         }
     });
 }
-function showBetNote(text) {
+function showBetNote(text, icon = '🎲 ') {
     let n = document.getElementById('bet-note');
     if (!n) { n = document.createElement('div'); n.id = 'bet-note'; n.className = 'bet-note'; document.body.appendChild(n); }
-    n.textContent = '🎲 ' + text;
+    n.textContent = icon + text;
     clearTimeout(showBetNote.t);
     showBetNote.t = setTimeout(() => n.remove(), 6000);
 }
@@ -448,6 +448,10 @@ function handleData(data) {
     }
     else if (data.type === 'jokers') {
         renderJokerBar(data);
+    }
+    // Annonce courte de l'écran de jeu (ex. vainqueur d'un duel)
+    else if (data.type === 'note' && typeof data.text === 'string') {
+        showBetNote(data.text.slice(0, 160), '');
     }
     else if (data.type === 'recap') {
         renderRecap(Array.isArray(data.items) ? data.items : []);

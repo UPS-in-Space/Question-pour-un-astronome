@@ -58,12 +58,13 @@ check(await h.page.evaluate(b=>timerRemainingMs()<b+3000,before),'- key removes 
 
 // Équipe sans téléphone : buzz depuis la télécommande, mauvaise réponse = -1 (réglage de la manche)
 check(await waitFor(()=>m.page.isVisible('#buzz-for >> text=Papier')),'remote offers buzz for phoneless team');
+await h.page.evaluate(()=>addPoints('Papier',5));
 await m.page.click('#buzz-for >> text=Papier');
 check(await waitFor(()=>h.page.evaluate(()=>currentBuzzedTeam==='Papier')),'phoneless team buzzed');
 await m.page.click('#buzz-overlay .btn-ko');
-check(await waitFor(()=>h.page.evaluate(()=>getTeam('Papier').score===-1)),'wrong answer costs 1 point (round setting)');
+check(await waitFor(()=>h.page.evaluate(()=>getTeam('Papier').score===4)),'wrong answer costs 1 point (round setting)');
 await h.page.evaluate(()=>undoLast());
-check(await waitFor(()=>h.page.evaluate(()=>getTeam('Papier').score===0)),'undo restores the penalty');
+check(await waitFor(()=>h.page.evaluate(()=>getTeam('Papier').score===5)),'undo restores the penalty');
 // Aperçu de la question suivante
 await h.page.evaluate(()=>revealAnswer());
 check(await waitFor(()=>m.page.isVisible('#next-preview >> text=Question Deux')),'next question preview on remote');
@@ -84,7 +85,7 @@ const h2=await mk('host2');await h2.page.goto(B+'/index.html');
 await h2.page.setInputFiles('#quiz-file-input',{name:'v11.quiz.zip',mimeType:'application/zip',buffer:Buffer.from(bytes)});
 await waitFor(()=>h2.page.isVisible('.custom-quiz-box >> text=Quiz v11'));
 await h2.page.setInputFiles('#save-file-input',savePath);
-check(await waitFor(()=>h2.page.evaluate(()=>teams.length===2&&getTeam('Papier')&&getTeam('Papier').score===2&&currentScreen==='p1')),'game resumed on another computer from the file');
+check(await waitFor(()=>h2.page.evaluate(S=>teams.length===2&&getTeam('Papier')&&getTeam('Papier').score===S&&currentScreen==='p1',saved.teams.find(t=>t.name==='Papier').score)),'game resumed on another computer from the file');
 await h2.ctx.close();
 
 // Téléphone : menu ⚙

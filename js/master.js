@@ -64,6 +64,8 @@ function startMaster(code, pin){
                 showMasterScreen(false);
                 setStatusMsg(data.locked ? `Trop d'essais : réessayez dans ${data.locked} s.` : "Code télécommande incorrect.");
             } else if (data.type === 'sync') { updateMasterUI(data); cmdFeedback('done'); }
+            // L'écran de jeu sait ainsi que la télécommande est toujours là (écran épuré)
+            else if (data.type === 'ping' && typeof data.t === 'number') client.send({ type: 'pong', t: data.t });
             else if (data.type === 'master_img' && typeof data.key === 'string' && typeof data.data === 'string' && data.data.startsWith('data:image/')) {
                 thumbCache.set(data.key, data.data);
                 if (lastSync) updateMasterUI(lastSync);

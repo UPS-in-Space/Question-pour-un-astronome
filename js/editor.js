@@ -359,7 +359,7 @@ function quizViewHtml() {
         <section class="panel welcome">
             <span class="eyebrow">Bienvenue</span>
             <h1>Créer un quiz</h1>
-            <p>Un quiz est une suite de <b>manches</b>. Chaque manche a son type de questions : buzzer classique, à la carte, texte progressif, QCM rapide, vrai ou faux, estimation, placer sur l'image.</p>
+            <p>Un quiz est une suite de <b>manches</b>. Chaque manche a son type de questions : buzzer, à la carte, QCM, vrai ou faux, estimation, image, carte du ciel, ligne du temps… ou un mélange de tout.</p>
             <div class="welcome-actions">
                 <button class="welcome-card" data-act="add-round"><strong>${ICON.plus} Partir de zéro</strong><span>Choisir le type de la première manche.</span></button>
                 <button class="welcome-card" data-act="open-zip"><strong>${ICON.open} Ouvrir un .zip</strong><span>Modifier un quiz déjà exporté.</span></button>
@@ -467,6 +467,7 @@ function roundViewHtml(round) {
     const w = words();
 
     let settings = '';
+    let opts = '';      // Options à cocher (tuiles)
     if (!round.themes) {
         settings += `
             <div class="f"><span class="f-label">Questions jouées</span>
@@ -488,14 +489,15 @@ function roundViewHtml(round) {
             <label class="f"><span class="f-label">Maximum au total</span>
                 <input class="input" type="number" min="1" max="300" ${bind('round', round.id, 'settings.maxTotal', 'int')} value="${st.maxTotal}">
                 <small class="hint">Le nombre par thème baisse s'il y a beaucoup de ${w.many}</small></label>
-            <label class="f check"><input type="checkbox" ${bind('round', round.id, 'settings.steal', 'bool')} ${st.steal ? 'checked' : ''}>
-                <span><b>Vol autorisé</b><small class="hint">En cas d'erreur, les autres peuvent buzzer</small></span></label>
             <div class="f f-wide"><span class="f-label">Ordre de choix des thèmes</span>
                 <div class="seg">
                     ${Object.entries(QF.ORDER_MODES).map(([k, l]) => segBtn('round', round.id, 'settings.order', k, l, st.order, 'str', 'main')).join('')}
                 </div>
                 <small class="hint">D'après le classement à la fin de la manche précédente. En cas d'égalité, une question de départage.</small></div>
             ${orderSegHtml(round, 'Ordre des questions dans chaque thème')}`;
+        opts += `
+            <label class="f check opt-tile"><input type="checkbox" ${bind('round', round.id, 'settings.steal', 'bool')} ${st.steal ? 'checked' : ''}>
+                <span><b>Vol autorisé</b><small class="hint">En cas d'erreur, les autres peuvent buzzer</small></span></label>`;
     }
     if (round.type === 'mixed') {
         settings += `
@@ -532,24 +534,24 @@ function roundViewHtml(round) {
                 <small class="hint">Par défaut, modifiable par question</small></label>`;
     }
     if ('speedBonus' in st) {
-        settings += `
-            <label class="f check"><input type="checkbox" ${bind('round', round.id, 'settings.speedBonus', 'bool')} ${st.speedBonus ? 'checked' : ''}>
+        opts += `
+            <label class="f check opt-tile"><input type="checkbox" ${bind('round', round.id, 'settings.speedBonus', 'bool')} ${st.speedBonus ? 'checked' : ''}>
                 <span><b>Bonus de rapidité</b><small class="hint">Plus on répond vite, plus on gagne de points</small></span></label>`;
     }
     if ('shuffleChoices' in st) {
-        settings += `
-            <label class="f check"><input type="checkbox" ${bind('round', round.id, 'settings.shuffleChoices', 'bool')} ${st.shuffleChoices ? 'checked' : ''}>
+        opts += `
+            <label class="f check opt-tile"><input type="checkbox" ${bind('round', round.id, 'settings.shuffleChoices', 'bool')} ${st.shuffleChoices ? 'checked' : ''}>
                 <span><b>Mélanger les propositions</b><small class="hint">L'ordre A, B, C, D change à chaque partie</small></span></label>`;
     }
-    settings += `
+    const specials = `
             <div class="f f-wide"><span class="f-label">⚔ Manche en duel</span>
                 <div class="seg">
                     ${Object.entries(QF.DUEL_MODES).map(([k, l]) => segBtn('round', round.id, 'duel', k, l, round.duel || '', 'str', 'main')).join('')}
                 </div>
                 <small class="hint">${round.duel ? `Seules deux ${w.many} jouent cette manche, les autres regardent (classement au début de la manche ; il faut au moins 3 ${w.many}).` : `Toutes les ${w.many} jouent.`}</small></div>
-            <label class="f check"><input type="checkbox" ${bind('round', round.id, 'sudden', 'bool')} ${round.sudden ? 'checked' : ''}>
+            <label class="f check opt-tile"><input type="checkbox" ${bind('round', round.id, 'sudden', 'bool')} ${round.sudden ? 'checked' : ''}>
                 <span><b>💀 Mort subite</b><small class="hint">Une erreur et l'${w.one === 'joueur' ? 'joueur' : 'équipe'} ne joue plus jusqu'à la fin de la manche</small></span></label>
-            <label class="f check"><input type="checkbox" ${bind('round', round.id, 'catchup', 'bool')} ${round.catchup ? 'checked' : ''}>
+            <label class="f check opt-tile"><input type="checkbox" ${bind('round', round.id, 'catchup', 'bool')} ${round.catchup ? 'checked' : ''}>
                 <span><b>🛟 Rattrapage</b><small class="hint">Seule la moitié la moins bien classée joue (au moins 3 ${w.many})</small></span></label>`;
 
     let list;
@@ -598,7 +600,11 @@ function roundViewHtml(round) {
                 <label class="f f-wide"><span class="f-label">Règle de la manche <span class="muted">(écran des règles et début de manche ; vide = explication automatique)</span></span>
                     <textarea class="input" rows="2" ${bind('round', round.id, 'rules')} maxlength="400" placeholder="ex. Chaque équipe a droit à un seul essai ; une mauvaise réponse coûte 1 point.">${esc(round.rules || '')}</textarea></label>
             </div>
+            <h3 class="sub-head">Déroulé</h3>
             <div class="form-grid cols-4 settings-row">${settings}</div>
+            ${opts ? `<h3 class="sub-head">Options</h3><div class="opt-grid">${opts}</div>` : ''}
+            <h3 class="sub-head">Spéciaux de la manche</h3>
+            <div class="opt-grid">${specials}</div>
         </section>
 
         <section class="questions-section">

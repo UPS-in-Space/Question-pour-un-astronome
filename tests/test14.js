@@ -74,7 +74,10 @@ check(!(await a.page.evaluate(()=>document.body.innerText.includes('Note secrèt
 check(!(await h.page.evaluate(()=>document.getElementById('main-content').innerText.includes('Note secrète'))),'notes not on the big screen');
 
 // Passer la question : depuis l'écran (deux appuis), puis depuis la télécommande
-check(await h.page.isVisible('.btn-discard'),'discard button on host');
+// Télécommande connectée : écran épuré ; le petit bouton réaffiche les commandes
+check(await waitFor(()=>h.page.evaluate(()=>document.body.classList.contains('remote-on')))&&!(await h.page.isVisible('.btn-discard')),'remote connected: host buttons hidden');
+await h.page.click('#remote-chip');
+check(await waitFor(()=>h.page.isVisible('.btn-discard')),'discard button on host');
 await h.page.click('.btn-discard');check(await h.page.evaluate(()=>currentQuestionIndex===0),'first tap only arms');
 await h.page.click('.btn-discard');
 check(await waitFor(()=>h.page.evaluate(()=>currentQuestionIndex===1&&!isAnswerRevealed)),'second tap skips to next question');

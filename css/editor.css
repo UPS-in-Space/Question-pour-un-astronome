@@ -676,3 +676,37 @@ html.ed-light .seg-btn.on { background: #191631; color: #FAF0C9; }
 .sky-show { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .check-inline { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .ph-sky { width: 100%; aspect-ratio: 1; border-radius: 10px; background: radial-gradient(circle at 40% 40%, #1d1950, #0a0920); background-image: radial-gradient(#fff 1px, transparent 1.5px), radial-gradient(circle at 40% 40%, #1d1950, #0a0920); background-size: 23px 19px, 100% 100%; }
+
+/* ---------- Manche : sections Déroulé / Options / Spéciaux ---------- */
+.sub-head {
+    display: flex; align-items: center; gap: 0.8rem; margin: 1.6rem 0 0.8rem;
+    font: 700 0.72rem/1 var(--font-body); letter-spacing: 0.14em; text-transform: uppercase; color: var(--slate-light);
+}
+.sub-head::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.round-panel .settings-row { padding-top: 0; border-top: 0; margin-top: 0; }
+.opt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 0.6rem; }
+.opt-grid > .f-wide { grid-column: 1 / -1; }
+.f.check.opt-tile {
+    padding: 0.85rem 1rem; border-radius: var(--radius); background: var(--ink);
+    border: 1.5px solid var(--line); transition: border-color 0.15s, background-color 0.15s;
+}
+.f.check.opt-tile:hover { border-color: var(--slate-light); }
+.f.check.opt-tile:has(input:checked) { border-color: var(--sun); background: rgba(255, 222, 59, 0.06); }
+
+/* ---------- Barre latérale : manches plus lisibles ---------- */
+.round-item { padding-right: 0.7rem; }
+.round-meta { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
+.round-move {
+    position: absolute; right: 0.3rem; top: 50%; transform: translateY(-50%);
+    opacity: 0; pointer-events: none; background: var(--surface-2); border-radius: 8px; box-shadow: -8px 0 10px var(--surface-2);
+    transition: opacity 0.15s;
+}
+.round-item:hover .round-move, .round-item:focus-within .round-move { opacity: 1; pointer-events: auto; }
+.round-item:hover .issue-dot, .round-item:focus-within .issue-dot { visibility: hidden; }
+@media (pointer: coarse) { .round-move { position: static; transform: none; opacity: 1; pointer-events: auto; box-shadow: none; background: none; } .round-item .issue-dot { visibility: visible !important; } }
+
+/* ---------- Accueil de l'éditeur ---------- */
+.welcome-actions { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.welcome-card { transition: border-color 0.15s ease, transform 0.15s ease, background-color 0.15s ease; }
+.welcome-card:hover { background: var(--surface); transform: translateY(-2px); }
+.welcome p { max-width: 78ch; }

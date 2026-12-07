@@ -120,7 +120,7 @@ function setNetBanner(text) {
 // Connexions entrantes
 // ---------------------------------------------------------------------------
 function setupIncomingConnection(conn) {
-    conn.on('data', (data) => handleNetworkData(conn, data));
+    conn.on('data', (data) => { conn._seen = Date.now(); handleNetworkData(conn, data); });
     conn.on('close', () => onConnectionClosed(conn));
     conn.on('error', () => onConnectionClosed(conn));
 }

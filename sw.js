@@ -9,7 +9,7 @@ const CORE = [
     'css/theme.css', 'css/index.css', 'css/buzzer.css', 'css/master.css', 'css/editor.css',
     'js/compat.js', 'config/asso.js', 'js/about.js', 'config/turn-config.js', 'js/common.js', 'js/settings-ui.js', 'js/sounds.js',
     'js/questions.js', 'js/teams.js', 'js/network.js', 'js/quiz-format.js', 'js/custom-game.js', 'js/extras.js', 'js/index.js',
-    'js/host-tools.js', 'js/game-extras.js', 'js/specials.js', 'js/sky-map.js', 'js/rehearsal.js', 'js/bank.js', 'js/buzzer.js', 'js/phone-prefs.js', 'js/master.js', 'js/editor.js', 'js/editor-tools.js',
+    'js/host-tools.js', 'js/game-extras.js', 'js/specials.js', 'js/fx.js', 'js/sky-map.js', 'js/rehearsal.js', 'js/bank.js', 'js/buzzer.js', 'js/phone-prefs.js', 'js/master.js', 'js/editor.js', 'js/editor-tools.js',
     'vendor/peerjs.min.js', 'vendor/qrcode.min.js', 'vendor/confetti.browser.min.js', 'vendor/fflate.min.js', 'vendor/sky-data.js', 'vendor/fonts/fonts.css',
     'assets/logo.png', 'assets/blob.svg', 'assets/icone-192.png', 'quizzes/index.json'
 ];

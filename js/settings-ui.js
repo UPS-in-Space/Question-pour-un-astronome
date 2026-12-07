@@ -32,7 +32,7 @@ const SETTINGS_SCHEMA = [
             { key: 'falseStart', label: 'Faux départ', type: 'choice', def: 0, options: [[0, 'Désactivé'], [1, 'Doux'], [2, 'Strict']],
               hint: "Les buzzers s'ouvrent après le temps de lecture de la question. Doux : 2 s de pénalité. Strict : bloqué pour la question." },
             { key: 'negative', label: 'Mauvaise réponse au buzzer', type: 'choice', def: 0, options: [[0, 'Sans pénalité'], [1, '−1 point'], [2, '− les points']],
-              hint: "Points retirés à l'équipe qui se trompe (pas au départage). Un quiz personnalisé peut le régler manche par manche." },
+              hint: "Points retirés à l'équipe qui se trompe (pas au départage), sans jamais descendre sous 0. Un quiz personnalisé peut le régler manche par manche." },
             { key: 'kids', label: 'Version enfants', type: 'toggle', def: 0,
               hint: 'Minuteurs 50 % plus longs, jamais de points négatifs, textes plus gros sur les téléphones.' },
             { key: 'noRepeat', label: 'Éviter les questions déjà jouées', type: 'toggle', def: 0,
@@ -83,12 +83,38 @@ const SETTINGS_SCHEMA = [
             { key: 'sound', label: 'Effets sonores', type: 'toggle', def: 1, hint: "Sur l'écran de jeu. Touche M : couper / remettre le son." },
             { key: 'volume', label: 'Volume', type: 'stepper', min: 10, max: 100, def: 70, step: 10, unit: '%', dependsOn: 'sound' },
             { key: 'reactions', label: 'Réactions des joueurs', type: 'toggle', def: 1,
-              hint: "Les téléphones peuvent envoyer des emojis qui s'affichent un instant sur l'écran." },
+              hint: "Les téléphones peuvent envoyer des emojis qui s'affichent un instant sur l'écran. Grande animation quand un emoji arrive en rafale : Paramètres › Animations." },
             { key: 'reactionDelay', label: 'Délai entre deux réactions', type: 'choice', def: 500, dependsOn: 'reactions',
               options: [[0, 'Aucun'], [500, '0,5 s'], [1000, '1 s'], [2000, '2 s'], [5000, '5 s']],
               hint: "Par équipe. Aucun : rafales permises. Plus court = plus d'ambiance, plus long = écran plus calme." },
             { key: 'music', label: "Musique d'ambiance", type: 'stepper', min: 0, max: 100, def: 0, step: 10, unit: '%', zero: 'Coupée',
               hint: "Pendant l'inscription, les règles, la pause et entre les manches (générée par l'ordinateur, aucun fichier)." }
+        ]
+    },
+    {
+        id: 'anim', title: 'Animations', short: 'Animations', foldLabel: 'Choisir une par une',
+        note: "Gardé sur cet ordinateur d'une partie à l'autre. Un ordinateur lent ou un vidéoprojecteur qui saccade : tout couper.",
+        items: [
+            { key: 'animAll', label: 'Animations', type: 'toggle', def: 1,
+              hint: "Tout couper d'un coup (ordinateur lent, personnes sensibles aux mouvements). Les réglages un par un sont gardés." },
+            { key: 'animScreens', label: 'Apparition des écrans', type: 'toggle', def: 1, inFold: true, dependsOn: 'animAll',
+              hint: "Chaque écran arrive en douceur, élément par élément." },
+            { key: 'animReveal', label: 'Révélation de la réponse', type: 'toggle', def: 1, inFold: true, dependsOn: 'animAll',
+              hint: "La bonne réponse sort du flou, avec un reflet de lumière." },
+            { key: 'animBuzz', label: 'Buzz et bonne réponse', type: 'toggle', def: 1, inFold: true, dependsOn: 'animAll',
+              hint: "Onde de choc quand une équipe buzze, éclat sur une bonne réponse, annonce de l'équipe qui choisit." },
+            { key: 'animScores', label: 'Scores', type: 'toggle', def: 1, inFold: true, dependsOn: 'animAll',
+              hint: "Points qui montent ou descendent, équipes qui changent de place dans le classement." },
+            { key: 'animTimer', label: 'Fin du minuteur', type: 'toggle', def: 1, inFold: true, dependsOn: 'animAll',
+              hint: "Les 5 dernières secondes battent comme un cœur." },
+            { key: 'animDuel', label: 'Vainqueur du duel', type: 'toggle', def: 1, inFold: true, dependsOn: 'animAll',
+              hint: "À la fin d'un duel : les deux équipes face à face, puis le vainqueur et ses points." },
+            { key: 'animBursts', label: 'Rafales de réactions', type: 'toggle', def: 1, inFold: true, dependsOn: 'animAll',
+              hint: "Quand les téléphones envoient le même emoji en rafale : grande animation propre à l'emoji (🔥 flammes, 🚀 fusée, ❤️ cœurs, 👏 ovation…)." },
+            { key: 'animPodium', label: 'Podium et confettis', type: 'toggle', def: 1, inFold: true, dependsOn: 'animAll',
+              hint: "Marches du podium qui montent, confettis pour les gagnants." },
+            { key: 'animDecor', label: 'Décor animé', type: 'toggle', def: 1, inFold: true, dependsOn: 'animAll',
+              hint: "Étoiles qui scintillent, logo qui flotte, étoile filante de temps en temps entre les questions." }
         ]
     },
     {
@@ -138,6 +164,7 @@ function settingValueText(it, v) {
 function renderSettingsPanel(container, opts) {
     const values = Object.assign(settingDefaults(), opts.values || {});
     const openHints = new Set([...container.querySelectorAll('.set-row.show-hint')].map(r => r.dataset.key));
+    const openFolds = new Set([...container.querySelectorAll('details.set-fold[open]')].map(d => d.dataset.section));
     container.innerHTML = '';
     container.classList.add('settings-panel');
 
@@ -174,6 +201,20 @@ function renderSettingsPanel(container, opts) {
         head.append(el('h3', null, section.title));
         if (locked) head.append(el('span', 'set-lock', '🔒 Partie lancée'));
         box.append(head);
+
+        // Réglages repliés (« Choisir une par une ») : un bloc dépliable sous les réglages principaux
+        let fold = null;
+        const foldBox = () => {
+            if (fold) return fold;
+            fold = el('details', 'set-fold');
+            fold.dataset.section = section.id;
+            if (openFolds.has(section.id)) fold.open = true;
+            const sum = el('summary', 'set-fold-sum');
+            sum.append(el('span', null, section.foldLabel || 'Plus de réglages'), el('span', 'set-fold-count', String(section.items.filter(i => i.inFold).length)));
+            fold.append(sum);
+            box.append(fold);
+            return fold;
+        };
 
         section.items.forEach(it => {
             const v = values[it.key];
@@ -317,7 +358,7 @@ function renderSettingsPanel(container, opts) {
                 row.append(sw);
             }
             if (hint) row.append(hint);
-            box.append(row);
+            (it.inFold ? foldBox() : box).append(row);
         });
         if (section.note) box.append(el('p', 'set-note', section.note));
         container.append(box);

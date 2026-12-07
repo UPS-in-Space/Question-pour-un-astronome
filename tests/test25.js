@@ -40,9 +40,10 @@ check(await waitFor(()=>p.evaluate(()=>document.querySelectorAll('#joker-bar .jo
 check(await waitFor(()=>p.evaluate(()=>{const b=document.querySelector('#joker-bar [data-kind=hint]');return b&&!b.disabled;})),'hint joker ready (the question has a hint)');
 check(await p.evaluate(()=>document.querySelector('#joker-bar [data-kind=steal]').disabled&&document.querySelector('#joker-bar [data-kind=shield]').disabled),'steal and shield not usable yet');
 await p.screenshot({path:path.join(__dirname,'output','phone-jokers.png')});
+await h.evaluate(()=>{addPoints('Alpha',5);addPoints('Gamma',30);});   // Les scores ne descendent pas sous 0
 await p.click('#joker-bar [data-kind=hint]');
 check(await waitFor(()=>p.evaluate(()=>/Planète rouge/.test((document.getElementById('hint-box')||{}).textContent||''))),'hint shown on the phone');
-check(await h.evaluate(()=>getTeam('Alpha').score===-1&&jokerLeft(getTeam('Alpha'),'hint')===0),'hint costs one point');
+check(await h.evaluate(()=>getTeam('Alpha').score===4&&jokerLeft(getTeam('Alpha'),'hint')===0),'hint costs one point');
 await p.click('#joker-bar [data-kind=time]');
 check(await waitFor(()=>h.evaluate(()=>sim.extend&&sim.extend.Alpha)),'time joker taken');
 // Fin du temps : la question reste ouverte pour Alpha seulement
@@ -54,11 +55,11 @@ await h.evaluate(()=>onSimAnswer('Alpha',{qid:sim.qid,value:0}));
 check(await waitFor(()=>h.evaluate(()=>sim.closed)),'answers close once the extended team answered');
 const P=await h.evaluate(()=>QuizFormat.questionPoints(sim.q));
 await h.evaluate(()=>revealSim());
-check(await h.evaluate(P=>getTeam('Gamma').score===-3*P,P),'all-or-nothing: wrong answer costs triple points');
-check(await h.evaluate(P=>getTeam('Alpha').score>=-1+P*1.5,P),'all-or-nothing: right answer tripled');
+check(await h.evaluate(P=>getTeam('Gamma').score===30-3*P,P),'all-or-nothing: wrong answer costs triple points');
+check(await h.evaluate(P=>getTeam('Alpha').score>=4+P*1.5,P),'all-or-nothing: right answer tripled');
 // Bouclier : Gamma récupère ses points
 await h.evaluate(()=>onJokerRequest('Gamma',{kind:'shield'}));
-check(await h.evaluate(()=>getTeam('Gamma').score===0&&jokerLeft(getTeam('Gamma'),'shield')===0),'shield gives the lost points back');
+check(await h.evaluate(()=>getTeam('Gamma').score===30&&jokerLeft(getTeam('Gamma'),'shield')===0),'shield gives the lost points back');
 await h.evaluate(()=>skipQuestion());
 await waitFor(()=>h.evaluate(()=>currentScreen==='c_end'));
 check(await h.evaluate(()=>!isAllinQuestion()),'all-or-nothing does not carry over');

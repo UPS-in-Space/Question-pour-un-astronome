@@ -259,7 +259,10 @@ const QPABank = (function () {
     if (typeof customHomeHtml === 'function') {
         const homeBase = customHomeHtml;
         window.customHomeHtml = function () {
-            return homeBase() + `<button class="btn btn-ghost bank-home" onclick="QPABank.openPicker((b, n) => loadCustomQuizBytes(b, n))">${escapeHtml(QPABank.name)}</button>`;
+            // Bouton de la banque à côté de « Ouvrir un quiz (.zip) »
+            const btn = `<button class="btn btn-ghost bank-home" onclick="QPABank.openPicker((b, n) => loadCustomQuizBytes(b, n))">${escapeHtml(QPABank.name)}</button>`;
+            const html = homeBase();
+            return /<span class="home-quiz-actions[^>]*>/.test(html) ? html.replace(/(<span class="home-quiz-actions[^>]*>)/, '$1' + btn) : html + btn;
         };
         // Fusion au moment de l'affichage : quizzes/index.json peut arriver avant ou après le catalogue
         let bankCatalog = [];

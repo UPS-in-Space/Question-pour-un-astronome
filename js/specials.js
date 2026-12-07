@@ -99,9 +99,7 @@ window.updateBonusBadge = function () {
 const applyWrongPenaltyPlusBase = applyWrongPenalty;
 window.applyWrongPenalty = function (teamName) {
     if (isAllinQuestion() && currentPhase !== 'tiebreak' && !kidsMode() && getTeam(teamName)) {
-        const p = getCurrentQuestionPoints();
-        addPoints(teamName, -p);
-        return p;
+        return -addPoints(teamName, -getCurrentQuestionPoints());
     }
     return applyWrongPenaltyPlusBase(teamName);
 };
@@ -114,8 +112,10 @@ window.computeSimResults = function () {
         const P = QF_().questionPoints(sim.q) * 3;
         Object.keys(sim.answers).forEach(t => {
             const r = res[t];
-            if (!r) res[t] = { correct: false, points: -P };
-            else if (!r.correct && !(r.points > 0)) r.points = -P;
+            // Pas sous 0 : on ne retire que ce que l'équipe a
+            const lose = -Math.min(P, getTeam(t) ? getTeam(t).score : 0) || 0;
+            if (!r) res[t] = { correct: false, points: lose };
+            else if (!r.correct && !(r.points > 0)) r.points = lose;
         });
     }
     return res;
