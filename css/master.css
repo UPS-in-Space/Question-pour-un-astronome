@@ -338,6 +338,7 @@ body.read-only .specials-strip { pointer-events: none; }
 
 /* Règles à l'écran : toutes ou une par une */
 .card-rules { display: flex; flex-direction: column; gap: 0.7rem; }
+.card-rules[hidden] { display: none; }   /* Règles passées : la carte disparaît */
 .rv-seg-m { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 999px; background: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
 .rv-seg-m button { border: 0; background: none; color: var(--muted); font: inherit; font-weight: 700; padding: 0.55em; border-radius: 999px; }
 .rv-seg-m button.on { background: var(--cream); color: var(--navy); }

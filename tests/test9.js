@@ -190,6 +190,7 @@ await pv.evaluate(()=>goToRules());
 check(await pv.isVisible('h1 >> text=Quiz Test'),'preview shows custom rules');
 const closed=pv.waitForEvent('close',{timeout:5000}).then(()=>true).catch(()=>false);
 await pv.click('#practice-banner >> text=Quitter');
+check(await waitFor(()=>pv.isVisible('.ui-dialog .ui-dialog-text')),'quitting asks inside the page');await pv.click('.ui-dialog-ok');
 check(await closed,'Quitter closes the preview tab');
 // Aperçu d'une seule manche
 await e.page.evaluate(id=>{state.view=id;renderAll();},qcmId);

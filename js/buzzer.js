@@ -304,9 +304,7 @@ function renderJokerBar(data) {
             b.append(ico, txt);
             if (o.left > 1) b.appendChild(askEl('em', 'jk-left', '×' + o.left));
             b.setAttribute('aria-label', `Joker ${o.label}${o.ready ? '' : ' (pas maintenant)'}, il en reste ${o.left}`);
-            b.addEventListener('click', () => {
-                if (confirm(`Joker ${o.label} : ${JOKER_CONFIRM[o.kind]} ? (${o.left > 1 ? `il vous en reste ${o.left}` : 'votre dernier'})`)) useJoker(o.kind);
-            });
+            b.addEventListener('click', () => useJoker(o.kind));   // Pas de confirmation : un joker se joue d'un geste
             bar.appendChild(b);
         });
     }
@@ -354,8 +352,8 @@ function startSession(code, teamName) {
 }
 
 // Revenir à l'écran de connexion (changer d'équipe ou de salon)
-function leaveGame() {
-    if (!confirm("Quitter la partie sur ce téléphone ?")) return;
+async function leaveGame() {
+    if (!(await uiConfirm('Quitter la partie sur ce téléphone ?', { ok: 'Quitter', danger: true }))) return;
     resetToLogin('');
 }
 
@@ -814,7 +812,8 @@ function renderAsk(data) {
             const j = askEl('button', 'btn btn-ghost joker-btn', '🃏 Joker 50/50');
             j.type = 'button';
             const left = data.jokerLeft || 1;
-            j.addEventListener('click', () => { if (confirm(`Utiliser un joker 50/50 ? (${left > 1 ? `il vous en reste ${left}` : 'votre dernier'})`)) useJoker('fifty'); });
+            if (left > 1) j.textContent += ` (×${left})`;
+            j.addEventListener('click', () => useJoker('fifty'));
             body.appendChild(j);
         }
     } else if (data.kind === 'truefalse') {

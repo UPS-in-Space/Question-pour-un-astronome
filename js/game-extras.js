@@ -366,7 +366,7 @@ function showHistory() {
                 <p class="muted">${playedSet().size} question${playedSet().size > 1 ? 's' : ''} retenue${playedSet().size > 1 ? 's' : ''} (réglage « Éviter les questions déjà jouées »).</p>
                 <div class="gx-row">
                     <button class="btn btn-ghost" onclick="resetPlayed(); this.closest('.gx-section').querySelector('p').textContent = 'Liste vidée : nouveau public.'">Nouveau public</button>
-                    <button class="btn btn-ghost" onclick="if (confirm('Effacer tout l\\'historique des parties ?')) { storageRemove('${HISTORY_KEY}'); document.getElementById('history-overlay').remove(); showHistory(); }">Effacer l'historique</button>
+                    <button class="btn btn-ghost" onclick="uiConfirm('Effacer tout l\\'historique des parties ?', { ok: 'Effacer', danger: true }).then(ok => { if (ok) { storageRemove('${HISTORY_KEY}'); document.getElementById('history-overlay').remove(); showHistory(); } })">Effacer l'historique</button>
                 </div>
             </section>
             <section class="gx-section">

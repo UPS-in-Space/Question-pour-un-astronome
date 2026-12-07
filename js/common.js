@@ -7,7 +7,7 @@
 // À changer à chaque mise en ligne (commande : node outils/maj-version.js), en même temps que
 // les « ?v=… » des fichiers .html : un téléphone ou une télécommande restés ouverts avec une
 // ancienne version le voient en se connectant à l'écran, et se rechargent tout seuls.
-const APP_VERSION = '2026.12.07-1601';
+const APP_VERSION = '2026.12.07-1618';
 
 // Appelé par les téléphones et la télécommande avec la version annoncée par l'écran de jeu.
 // Recharge la page une seule fois par version (pas de boucle si l'écran est lui-même en retard).
@@ -426,3 +426,65 @@ function createReconnectingClient({ code, onOpen, onData, onStatus }) {
         }
     };
 }
+
+// ---------------------------------------------------------------------------
+// Petites fenêtres dans la page (à la place de confirm / prompt / alert du navigateur, qui sortent du jeu)
+// uiConfirm(texte) → Promise<booléen> ; uiPrompt(texte, valeur) → Promise<texte ou null> ; uiAlert(texte) → Promise
+// ---------------------------------------------------------------------------
+function uiDialog(text, opts = {}) {
+    return new Promise(resolve => {
+        const prev = document.activeElement;
+        const back = document.createElement('div');
+        back.className = 'ui-dialog-back';
+        const box = document.createElement('div');
+        box.className = 'ui-dialog';
+        box.setAttribute('role', opts.input != null ? 'dialog' : 'alertdialog');
+        box.setAttribute('aria-modal', 'true');
+        const p = document.createElement('p');
+        p.className = 'ui-dialog-text';
+        p.textContent = text;
+        p.id = 'ui-dialog-text';
+        box.setAttribute('aria-labelledby', p.id);
+        box.appendChild(p);
+        let input = null;
+        if (opts.input != null) {
+            input = document.createElement('input');
+            input.className = 'ui-dialog-input';
+            input.type = 'text';
+            input.value = opts.input;
+            if (opts.maxLength) input.maxLength = opts.maxLength;
+            input.setAttribute('aria-labelledby', p.id);
+            box.appendChild(input);
+        }
+        const row = document.createElement('div');
+        row.className = 'ui-dialog-actions';
+        const mk = (label, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ' + cls; b.textContent = label; return b; };
+        const okBtn = mk(opts.ok || 'OK', 'btn-primary ui-dialog-ok' + (opts.danger ? ' danger' : ''));
+        if (!opts.alert) row.appendChild(mk(opts.cancel || 'Annuler', 'btn-ghost ui-dialog-cancel'));
+        row.appendChild(okBtn);
+        box.appendChild(row);
+        back.appendChild(box);
+        document.body.appendChild(back);
+        const done = ok => {
+            document.removeEventListener('keydown', onKey, true);
+            back.remove();
+            if (prev && prev.focus && prev.isConnected) { try { prev.focus({ preventScroll: true }); } catch (e) { } }
+            resolve(opts.input != null ? (ok ? input.value : null) : !!ok);
+        };
+        const onKey = e => {
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(!!opts.alert); }
+            else if (e.key === 'Enter' && (!e.target || e.target === input || !e.target.closest || !e.target.closest('button'))) { e.preventDefault(); e.stopPropagation(); done(true); }
+            else e.stopPropagation();   // Pas de raccourcis du jeu pendant la fenêtre
+        };
+        document.addEventListener('keydown', onKey, true);
+        back.addEventListener('click', e => {
+            if (e.target === back) done(!!opts.alert);
+            else if (e.target.closest('.ui-dialog-ok')) done(true);
+            else if (e.target.closest('.ui-dialog-cancel')) done(false);
+        });
+        setTimeout(() => { if (input) { input.focus(); input.select(); } else okBtn.focus(); }, 0);
+    });
+}
+function uiConfirm(text, opts) { return uiDialog(text, opts || {}); }
+function uiPrompt(text, value, opts) { return uiDialog(text, Object.assign({}, opts || {}, { input: value == null ? '' : String(value) })); }
+function uiAlert(text) { return uiDialog(text, { alert: true }); }

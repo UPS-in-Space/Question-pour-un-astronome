@@ -42,6 +42,8 @@ check(await h.page.evaluate(()=>customGame.quiz.rounds[0].title==='Buzz'),'viewe
 
 // Renommer
 await m.page.click('text=Scores');await m.page.click('#score-list .score-row:has-text("Alpha") .score-who');await m.page.click('#score-list .score-row:has-text("Alpha") .rename');
+check(await waitFor(()=>m.page.isVisible('.ui-dialog .ui-dialog-input')),'rename asks inside the page, not with a browser box');
+await m.page.fill('.ui-dialog-input','Nouveau Nom');await m.page.click('.ui-dialog-ok');
 check(await waitFor(()=>h.page.evaluate(()=>!!getTeam('Nouveau Nom')&&!getTeam('Alpha'))),'team renamed from the remote');
 check(await waitFor(()=>a.page.evaluate(()=>document.getElementById('my-team-name').textContent.includes('Nouveau Nom'))),'phone shows new name');
 check(await a.page.evaluate(()=>JSON.parse(localStorage.getItem('qpa_player_session')).teamName==='Nouveau Nom'),'phone keeps new name for reconnection');

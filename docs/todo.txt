@@ -111,6 +111,8 @@ L'interface commune de banque est définie (serveur/BANQUE-INTERFACE.md) ; conne
 - [Fait] Règles en cartes qui défilent (écran, clavier, télécommande) ; réactions repliées et jokers en cartes sur le téléphone ; scores de la télécommande (classement, gestion dépliable, ±5).
 - [Fait] Faux départ « Verrouillé » : le buzzer est bloqué pendant la lecture, sans pénalité.
 - [Fait] Choix du type d'une nouvelle manche : familles, cartes compactes, aperçu en grand au survol.
+- [Fait] Plus de fenêtres du navigateur (confirm / prompt / alert) dans le jeu : fenêtres dans la page ; jokers sans confirmation.
+- [Fait] Télécommande : la carte « Règles à l'écran » disparaît une fois les règles passées.
 - [Idées] Sons pour la manche « Son mystère » (modèle prêt) : enregistrements libres de droits à trouver (pulsar, décollage, Spoutnik).
 
 

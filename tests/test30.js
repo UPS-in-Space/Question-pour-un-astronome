@@ -71,9 +71,17 @@ await p.click('.react-toggle');
 check(await waitFor(()=>p.evaluate(()=>document.querySelector('.react-panel').hidden)),'and folds them again');
 await h.evaluate(()=>{applySettings({jokerTime:1,jokerHint:2,jokerSteal:1,jokerShield:1,timer:30});startPhase1();if(readingPhase)endReadingPhase();});
 check(await waitFor(()=>p.evaluate(()=>document.querySelectorAll('#joker-bar .joker-chip').length>=3)),'phone: joker cards');
+check(await waitFor(()=>m.evaluate(()=>getComputedStyle(document.getElementById('rules-nav')).display==='none')),'remote: rules card gone once the rules are over');
 check(await p.evaluate(()=>{const c=document.querySelector('#joker-bar [data-kind=hint]');return !c||(!!c.querySelector('.jk-ico')&&!!c.querySelector('.jk-txt b')&&c.querySelector('.jk-left').textContent==='×2');}),'card: icon, name, number left');
 check(await p.evaluate(()=>{const j=document.getElementById('joker-bar').getBoundingClientRect(),t=document.querySelector('.react-toggle').getBoundingClientRect();return j.right<=t.left+1;}),'jokers do not overlap the reactions button');
 await p.screenshot({path:path.join(OUT,'phone-jokers.png')});
+{let dialogs=0;p.on('dialog',()=>dialogs++);
+const used=()=>h.evaluate(()=>Object.values(teamJokers(getTeam('Alpha'))).reduce((a,b)=>a+b,0));const u0=await used();
+await h.evaluate(()=>{buzzForTeam('Beta');});await waitFor(()=>h.evaluate(()=>currentBuzzedTeam==='Beta'));await h.evaluate(()=>resolveBuzz(false));
+await waitFor(()=>p.isEnabled('#joker-bar [data-kind=steal]'),8000);
+await p.click('#joker-bar [data-kind=steal]');
+check(await waitFor(async()=>(await used())>u0),'joker played in one tap');
+check(dialogs===0&&!(await p.isVisible('.ui-dialog')),'no confirmation box for a joker');}
 // ---------- 4. Faux départ « verrouillé » : bouton bloqué pendant la lecture, sans pénalité
 await h.evaluate(()=>{applySettings({falseStart:3});goToNextQuestion();});
 check(await waitFor(()=>h.evaluate(()=>!!readingPhase)),'locked mode: reading phase runs');
@@ -83,5 +91,13 @@ check(await h.evaluate(()=>!getTeam('Alpha').falseStart&&!getTeam('Alpha').block
 await h.evaluate(()=>endReadingPhase());
 check(await waitFor(()=>p.evaluate(()=>document.getElementById('big-buzzer').className==='buzzer-ready')),'reading over: button opens');
 check(await h.evaluate(()=>{showRules();return /verrouillés jusqu'à la fin de la lecture/.test(document.querySelector('.rules-intro').textContent);}),'rules screen explains the locked mode');
+// ---------- 5. Confirmations dans la page, pas dans une fenêtre du navigateur
+{let dialogs=0;h.on('dialog',()=>dialogs++);const before=await h.evaluate(()=>currentScreen);
+await h.evaluate(()=>{saveGameState();startGame();});
+check(await waitFor(()=>h.evaluate(()=>/Commencer une nouvelle partie/.test((document.querySelector('.ui-dialog')||{}).textContent||''))),'new game: confirmation inside the page');
+await sleep(500);await h.screenshot({path:path.join(OUT,'ui-dialog.png')});
+await h.keyboard.press('Escape');
+check(await waitFor(()=>h.evaluate(()=>!document.querySelector('.ui-dialog'))),'Escape closes it');
+check(await h.evaluate(b=>currentScreen===b,before)&&dialogs===0,'cancelled: game untouched, no browser box');}
 console.log('Page errors:',errs.length?errs:'none');check(!errs.length,'no page errors');
 console.log(fail?fail+' FAILURE(S)':'ALL PASSED');await br.close();server.close();process.exit(fail?1:0)})().catch(e=>{console.error(e);process.exit(2)});

@@ -125,8 +125,8 @@ function sendTimerAdjust(dir) {
     if (masterSend({ type: 'master_cmd', action: 'timerAdjust', delta: dir }) && navigator.vibrate) navigator.vibrate(20);
 }
 
-function requestRename(name) {
-    const next = prompt(`Nouveau nom pour « ${name} » :`, name);
+async function requestRename(name) {
+    const next = await uiPrompt(`Nouveau nom pour « ${name} » :`, name, { ok: 'Renommer', maxLength: 15 });
     if (next == null || !next.trim() || next.trim() === name) return;
     masterSend({ type: 'master_cmd', action: 'renameTeam', teamName: name, newName: next.trim() });
 }

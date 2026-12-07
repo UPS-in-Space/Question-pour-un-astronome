@@ -163,7 +163,7 @@ function resumeSavedGame() {
     // Partie d'un quiz personnalisé : il faut que ce même quiz soit chargé
     if (s.custom) {
         if (!customGame || customQuizKey(customGame.quiz) !== s.custom.key) {
-            alert("Cette partie utilisait un autre quiz personnalisé. Rechargez le même fichier .zip (« Ouvrir un quiz (.zip) »), puis reprenez la partie.");
+            uiAlert("Cette partie utilisait un autre quiz personnalisé. Rechargez le même fichier .zip (« Ouvrir un quiz (.zip) »), puis reprenez la partie.");
             return;
         }
         if (typeof applyCustomRoundOrder === 'function') applyCustomRoundOrder(s.custom.order);
@@ -555,9 +555,9 @@ function showHome() {
     `);
 }
 
-function startGame() {
+async function startGame() {
     if (practiceMode) return;
-    if (loadSavedGame() && !confirm("Commencer une nouvelle partie ? La partie sauvegardée sera effacée.")) return;
+    if (loadSavedGame() && !(await uiConfirm('Commencer une nouvelle partie ? La partie sauvegardée sera effacée.', { ok: 'Nouvelle partie', danger: true }))) return;
     clearSavedGame();
     resetGameStats();
     bonusKey = null;
@@ -696,16 +696,16 @@ function renderPracticeBanner() {
         <button class="btn btn-ghost" onclick="quitPractice()">Quitter</button>`;
 }
 
-function quitPractice() {
+async function quitPractice() {
     // Aperçu ouvert depuis l'éditeur : on ferme l'onglet (recharger relancerait l'aperçu)
     if (customGame && customGame.source === 'preview') {
-        if (!confirm("Quitter l'aperçu ? Rien n'est conservé.")) return;
+        if (!(await uiConfirm("Quitter l'aperçu ? Rien n'est conservé.", { ok: 'Quitter' }))) return;
         window.close();
         // Onglet qui ne peut pas se fermer seul (ouvert à la main) : retour à l'éditeur
         setTimeout(() => { window.location.href = 'editor.html'; }, 200);
         return;
     }
-    if (!confirm("Quitter l'entraînement ? Rien n'est conservé.")) return;
+    if (!(await uiConfirm("Quitter l'entraînement ? Rien n'est conservé.", { ok: 'Quitter' }))) return;
     window.location.reload(); // La vraie partie sauvegardée, s'il y en a une, est intacte
 }
 

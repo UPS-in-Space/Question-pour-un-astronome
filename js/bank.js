@@ -177,7 +177,8 @@ const QPABank = (function () {
                     } else if (t.dataset.pub) {
                         await api.setPublic(q.id, !q.public); await load();
                     } else if (t.dataset.del) {
-                        if (!confirm(`Supprimer « ${q.title} » de la banque ? (récupérable 30 jours par l'administrateur)`)) return;
+                        const text = `Supprimer « ${q.title} » de la banque ? (récupérable 30 jours par l'administrateur)`;
+                        if (!(typeof uiConfirm === 'function' ? await uiConfirm(text, { ok: 'Supprimer', danger: true }) : confirm(text))) return;
                         await api.remove(q.id); await load();
                     }
                 } catch (err) { setMsg(o, err.message, true); }
@@ -281,7 +282,7 @@ const QPABank = (function () {
             if (!q || !q.bankId) return openBase(i);
             showToast('Chargement du quiz…');
             try { await loadCustomQuizBytes(await QPABank.catalogGet(q.bankId), (q.title || 'quiz') + '.quiz.zip'); }
-            catch (e) { alert('Impossible de charger ce quiz : ' + (e.message || e)); }
+            catch (e) { (typeof uiAlert === 'function' ? uiAlert : alert)('Impossible de charger ce quiz : ' + (e.message || e)); }
         };
         if (currentScreen === 'home' && !practiceMode) showHome();
     }

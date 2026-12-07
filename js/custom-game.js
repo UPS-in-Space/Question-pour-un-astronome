@@ -123,7 +123,7 @@ async function loadCustomQuizBytes(bytes, name) {
         if (errors.length) showToast(`Quiz chargé, mais ${errors.length} erreur(s) : vérifiez-le dans l'éditeur.`);
         else showToast(`Quiz chargé : ${quiz.meta.title || file.name}`);
     } catch (err) {
-        alert("Impossible de charger ce quiz : " + (err.message || err));
+        uiAlert("Impossible de charger ce quiz : " + (err.message || err));
     }
 }
 
@@ -1212,7 +1212,7 @@ async function openSharedQuiz(i) {
         if (!res.ok) throw new Error('fichier introuvable sur le serveur');
         await loadCustomQuizBytes(new Uint8Array(await res.arrayBuffer()), q.file);
     } catch (e) {
-        alert('Impossible de charger ce quiz : ' + (e.message || e));
+        uiAlert('Impossible de charger ce quiz : ' + (e.message || e));
     }
 }
 

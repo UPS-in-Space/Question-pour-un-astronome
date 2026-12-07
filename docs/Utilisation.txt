@@ -331,7 +331,7 @@ Jokers et spéciaux (Paramètres > sections « Jokers » et « Spéciaux », sur
     question : l'équipe récupère ces points. Ne rembourse pas une mise perdue.
   - Ces quatre jokers apparaissent en cartes en bas du téléphone, à gauche du bouton des réactions : petite carte grise
     (icône et nom) tant qu'il ne peut pas servir ; grande carte jaune quand il peut servir (icône, nom, effet, nombre
-    restant s'il en reste plusieurs). Une confirmation est demandée.
+    restant s'il en reste plusieurs). Un seul appui suffit : pas de confirmation (le 50/50 non plus).
   - Question bonus ×2, Tout ou rien ×3, Paris, Duel, Mort subite, Rattrapage : interrupteurs (activés par défaut).
     Désactivés, leurs boutons et touches ne font plus rien et ce que le quiz avait prévu est ignoré.
   - Grand pari final : interrupteur (désactivé par défaut). Les paris s'ouvrent tout seuls sur la dernière question

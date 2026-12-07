@@ -87,8 +87,8 @@ document.addEventListener('dblclick', e => {
     const chip = e.target.closest && e.target.closest('.team-chip[data-team]');
     if (!chip) return;
     const old = chip.dataset.team;
-    const next = prompt(`Nouveau nom pour « ${old} » (${TEAM_NAME_MAX_LENGTH} caractères au plus) :`, old);
-    if (next != null) renameTeam(old, next);
+    uiPrompt(`Nouveau nom pour « ${old} » :`, old, { ok: 'Renommer', maxLength: TEAM_NAME_MAX_LENGTH })
+        .then(next => { if (next != null) renameTeam(old, next); });
 });
 
 // ---------------------------------------------------------------------------
@@ -187,7 +187,7 @@ function importGameSave(file) {
     reader.onload = () => {
         let s = null;
         try { s = JSON.parse(reader.result); } catch (e) { }
-        if (!s || s.format !== 'qpa-partie' || s.v !== 1 || !s.roomCode) { alert("Ce fichier n'est pas une sauvegarde de partie."); return; }
+        if (!s || s.format !== 'qpa-partie' || s.v !== 1 || !s.roomCode) { uiAlert("Ce fichier n'est pas une sauvegarde de partie."); return; }
         delete s.format;
         s.savedAt = Date.now();
         storageSet(SAVE_KEY, s);
