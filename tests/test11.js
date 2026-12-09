@@ -85,14 +85,31 @@ await waitFor(()=>h.page.evaluate(()=>currentScreen==='c_end'));
 await h.page.evaluate(()=>{nextCustomRound();beginCustomRound();});
 
 // ---------- Associer
-check(await waitFor(()=>c.page.evaluate(()=>document.querySelectorAll('.ask-match-select').length===3)),'match selects on phone');
-const pick=async(p,answers)=>{for(let i=0;i<answers.length;i++){await p.page.selectOption(`.ask-match-row >> nth=${i} >> select`,{label:answers[i]});}await p.page.click('#ask-body .btn-primary');};
-await pick(c,['Lune','Phobos','Europe']);
-await pick(d,['Phobos','Lune','Europe']);
+check(await waitFor(()=>c.page.evaluate(()=>document.querySelectorAll('.ask-match-board .mb-left .mb-item').length===3)),'match board on phone');
+// Relier au doigt : glisser de l'étiquette de gauche à celle de droite (Gamma), ou toucher l'une puis l'autre (Delta)
+const dragLink=async(p,from,to)=>{const a=await p.page.locator('.mb-left .mb-item',{hasText:from}).boundingBox(),b=await p.page.locator('.mb-right .mb-item',{hasText:to}).boundingBox();
+  await p.page.mouse.move(a.x+a.width/2,a.y+a.height/2);await p.page.mouse.down();await p.page.mouse.move((a.x+b.x)/2,(a.y+b.y)/2,{steps:4});await p.page.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:4});await p.page.mouse.up();};
+const tapLink=async(p,from,to)=>{await p.page.locator('.mb-left .mb-item',{hasText:from}).click();await p.page.locator('.mb-right .mb-item',{hasText:to}).click();};
+check(await c.page.isDisabled('#ask-body .btn-primary'),'match: validate disabled until all linked');
+await dragLink(c,'Terre','Lune');await dragLink(c,'Mars','Phobos');await dragLink(c,'Jupiter','Europe');
+check(await c.page.evaluate(()=>document.querySelectorAll('.ask-match-board .mb-link').length===3),'match: three lines drawn by dragging');
+await tapLink(d,'Terre','Phobos');await tapLink(d,'Mars','Lune');await tapLink(d,'Jupiter','Europe');
+// Relier un élément déjà pris remplace l'ancien lien (un seul partenaire)
+await tapLink(d,'Jupiter','Lune');
+check(await d.page.evaluate(()=>document.querySelectorAll('.ask-match-board .mb-link').length===2),'match: one partner per item');
+await tapLink(d,'Mars','Lune');await tapLink(d,'Jupiter','Europe');
+await c.page.screenshot({path:SHOTS+'/match-phone.png'});
+await c.page.click('#ask-body .btn-primary');await d.page.click('#ask-body .btn-primary');
 await waitFor(()=>h.page.evaluate(()=>sim.closed));
 await h.page.evaluate(()=>revealSim());
 const mt=await h.page.evaluate(()=>({g:sim.results.Gamma,d:sim.results.Delta}));
 check(mt.g.correct&&!mt.d.correct&&mt.d.points<mt.g.points,'matching scored');
+check(await waitFor(()=>h.page.evaluate(()=>document.querySelectorAll('#sim-match .mb-link.ok').length===3)),'match reveal: correct pairs linked on screen');
+check(await h.page.evaluate(()=>!document.querySelector('#answer .answer-main')&&!/=/.test(document.getElementById('answer').textContent)),'match reveal: no "X = Y" answer text');
+check(await waitFor(()=>c.page.evaluate(()=>document.querySelectorAll('.ask-result .mb-link.ok').length===3)),'match result on phone: own lines shown');
+check(await waitFor(()=>d.page.evaluate(()=>document.querySelectorAll('.ask-result .mb-link.bad').length===2&&document.querySelectorAll('.ask-result .mb-link.missing').length===2)),'match result on phone: wrong and missed lines');
+await sleep(1500);await h.page.screenshot({path:SHOTS+'/match-reveal.png'});
+await d.page.screenshot({path:SHOTS+'/match-result.png'});
 await h.page.evaluate(()=>skipQuestion());
 await waitFor(()=>h.page.evaluate(()=>currentScreen==='c_end'));
 await h.page.evaluate(()=>{nextCustomRound();beginCustomRound();});

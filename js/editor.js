@@ -59,6 +59,7 @@ function scopeObject(scope, id) {
         case 'round': return findRound(id);
         case 'theme': { const f = findTheme(id); return f && f.theme; }
         case 'question': { const f = findQuestion(id); return f && f.q; }
+        case 'comp': return (state.quiz.compositions || []).find(c => c.id === id) || null;
     }
     return null;
 }
@@ -439,6 +440,8 @@ function quizViewHtml() {
             <p class="hint">${specialsSummary(quiz)}</p>
         </section>
 
+        ${empty ? '' : compositionsPanelHtml(quiz) + wheelPanelHtml(quiz)}
+
         ${empty ? '' : `
         <section class="panel">
             <div class="panel-head"><span class="eyebrow">Déroulé</span><h2>${plural(quiz.rounds.length, 'manche')}</h2></div>
@@ -446,6 +449,52 @@ function quizViewHtml() {
             <button class="btn btn-secondary btn-sm" data-act="add-round">${ICON.plus} Ajouter une manche</button>
         </section>`}
     `;
+}
+
+// --- Compositions de partie : versions toutes faites du quiz, choisies d'un clic le soir (js/game-setup.js)
+function compositionSummary(quiz, comp) {
+    const m = gsModel(gsEditorCtx(quiz, comp.setup, planTeams));
+    if (!m) return 'Ajoutez des questions pour composer une partie.';
+    const preset = m.presets.find(p => p.id === m.preset);
+    const tags = m.tags.filter(t => t.on).map(t => t.tag);
+    return [plural(m.total, 'question') + (m.perTheme.length ? ' + à la carte' : ''), `≈ ${m.minutes} min`, preset ? preset.label : `${m.diff.join(' / ')} %`,
+        tags.length ? 'mots-clés : ' + tags.join(', ') : '', m.statsDiff ? "difficulté d'après les parties" : ''].filter(Boolean).join(' · ');
+}
+
+function compositionsPanelHtml(quiz) {
+    const comps = quiz.compositions || [];
+    const rows = comps.map(c => `
+        <div class="comp-row">
+            <input class="input comp-name" ${bind('comp', c.id, 'name', 'text')} value="${valueAttr(c.name)}" placeholder="ex. Soirée enfants (20 min)" maxlength="60" aria-label="Nom de la composition">
+            <span class="comp-sum muted">${esc(compositionSummary(quiz, c))}</span>
+            <span class="tools">
+                <button type="button" class="btn btn-secondary btn-xs" data-act="comp-edit" data-id="${c.id}">Régler</button>
+                <button type="button" class="btn btn-ghost btn-xs" data-act="comp-dup" data-id="${c.id}">Dupliquer</button>
+                <button type="button" class="btn btn-ghost btn-xs danger" data-act="comp-del" data-id="${c.id}">Supprimer</button>
+            </span>
+        </div>`).join('');
+    return `
+        <section class="panel">
+            <div class="panel-head"><span class="eyebrow">Avant la partie</span><h2>Compositions de partie</h2></div>
+            <p class="hint">Des versions toutes faites du quiz : nombre de questions ou durée, manches gardées, mots-clés, difficulté (ex. « Enfants, 20 min », « Club, soirée complète »). Le soir, l'animateur la choisit d'un clic dans « Composer la partie » (écran des règles ou télécommande), et peut encore l'ajuster.</p>
+            <div class="comp-list">${rows || '<p class="empty">Aucune composition : la partie se joue telle que le quiz est écrit.</p>'}</div>
+            ${comps.length < 20 ? `<button type="button" class="btn btn-secondary btn-sm" data-act="comp-add">${ICON.plus} Ajouter une composition</button>` : ''}
+        </section>`;
+}
+
+// --- Roue des événements : événements possibles
+function wheelPanelHtml(quiz) {
+    const on = quiz.wheel ? quiz.wheel.events : QF.WHEEL_EVENTS.map(e => e.id);
+    const rounds = quiz.rounds.filter(r => r.wheel);
+    return `
+        <section class="panel">
+            <div class="panel-head"><span class="eyebrow">Entre deux manches</span><h2>🎡 Roue des événements</h2></div>
+            <p class="hint">La roue tourne avant les manches cochées « Roue des événements » (${rounds.length ? rounds.map(r => '« ' + esc(r.title || TYPES[r.type].label) + ' »').join(', ') : 'aucune pour l\'instant'}) ; l'animateur peut aussi la lancer depuis la télécommande entre deux manches. Événements possibles :</p>
+            <div class="opt-grid wheel-events">${QF.WHEEL_EVENTS.map(e => `
+                <label class="f check opt-tile"><input type="checkbox" data-act-change="wheel-event" data-id="${e.id}" ${on.includes(e.id) ? 'checked' : ''}>
+                    <span><b>${e.emoji} ${esc(e.label)}</b><small class="hint">${esc(e.desc)}</small></span></label>`).join('')}
+            </div>
+        </section>`;
 }
 
 // Spéciaux prévus dans le quiz (questions bonus ou pariées, manches en duel)
@@ -637,6 +686,8 @@ function roundViewHtml(round) {
                     ${Object.entries(QF.DUEL_MODES).map(([k, l]) => segBtn('round', round.id, 'duel', k, l, round.duel || '', 'str', 'main')).join('')}
                 </div>
                 <small class="hint">${round.duel ? `Seules deux ${w.many} jouent cette manche, les autres regardent (classement au début de la manche ; il faut au moins 3 ${w.many}).` : `Toutes les ${w.many} jouent.`}</small></div>
+            <label class="f check opt-tile"><input type="checkbox" ${bind('round', round.id, 'wheel', 'bool')} ${round.wheel ? 'checked' : ''}>
+                <span><b>🎡 Roue des événements</b><small class="hint">La roue tourne juste avant cette manche (événements choisis dans « Le quiz »)</small></span></label>
             <label class="f check opt-tile"><input type="checkbox" ${bind('round', round.id, 'sudden', 'bool')} ${round.sudden ? 'checked' : ''}>
                 <span><b>💀 Mort subite</b><small class="hint">Une erreur et l'${w.one === 'joueur' ? 'joueur' : 'équipe'} ne joue plus jusqu'à la fin de la manche</small></span></label>
             <label class="f check opt-tile"><input type="checkbox" ${bind('round', round.id, 'catchup', 'bool')} ${round.catchup ? 'checked' : ''}>
@@ -920,6 +971,7 @@ function qcmBlockHtml(q) {
         <div class="f f-wide"><span class="f-label">Propositions <span class="muted">(cliquez la case pour marquer la ou les bonnes réponses)</span></span>
             <div class="choices">${rows}</div>
             ${q.choices.length < 4 ? `<button type="button" class="btn btn-ghost btn-xs" data-act="choice-add" data-id="${q.id}">${ICON.plus} Ajouter une proposition</button>` : ''}
+            ${QF.isMultiChoice(q) ? `<small class="hint multi-hint">✔✔ Plusieurs bonnes réponses : sur le téléphone, on coche toutes celles qui sont justes. Points au prorata (bonnes cochées − fausses cochées), tous les points seulement si tout est juste. Pas de joker 50/50 ni de vote du public sur cette question.</small>` : ''}
         </div>`;
 }
 
@@ -1334,6 +1386,30 @@ function openModal(html, opts = {}) {
     if (first) first.focus();
 }
 
+// Régler une composition : le même panneau que « Composer la partie » le soir (js/game-setup.js)
+function openCompositionEditor(id) {
+    const comp = (state.quiz.compositions || []).find(c => c.id === id);
+    if (!comp) return;
+    comp.setup = gsCleanSetup(comp.setup);
+    openModal(`
+        <h2>Composition ${comp.name ? '« ' + esc(comp.name) + ' »' : 'sans nom'}</h2>
+        <p class="hint">Durée estimée pour ${planTeams} ${words().many} (À la carte en dépend). Ce réglage est proposé le soir, d'un clic, dans « Composer la partie ».</p>
+        <div class="gs-panel comp-panel" id="comp-panel"></div>
+        <div class="modal-actions"><button class="btn btn-primary" data-act="modal-close">Terminé</button></div>`, { wide: true });
+    const draw = () => {
+        const box = $('#comp-panel');
+        if (!box) return;
+        const ctx = gsEditorCtx(state.quiz, comp.setup, planTeams);
+        renderGameSetupPanel(box, gsModel(ctx), cmd => {
+            if (!gsCommand(gsEditorCtx(state.quiz, comp.setup, planTeams), cmd)) return;
+            touch();
+            draw();
+        });
+    };
+    draw();
+    closeModal.onClose = () => renderMain();
+}
+
 function closeModal() {
     const root = $('#modal-root');
     root.classList.remove('open');
@@ -1688,6 +1764,33 @@ const ACTIONS = {
         afterChange(el);
     },
 
+    // Compositions de partie
+    'comp-add': () => {
+        const list = state.quiz.compositions = state.quiz.compositions || [];
+        const c = { id: QF.uid('c'), name: '', setup: newGameSetup() };
+        list.push(c);
+        touch();
+        renderMain();
+        openCompositionEditor(c.id);
+    },
+    'comp-edit': el => openCompositionEditor(el.dataset.id),
+    'comp-dup': el => {
+        const list = state.quiz.compositions || [];
+        const i = list.findIndex(c => c.id === el.dataset.id);
+        if (i < 0 || list.length >= 20) return;
+        list.splice(i + 1, 0, { id: QF.uid('c'), name: (list[i].name || 'Composition') + ' (copie)', setup: QF.clone(list[i].setup) });
+        touch();
+        renderMain();
+    },
+    'comp-del': async el => {
+        const list = state.quiz.compositions || [];
+        const c = list.find(x => x.id === el.dataset.id);
+        if (!c || !(await confirmModal({ title: 'Supprimer la composition ?', text: `« ${esc(c.name || 'Sans nom')} » ne sera plus proposée le soir.`, ok: 'Supprimer', danger: true }))) return;
+        state.quiz.compositions = list.filter(x => x !== c);
+        touch();
+        renderMain();
+    },
+
     'choice-correct': el => {
         const q = findQuestion(el.dataset.id).q;
         const c = q.choices[Number(el.dataset.i)];
@@ -1943,6 +2046,17 @@ document.addEventListener('input', e => {
 
 document.addEventListener('change', e => {
     const el = e.target;
+    // Roue des événements : cases des événements possibles (toutes cochées = réglage par défaut)
+    if (el.dataset && el.dataset.actChange === 'wheel-event') {
+        const all = QF.WHEEL_EVENTS.map(x => x.id);
+        const on = new Set(state.quiz.wheel ? state.quiz.wheel.events : all);
+        if (el.checked) on.add(el.dataset.id); else on.delete(el.dataset.id);
+        if (!on.size) { el.checked = true; on.add(el.dataset.id); showToast('Gardez au moins un événement sur la roue.'); }
+        if (all.every(id => on.has(id))) delete state.quiz.wheel;
+        else state.quiz.wheel = { events: all.filter(id => on.has(id)) };
+        touch();
+        return;
+    }
     if (!el.dataset || !el.dataset.path || !el.dataset.scope || el.dataset.act) return;
     applyInput(el, true);
     // On réaffiche la valeur bornée / normalisée

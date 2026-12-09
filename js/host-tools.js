@@ -141,6 +141,12 @@ function moveCustomRound(index, dir) {
     const rounds = customGame.quiz.rounds;
     const j = index + dir;
     if (index < 0 || index >= rounds.length || j < 0 || j >= rounds.length) return false;
+    // Composition de la partie : la liste complète (manches retirées comprises) suit le même échange
+    const all = customGame.allRounds;
+    if (all) {
+        const a = all.indexOf(rounds[index]), b = all.indexOf(rounds[j]);
+        if (a >= 0 && b >= 0) [all[a], all[b]] = [all[b], all[a]];
+    }
     [rounds[index], rounds[j]] = [rounds[j], rounds[index]];
     if (currentScreen === 'rules') showRules();
     saveGameState();
@@ -148,15 +154,19 @@ function moveCustomRound(index, dir) {
     return true;
 }
 
-function customRoundOrder() { return customGame ? customGame.quiz.rounds.map(r => r.id) : null; }
+function customRoundOrder() { return customGame ? (customGame.allRounds || customGame.quiz.rounds).map(r => r.id) : null; }
 
 // Reprise : remet les manches dans l'ordre choisi avant le lancement
 function applyCustomRoundOrder(order) {
     if (!customGame || !Array.isArray(order)) return;
-    const rounds = customGame.quiz.rounds;
+    const rounds = customGame.allRounds || customGame.quiz.rounds;
     const byId = new Map(rounds.map(r => [r.id, r]));
     if (order.length !== rounds.length || !order.every(id => byId.has(id))) return;
-    customGame.quiz.rounds = order.map(id => byId.get(id));
+    if (customGame.allRounds) {
+        // Composition de la partie : on réordonne la liste complète, sans les manches retirées
+        customGame.allRounds = order.map(id => byId.get(id));
+        customGame.quiz.rounds = customGame.allRounds.filter(r => !r.skipped);
+    } else customGame.quiz.rounds = order.map(id => byId.get(id));
 }
 
 // ---------------------------------------------------------------------------

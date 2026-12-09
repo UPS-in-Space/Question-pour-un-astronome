@@ -76,7 +76,14 @@ const SETTINGS_SCHEMA = [
             { key: 'specialCatchup', label: 'Rattrapage', type: 'toggle', def: 1,
               hint: "Manche prévue dans le quiz : seule la moitié la moins bien classée joue." },
             { key: 'finalBet', label: 'Grand pari final', type: 'toggle', def: 0,
-              hint: "Les paris s'ouvrent tout seuls sur la dernière question de la partie." }
+              hint: "Les paris s'ouvrent tout seuls sur la dernière question de la partie." },
+            { key: 'streak', label: 'Série en feu', type: 'toggle', def: 1,
+              hint: "3 bonnes réponses d'affilée : l'équipe est « en feu » 🔥 (flamme sur le tableau des scores et le téléphone). Une erreur éteint la série." },
+            { key: 'streakBonus', label: 'Bonus de série', type: 'choice', def: 5, dependsOn: 'streak',
+              options: [[0, 'Aucun'], [5, '+5'], [10, '+10']],
+              hint: "Points en plus à chaque bonne réponse tant que l'équipe est en feu (à l'échelle de la manche)." },
+            { key: 'wheel', label: 'Roue des événements', type: 'toggle', def: 1,
+              hint: "Entre deux manches : une roue tirée au sort (points doublés, pluie de points, impôt sur le leader…). Lancée par la télécommande, ou prévue dans le quiz." }
         ]
     },
     {
@@ -121,6 +128,8 @@ const SETTINGS_SCHEMA = [
               hint: "Points qui montent ou descendent, équipes qui changent de place dans le classement." },
             { key: 'animTimer', label: 'Fin du minuteur', type: 'toggle', def: 1, inFold: true, dependsOn: 'animAll',
               hint: "Les 5 dernières secondes battent comme un cœur." },
+            { key: 'animStreak', label: 'Série en feu', type: 'toggle', def: 1, inFold: true, dependsOn: 'animAll',
+              hint: "Flammes et braises quand une équipe enchaîne les bonnes réponses, fumée quand la série s'éteint." },
             { key: 'animDuel', label: 'Vainqueur du duel', type: 'toggle', def: 1, inFold: true, dependsOn: 'animAll',
               hint: "À la fin d'un duel : les deux équipes face à face, puis le vainqueur et ses points." },
             { key: 'animBursts', label: 'Rafales de réactions', type: 'toggle', def: 1, inFold: true, dependsOn: 'animAll',

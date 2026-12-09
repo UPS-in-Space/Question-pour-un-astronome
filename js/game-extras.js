@@ -551,6 +551,7 @@ const HOST_KEYS = [
     ['Espace (maintenir)', 'Dévoiler le texte (jeu décisif)'],
     ['J', 'Paris : ouvrir, clore, puis annuler'],
     ['D', 'Duel : choisir deux équipes / fin du duel'],
+    ['R', 'Roue des événements (entre deux manches)'],
     ['Ctrl + Z', 'Annuler la dernière décision'],
     ['?', 'Cette aide']
 ];

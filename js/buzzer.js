@@ -540,6 +540,21 @@ function handleData(data) {
         const pts = document.createElement('strong');
         pts.textContent = score + ' pt' + (Math.abs(score) > 1 ? 's' : '');
         el.append(pts, document.createTextNode(' · ' + rankText + (data.total > 1 ? ' sur ' + data.total : '')));
+        const streak = Number(data.streak) || 0;
+        if (streak >= 3) {
+            const fire = document.createElement('span');
+            fire.className = 'bz-streak';
+            fire.textContent = '🔥 ' + streak;
+            fire.title = streak + " bonnes réponses d'affilée";
+            el.appendChild(fire);
+        }
+        // Passage en feu : petite secousse et vibration
+        if (streak >= 3 && (window.lastStreakSeen || 0) < 3) {
+            el.classList.remove('bz-fire-pop'); void el.offsetWidth; el.classList.add('bz-fire-pop');
+            if (navigator.vibrate) { try { navigator.vibrate([30, 40, 60]); } catch (e) { } }
+        }
+        window.lastStreakSeen = streak;
+        el.classList.toggle('on-fire', streak >= 3);
         el.hidden = false;
     }
     else if (data.type === 'replay') {
@@ -787,8 +802,14 @@ function renderAsk(data) {
 
     if (status === 'answered') {
         body.className += ' ask-done';
-        body.append(askEl('div', 'ask-check', '✓'), askEl('strong', null, data.auto ? 'Réponse prise en compte' : 'Réponse envoyée'), askEl('span', 'ask-mine', String(data.answered)),
-            askEl('p', 'ask-note', data.auto ? 'Temps écoulé : votre sélection a été gardée. Regardez l\'écran pour la suite.' : 'Regardez l\'écran pour la suite.'));
+        body.append(askEl('div', 'ask-check', '✓'), askEl('strong', null, data.auto ? 'Réponse prise en compte' : 'Réponse envoyée'));
+        // Associer : on revoit ses traits plutôt qu'un texte
+        if (data.board && window.MatchBoard) {
+            const holder = askEl('div', 'ask-match-board');
+            body.appendChild(holder);
+            MatchBoard.create(holder, data.board);
+        } else body.appendChild(askEl('span', 'ask-mine', String(data.answered)));
+        body.append(askEl('p', 'ask-note', data.auto ? 'Temps écoulé : votre sélection a été gardée. Regardez l\'écran pour la suite.' : 'Regardez l\'écran pour la suite.'));
         return;
     }
     if (status === 'closed') {
@@ -798,7 +819,9 @@ function renderAsk(data) {
     }
     feel([30, 50, 30]);
 
-    if (data.kind === 'qcm') {
+    if (data.kind === 'qcm' && data.multi) {
+        renderAskMulti(body, data);
+    } else if (data.kind === 'qcm') {
         const list = askEl('div', 'ask-choices');
         (Array.isArray(data.choices) ? data.choices : []).forEach((c, pos) => {
             const b = askEl('button', 'ask-choice c' + (pos % 4));
@@ -999,6 +1022,40 @@ function renderAskRafale(body, data) {
     show();
 }
 
+// QCM à plusieurs bonnes réponses : on coche, puis on valide (la sélection part en brouillon : gardée si le temps finit)
+function renderAskMulti(body, data) {
+    if (!Array.isArray(askState.value)) askState.value = [];
+    const list = askEl('div', 'ask-choices ask-multi');
+    const btn = askEl('button', 'btn btn-primary btn-block btn-lg', 'Valider');
+    btn.type = 'button';
+    const update = () => {
+        list.querySelectorAll('.ask-choice').forEach(b => {
+            const on = askState.value.includes(Number(b.dataset.i));
+            b.classList.toggle('picked', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        btn.disabled = !askState.value.length;
+        btn.textContent = askState.value.length ? `Valider (${askState.value.length} cochée${askState.value.length > 1 ? 's' : ''})` : 'Valider';
+        askDraft(askState.value.length ? askState.value.slice() : null);
+    };
+    (Array.isArray(data.choices) ? data.choices : []).forEach((c, pos) => {
+        const b = askEl('button', 'ask-choice c' + (pos % 4));
+        b.type = 'button';
+        b.dataset.i = String(c.i);
+        b.append(askEl('span', 'ask-letter', c.letter), askEl('span', null, c.text), askEl('span', 'ask-tick', '✓'));
+        b.addEventListener('click', () => {
+            const i = c.i;
+            askState.value = askState.value.includes(i) ? askState.value.filter(x => x !== i) : askState.value.concat(i);
+            feel(10);
+            update();
+        });
+        list.appendChild(b);
+    });
+    btn.addEventListener('click', () => { if (askState.value.length) confirmThen(btn, () => sendAskAnswer(askState.value.slice(), btn)); });
+    body.append(askEl('p', 'ask-note ask-multi-note', `Plusieurs bonnes réponses (${data.multi}) : cochez toutes celles qui sont justes, puis validez.`), list, btn);
+    update();
+}
+
 // Remettre dans l'ordre : on touche les éléments dans l'ordre voulu (toucher un élément classé le retire)
 function renderAskOrder(body, items) {
     if (!Array.isArray(askState.value)) askState.value = [];
@@ -1038,32 +1095,28 @@ function renderAskOrder(body, items) {
     draw();
 }
 
-// Associer : pour chaque élément de gauche, choisir son partenaire
+// Associer : le joueur relie chaque élément de gauche à son partenaire de droite, au doigt
+// (glisser d'une étiquette à l'autre, ou toucher l'une puis l'autre)
 function renderAskMatch(body, left, right) {
     if (!Array.isArray(askState.value) || askState.value.length !== left.length) askState.value = left.map(() => null);
-    const list = askEl('div', 'ask-match');
     const btn = askEl('button', 'btn btn-primary btn-block btn-lg', 'Valider');
     btn.type = 'button';
-    const update = () => { const missing = askState.value.some(v => v == null); btn.disabled = missing; askDraft(missing ? null : askState.value.slice()); };
-    left.forEach((label, li) => {
-        const row = askEl('label', 'ask-match-row');
-        row.appendChild(askEl('span', 'ask-match-left', label));
-        const sel = askEl('select', 'field ask-match-select');
-        const none = askEl('option', null, 'Choisir…');
-        none.value = '';
-        sel.appendChild(none);
-        right.forEach(r => {
-            const o = askEl('option', null, r.text);
-            o.value = String(r.i);
-            if (askState.value[li] === r.i) o.selected = true;
-            sel.appendChild(o);
-        });
-        sel.addEventListener('change', () => { askState.value[li] = sel.value === '' ? null : Number(sel.value); update(); });
-        row.appendChild(sel);
-        list.appendChild(row);
+    const reset = askEl('button', 'btn btn-ghost', 'Tout effacer');
+    reset.type = 'button';
+    const update = () => {
+        const missing = askState.value.some(v => v == null);
+        btn.disabled = missing;
+        reset.hidden = askState.value.every(v => v == null);
+        askDraft(missing ? null : askState.value.slice());
+    };
+    const holder = askEl('div', 'ask-match-board');
+    body.append(askEl('p', 'ask-note', "Reliez chaque élément de gauche à celui de droite : glissez le doigt de l'un à l'autre, ou touchez-les l'un après l'autre."), holder, btn, reset);
+    const board = MatchBoard.create(holder, {
+        left, right, value: askState.value, interactive: true,
+        onChange: v => { askState.value = v; update(); }
     });
     btn.addEventListener('click', () => { if (askState.value.every(v => v != null)) sendAskAnswer(askState.value.slice(), btn); });
-    body.append(list, btn);
+    reset.addEventListener('click', () => board.clear());
     update();
 }
 
@@ -1333,8 +1386,16 @@ function renderAskResult(data) {
     body.className = 'ask-body ask-done ask-result ' + (pts > 0 ? 'good' : 'bad');
     body.append(askEl('div', 'ask-check', pts > 0 ? '✓' : '✗'));
     body.append(askEl('strong', null, pts > 0 ? '+' + pts + ' pt' + (pts > 1 ? 's' : '') : pts < 0 ? '−' + (-pts) + ' pt' + (pts < -1 ? 's' : '') + ' (tout ou rien)' : (data.answered ? 'Raté !' : 'Pas de réponse')));
-    if (data.mine) body.append(askEl('span', 'ask-mine', 'Votre réponse : ' + data.mine));
-    if (data.answer) body.append(askEl('span', 'ask-answer', 'Réponse : ' + data.answer));
+    if (data.board && window.MatchBoard) {
+        // Associer : ses traits en vert (justes) ou rouge (faux), les bons traits manqués en pointillés
+        if (data.mine) body.append(askEl('span', 'ask-mine', data.mine));
+        const holder = askEl('div', 'ask-match-board');
+        body.appendChild(holder);
+        MatchBoard.create(holder, Object.assign({}, data.board, { animate: true }));
+    } else {
+        if (data.mine) body.append(askEl('span', 'ask-mine', 'Votre réponse : ' + data.mine));
+        if (data.answer) body.append(askEl('span', 'ask-answer', 'Réponse : ' + data.answer));
+    }
     addPhoneHistory({ key: data.qid, q: document.getElementById('ask-question').textContent || 'Question', mine: data.mine || '', answer: data.answer || '', points: pts });
     feel(pts > 0 ? [60, 60, 120] : 150);
 }

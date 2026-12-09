@@ -119,7 +119,8 @@ function secondChanceAvailable(team) {
 }
 
 function fiftyAvailable(team) {
-    return jokerLeft(team, 'fifty') > 0 && !!sim && sim.type === 'qcm' && !sim.closed
+    // Pas de 50/50 sur un QCM à plusieurs bonnes réponses
+    return jokerLeft(team, 'fifty') > 0 && !!sim && sim.type === 'qcm' && !sim.multi && !sim.closed
         && !sim.answers[team.name] && !(sim.fifty && sim.fifty[team.name]) && sim.choiceOrder.length >= 3;
 }
 
@@ -258,7 +259,7 @@ function commitQuestionStats() {
     const outcomes = qOutcomeKey === k ? qOutcome : {};
     let text, answer, desc;
     if (currentPhase === 'sim' && sim) {
-        text = QuizFormat.plainText(sim.q.q); answer = simAnswerText(); desc = QuizFormat.plainText(sim.q.d);
+        text = QuizFormat.plainText(sim.q.q); answer = sim.type === 'match' ? QuizFormat.answerText(sim.q, 'match') : simAnswerText(); desc = QuizFormat.plainText(sim.q.d);
     } else {
         text = plainOf(q.q); answer = plainOf(q.a); desc = plainOf(q.d);
     }

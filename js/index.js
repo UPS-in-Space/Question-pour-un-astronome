@@ -142,7 +142,7 @@ function saveGameState() {
         currentPhase, currentQuestionIndex, activeCategory, activeTeamIndex,
         categoriesDone, phase2Order, phase2Turn, p2PerTheme, p2Played, tiebreak, removedPlayerIds, themeChoice,
         phase2OrderMode,
-        custom: customGame ? { key: customQuizKey(customGame.quiz), order: customRoundOrder(), roundIndex: customGame.roundIndex, simList: customGame.simList, log: customGame.log, segments: customGame.segments || null, segIndex: customGame.segIndex || 0 } : null,
+        custom: customGame ? { key: customQuizKey(customGame.quiz), order: customRoundOrder(), setup: customGame.setup || null, preview: customGame.preview || null, roundIndex: customGame.roundIndex, simList: customGame.simList, log: customGame.log, segments: customGame.segments || null, segIndex: customGame.segIndex || 0 } : null,
         settings: readSettings(),
         extras: { stats: gameStats, bonusKey, outcome: qOutcome, outcomeKey: qOutcomeKey, plus: typeof specialsPlusState === 'function' ? specialsPlusState() : null },
         sim: typeof simSaveState === 'function' ? simSaveState() : null
@@ -166,6 +166,7 @@ function resumeSavedGame() {
             uiAlert("Cette partie utilisait un autre quiz personnalisé. Rechargez le même fichier .zip (« Ouvrir un quiz (.zip) »), puis reprenez la partie.");
             return;
         }
+        if (typeof restoreGameSetup === 'function') restoreGameSetup(s.custom.setup, s.custom.preview);
         if (typeof applyCustomRoundOrder === 'function') applyCustomRoundOrder(s.custom.order);
         customGame.roundIndex = s.custom.roundIndex;
         customGame.simList = s.custom.simList || [];
@@ -834,6 +835,7 @@ function showRules() {
         </div>
 
         <div class="screen-actions">
+            ${typeof gameSetupSummaryHtml === 'function' ? gameSetupSummaryHtml() : ''}
             <button class="btn btn-primary btn-lg" onclick="startPhase1()">Lancer la partie</button>
         </div>
     `);
@@ -951,6 +953,23 @@ function selectQuestions(bankArray, totalNeeded) {
 
     // Sécurité : on ne peut pas demander plus de questions qu'il n'y en a dans la banque
     totalNeeded = Math.min(totalNeeded, bankArray.length);
+
+    // Composition de la partie : répartition des difficultés choisie par l'animateur (js/game-setup.js)
+    // et difficulté d'après les parties jouées (diffOf : texte de la question → 1..3)
+    const weights = typeof gameSetupDiff === 'function' ? gameSetupDiff() : null;
+    const diffOf = typeof gameSetupBaseDiffOf === 'function' ? gameSetupBaseDiffOf() : null;
+    const dOf = q => (diffOf && diffOf(q)) || q.pts;
+    if (weights || diffOf) {
+        const pools = [1, 2, 3].map(d => shuffle(bankArray.filter(q => dOf(q) === d)));
+        if (!weights) {
+            // Tirage habituel (un tiers de chaque), avec la difficulté d'après les parties jouées
+            const third = Math.floor(totalNeeded / 3);
+            const picked = pools.flatMap(p => p.splice(0, Math.min(third, p.length)));
+            return shuffle(picked.concat(shuffle(pools.flat()).slice(0, totalNeeded - picked.length)));
+        }
+        const quotas = QuizFormat.diffQuotas(pools.map(p => p.length), totalNeeded, weights);
+        return shuffle(pools.flatMap((p, i) => p.slice(0, quotas[i])));
+    }
 
     // On trie la banque par difficulté
     let diff1 = bankArray.filter(q => q.pts === 1);
@@ -2416,6 +2435,8 @@ function handleMasterCommand(data) {
     else if (data.action === 'renameTeam' && typeof data.teamName === 'string' && typeof data.newName === 'string') renameTeam(data.teamName, data.newName);
     else if (data.action === 'buzzFor' && typeof data.teamName === 'string') buzzForTeam(data.teamName);
     else if (data.action === 'moveRound') moveCustomRound(Number(data.index), Number(data.dir) > 0 ? 1 : -1);
+    else if (data.action === 'gameSetup' && typeof onGameSetupCommand === 'function') { onGameSetupCommand({ op: String(data.op || ''), id: typeof data.id === 'string' ? data.id : '', delta: data.delta, index: data.index,
+        round: typeof data.round === 'string' ? data.round : '', qid: typeof data.qid === 'string' ? data.qid : '' }); return; }
     else if (data.action === 'updateScore') {
         const delta = Number(data.delta);
         if ([1, -1, 5, -5, 10, -10].includes(delta)) addPoints(data.teamName, delta);
@@ -2522,6 +2543,8 @@ function syncMasterNow() {
         nextPreview: !isAnswerRevealed || pendingTransition ? null : nextQuestionPreview(),
         buzzFor: buzzForCandidates(),
         rounds: canReorderRounds() ? customGame.quiz.rounds.map(r => r.title || QF_().TYPES[r.type].label) : null,
+        gameSetup: typeof gameSetupModel === 'function' ? gameSetupModel() : null,
+        wheel: typeof wheelModel === 'function' ? wheelModel() : null,
         extras: typeof extrasMasterInfo === 'function' ? extrasMasterInfo() : null
     };
     // Message identique au précédent : inutile de le renvoyer

@@ -293,7 +293,7 @@ function roundHowTo(r) {
         case 'buzzer': return `Le premier qui buzze répond.`;
         case 'carte': return `Chaque ${w.one} choisit un thème à son tour${r.settings.steal ? ' ; en cas d\'erreur, les autres peuvent voler les points' : ''}.`;
         case 'progressive': return 'Le texte apparaît petit à petit : buzzez dès que vous avez trouvé.';
-        case 'qcm': return `${w.Each} choisit une proposition sur son téléphone${r.settings.speedBonus ? ', et plus on répond vite, plus on gagne' : ''}.`;
+        case 'qcm': return `${w.Each} choisit une proposition sur son téléphone (ou les coche toutes quand il y a plusieurs bonnes réponses)${r.settings.speedBonus ? ', et plus on répond vite, plus on gagne' : ''}.`;
         case 'truefalse': return `${w.Each} répond vrai ou faux sur son téléphone${r.settings.speedBonus ? ', et plus on répond vite, plus on gagne' : ''}.`;
         case 'estimate': return `${w.Each} donne une valeur sur son téléphone : le plus proche gagne.`;
         case 'image': return `${w.Each} place sa réponse sur l'image depuis son téléphone : le plus proche gagne.`;
@@ -353,6 +353,7 @@ function customRulesHtml() {
         ${plan ? `<p class="rules-intro"><span>Partie notée sur <b>${plan.total} points</b>, répartis entre les manches.</span></p>` : ''}
         <div class="rules-grid rules-custom ${quiz.rounds.length > 6 ? 'rules-many' : ''}">${cards}</div>
         <div class="screen-actions">
+            ${typeof gameSetupSummaryHtml === 'function' ? gameSetupSummaryHtml() : ''}
             <button class="btn btn-primary btn-lg" onclick="startPhase1()">Lancer la partie</button>
         </div>`;
 }
@@ -541,6 +542,8 @@ function renderSimQuestion(saved) {
         fifty: restore ? restore.fifty || null : null,
         phoneImg: null
     };
+    // QCM à plusieurs bonnes réponses : on coche toutes les bonnes, points au prorata
+    sim.multi = etype === 'qcm' && QF_().isMultiChoice(q);
     if (r.type === 'geo') sim.q = geoSimQuestion(q);
     // Quel astre ? en réponse libre : la réponse attendue est, à défaut, le nom de l'objet choisi
     if (r.type === 'skyid' && etype === 'text') sim.q = Object.assign({}, q, { a: q.a || (q.target && q.target.name) || '' });
@@ -666,6 +669,8 @@ function simValueLabel(value) {
     const q = sim.q;
     switch (sim.type) {
         case 'qcm': {
+            if (Array.isArray(value)) return value.slice().sort((a, b) => sim.choiceOrder.indexOf(a) - sim.choiceOrder.indexOf(b))
+                .map(v => { const pos = sim.choiceOrder.indexOf(v); return pos >= 0 ? CHOICE_LETTERS_[pos] + ' · ' + q.choices[v].text : '?'; }).join(' + ') || 'Aucune case cochée';
             const pos = sim.choiceOrder.indexOf(value);
             return pos >= 0 ? CHOICE_LETTERS_[pos] + ' · ' + q.choices[value].text : '?';
         }
@@ -680,7 +685,10 @@ function simValueLabel(value) {
             return `${t.matched} / ${t.total} bons traits${t.drawn > t.matched ? ` (${t.drawn - t.matched} en trop)` : ''}`;
         }
         case 'order': return value.map(i => sim.items[i]).join(' → ');
-        case 'match': return sim.pairs.map((p, i) => p.left + ' = ' + (sim.pairs[value[i]] ? sim.pairs[value[i]].right : '?')).join(' · ');
+        case 'match': {
+            const good = value.filter((v, i) => v === i).length;
+            return `${good} / ${sim.pairs.length} bonne${good > 1 ? 's' : ''} association${good > 1 ? 's' : ''}`;
+        }
         case 'text': return String(value);
     }
     return '';
@@ -694,9 +702,40 @@ function simAnswerText() {
         return q.a || '';   // L'épingle sur l'image suffit
     }
     if (sim.type === 'order') return sim.items.join(' → ');
-    if (sim.type === 'match') return sim.pairs.map(p => p.left + ' = ' + p.right).join(' · ');
+    if (sim.type === 'match') return '';   // Les traits tracés suffisent
     if (sim.type === 'rafale') return '';   // La liste des affirmations est affichée au-dessus
     return QF_().answerText(q, sim.kind || sim.type);
+}
+
+// Associer : colonnes et traits pour MatchBoard (js/match-board.js). `value` : réponse d'une équipe (ou null) ;
+// `correction` : ses traits justes / faux et les bons traits manqués, sinon ses seuls traits.
+function matchBoardData(value, correction) {
+    const data = { left: sim.pairs.map(p => p.left), right: sim.itemOrder.map(i => ({ i, text: sim.pairs[i].right })) };
+    const v = Array.isArray(value) ? value : [];
+    if (!correction) { data.value = sim.pairs.map((_, l) => v[l] != null ? v[l] : null); return data; }
+    data.links = [];
+    sim.pairs.forEach((_, l) => {
+        if (v[l] === l) data.links.push({ l, r: l, state: 'ok' });
+        else {
+            if (v[l] != null) data.links.push({ l, r: v[l], state: 'bad' });
+            data.links.push({ l, r: l, state: 'missing' });
+        }
+    });
+    return data;
+}
+
+// Écran de jeu : les deux colonnes ; à la révélation, les bonnes associations se tracent une à une
+let simMatch = null;
+function mountSimMatch(reveal) {
+    const holder = document.getElementById('sim-match');
+    if (simMatch) { simMatch.destroy(); simMatch = null; }
+    if (!holder || !sim || sim.type !== 'match' || !window.MatchBoard) return;
+    const data = matchBoardData(null, false);
+    simMatch = MatchBoard.create(holder, {
+        left: data.left, right: data.right,
+        links: reveal ? sim.pairs.map((_, l) => ({ l, r: l, state: 'ok' })) : [],
+        animate: reveal
+    });
 }
 
 // Écart affiché en degrés (« 3,2° »)
@@ -789,8 +828,9 @@ function simStageHtml(reveal) {
         const options = sim.type === 'qcm'
             ? sim.choiceOrder.map((ci, pos) => ({ key: ci, letter: CHOICE_LETTERS_[pos], text: q.choices[ci].text, correct: q.choices[ci].correct, color: pos }))
             : [{ key: true, letter: '', text: 'Vrai', correct: q.answer === true, color: 2 }, { key: false, letter: '', text: 'Faux', correct: q.answer === false, color: 3 }];
-        return `<div class="sim-choices ${sim.type}">${options.map(o => {
-            const who = reveal ? answersFor(v => v === o.key) : [];
+        const multiNote = sim.multi ? `<p class="sim-hint sim-multi">✔✔ ${q.choices.filter(c => c.correct && c.text.trim()).length} bonnes réponses : il faut toutes les trouver</p>` : '';
+        return `${multiNote}<div class="sim-choices ${sim.type}">${options.map(o => {
+            const who = reveal ? answersFor(v => Array.isArray(v) ? v.includes(o.key) : v === o.key) : [];
             return `
                 <div class="sim-choice c${o.color} ${reveal ? (o.correct ? 'right' : 'wrong') : ''}">
                     ${o.letter ? `<span class="sim-letter">${o.letter}</span>` : ''}
@@ -820,8 +860,12 @@ function simStageHtml(reveal) {
     }
 
     if (sim.type === 'match') {
-        if (!reveal) return `<div class="sim-match"><ul>${sim.pairs.map(p => `<li>${escapeHtml(p.left)}</li>`).join('')}</ul><ul>${sim.itemOrder.map(i => `<li>${escapeHtml(sim.pairs[i].right)}</li>`).join('')}</ul></div>`;
-        return `<ul class="sim-pairs">${sim.pairs.map(p => `<li><span>${escapeHtml(p.left)}</span><b>↔</b><span>${escapeHtml(p.right)}</span></li>`).join('')}</ul>`;
+        // Les deux colonnes, dans l'ordre des téléphones ; à la révélation, les bons traits se dessinent (mountSimMatch)
+        setTimeout(() => mountSimMatch(reveal), 0);
+        if (!reveal) return '<div class="sim-match" id="sim-match"></div>';
+        const okCount = Object.keys(sim.answers).filter(t => results[t] && results[t].correct).length;
+        return `<div class="sim-match" id="sim-match"></div>
+            <p class="sim-hint">${okCount} association${okCount > 1 ? 's' : ''} parfaite${okCount > 1 ? 's' : ''}</p>`;
     }
 
     if (sim.type === 'text') {
@@ -931,7 +975,14 @@ function applySimDrafts() {
 function checkSimValue(v) {
     const q = sim.q;
     switch (sim.type) {
-        case 'qcm': return Number.isInteger(v) && sim.choiceOrder.includes(v) ? v : undefined;
+        case 'qcm': {
+            if (sim.multi) {
+                // Plusieurs bonnes réponses : liste de propositions cochées (sans doublon)
+                const list = Array.isArray(v) ? [...new Set(v)] : [v];
+                return list.every(x => Number.isInteger(x) && sim.choiceOrder.includes(x)) ? list : undefined;
+            }
+            return Number.isInteger(v) && sim.choiceOrder.includes(v) ? v : undefined;
+        }
         case 'truefalse': return typeof v === 'boolean' ? v : undefined;
         case 'estimate': {
             const n = typeof v === 'number' ? v : Number(String(v).replace(/\s/g, '').replace(',', '.'));
@@ -1005,7 +1056,15 @@ function computeSimResults() {
     };
 
     if (sim.type === 'qcm') {
-        entries.forEach(([t, a]) => { const ok = !!(q.choices[a.value] && q.choices[a.value].correct); res[t] = { correct: ok, points: ok ? timed(a.elapsed) : 0 }; });
+        entries.forEach(([t, a]) => {
+            if (sim.multi) {
+                // Points au prorata : (bonnes cochées − fausses cochées) / nombre de bonnes
+                const sc = QF.multiChoiceScore(q, a.value);
+                res[t] = { correct: sc.exact, points: sc.ratio > 0 ? Math.max(1, Math.round(timed(a.elapsed) * sc.ratio)) : 0, ratio: sc.ratio };
+                return;
+            }
+            const ok = !!(q.choices[a.value] && q.choices[a.value].correct); res[t] = { correct: ok, points: ok ? timed(a.elapsed) : 0 };
+        });
     } else if (sim.type === 'truefalse') {
         entries.forEach(([t, a]) => { const ok = a.value === q.answer; res[t] = { correct: ok, points: ok ? timed(a.elapsed) : 0 }; });
     } else if (sim.type === 'estimate') {
@@ -1103,7 +1162,9 @@ function simMessageFor(teamName) {
             type: 'ask_result', qid: sim.qid,
             answered: !!mine, mine: mine ? simValueLabel(mine.value) : null,
             correct: !!(r && r.correct), points: r ? r.points : 0,
-            answer: simAnswerText()
+            answer: sim.type === 'match' ? QF_().answerText(q, 'match') : simAnswerText(),   // Associer : pour l'historique du téléphone
+            // Associer : le téléphone redessine ses traits, justes ou faux, et les bons traits manqués
+            board: sim.type === 'match' ? matchBoardData(mine ? mine.value : null, true) : undefined
         };
     }
     const msg = {
@@ -1130,12 +1191,14 @@ function simMessageFor(teamName) {
             .map((ci, pos) => ({ i: ci, letter: CHOICE_LETTERS_[pos], text: q.choices[ci].text }))
             .filter(c => !kept || kept.includes(c.i));
         if (!mine && !sim.closed && fiftyAvailable(getTeam(teamName))) { msg.joker = 'fifty'; msg.jokerLeft = jokerLeft(getTeam(teamName), 'fifty'); }
+        if (sim.multi) msg.multi = q.choices.filter(c => c.correct && c.text.trim()).length;
     }
     if (sim.type === 'estimate') msg.unit = q.unit;
     if (sim.type === 'order') msg.items = sim.itemOrder.map(i => ({ i, text: sim.items[i] }));
     if (sim.type === 'match') {
         msg.left = sim.pairs.map(p => p.left);
         msg.right = sim.itemOrder.map(i => ({ i, text: sim.pairs[i].right }));
+        if (msg.answered) msg.board = matchBoardData(mine.value, false);
     }
     if (sim.type === 'sky') msg.sky = { view: q.view, show: q.show, site: skySiteOf(q) };
     if (sim.type === 'trace') msg.sky = { view: q.view, show: Object.assign({}, q.show, { lines: false }), site: skySiteOf(q) };
@@ -1208,7 +1271,8 @@ function randomSimAnswer(s) {
     const q = s.q;
     const near = (c, spread) => Math.min(1, Math.max(0, c + (Math.random() - 0.5) * spread));
     switch (s.type) {
-        case 'qcm': return s.choiceOrder[Math.floor(Math.random() * s.choiceOrder.length)];
+        case 'qcm': return s.multi ? s.choiceOrder.filter(() => Math.random() < 0.5).concat(s.choiceOrder[0]).filter((v, i, a) => a.indexOf(v) === i)
+            : s.choiceOrder[Math.floor(Math.random() * s.choiceOrder.length)];
         case 'truefalse': return Math.random() < 0.5;
         case 'estimate': {
             const v = Number.isFinite(q.value) ? q.value : 100;
@@ -1244,7 +1308,8 @@ function simMasterInfo() {
             ? Object.keys(sim.answers).map(t => ({ team: t, answer: String(sim.answers[t].value), ok: !!(sim.results[t] && sim.results[t].correct) }))
             : null,
         q: QF_().formatText(sim.q.q),
-        a: escapeHtml(simAnswerText()) + (sim.results ? '' : ` <small>(${answered} / ${teams.length} réponse${answered > 1 ? 's' : ''}${sim.closed ? ', closes' : ''})</small>`),
+        // Associer : l'écran trace les liens, la télécommande garde les paires en clair pour l'animateur
+        a: escapeHtml(sim.type === 'match' ? sim.pairs.map(p => p.left + ' → ' + p.right).join(' · ') : simAnswerText()) + (sim.results ? '' : ` <small>(${answered} / ${teams.length} réponse${answered > 1 ? 's' : ''}${sim.closed ? ', closes' : ''})</small>`),
         d: QF_().formatText(sim.q.d),
         notes: sim.q.notes ? QF_().formatText(sim.q.notes) : ''
     };

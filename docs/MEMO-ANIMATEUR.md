@@ -16,6 +16,7 @@
 - **Écran d'attente** (bouton sur l'inscription, touche **A**, ou télécommande) : grand QR code et équipes qui arrivent ; compte à rebours possible.
 - Les spectateurs sans équipe touchent **« Je suis dans le public »** : ils votent à chaque question et peuvent vous proposer des questions (carte **Public** de la télécommande).
 - Débutant ? La carte **Déroulé** de la télécommande dit où on en est, quoi dire et quoi faire ensuite.
+- Peu de temps, public jeune ou très calé ? Sur l'écran des règles, **Composer la partie** (télécommande de préférence) : composition enregistrée du quiz, durée visée (± 5 min), mots-clés, difficulté. « Voir les questions tirées » pour vérifier le tirage, ↻ pour changer une question.
 
 ## Pendant la partie
 
@@ -35,6 +36,7 @@
 | Question bonus ×2 | Touche **B** avant la question, ou télécommande **✦ Spéciaux** |
 | Tout ou rien ×3 (points triplés, une erreur coûte autant) | Touche **X**, ou télécommande **✦ Spéciaux** (deux appuis) |
 | Paris, duel | Touches **J** / **D**, ou télécommande **✦ Spéciaux** (les actions qui annulent demandent un second appui) |
+| Roue des événements (entre deux manches) | Touche **R**, ou télécommande › carte **🎡 Roue des événements** |
 | Mort subite, rattrapage en direct | Télécommande **✦ Spéciaux** › « Cette question » ou « Toute la manche » (deux appuis), « Arrêter » |
 | Jokers temps, indice, vol, bouclier | Rien à faire : les équipes les prennent sur leur téléphone (bouton jaune quand il sert) |
 | « 🦊 Vol possible : 2 s… » après une erreur | Normal : les buzzers rouvrent après ce court temps laissé au joker vol (réglable dans Paramètres › Jokers) |

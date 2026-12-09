@@ -162,6 +162,19 @@
 
     const DIFFICULTY_LABELS = { 1: 'Facile', 2: 'Moyenne', 3: 'Difficile' };
 
+    // Roue des événements, lancée entre deux manches (prévue dans une manche de l'éditeur, ou depuis la télécommande).
+    // `quiz.wheel.events` : événements possibles (absent = tous) ; `round.wheel` : la roue tourne avant cette manche.
+    const WHEEL_EVENTS = [
+        { id: 'gold', emoji: '✨', label: 'Manche en or', desc: 'Tous les points de la prochaine manche sont doublés.' },
+        { id: 'rain', emoji: '☄️', label: 'Pluie de météorites', desc: 'Chaque équipe gagne 10 points.' },
+        { id: 'boost', emoji: '🚀', label: 'Coup de pouce', desc: "L'équipe dernière gagne 20 points." },
+        { id: 'tax', emoji: '🪐', label: 'Taxe cosmique', desc: "L'équipe en tête donne 10 % de ses points à l'équipe dernière." },
+        { id: 'lucky', emoji: '🌠', label: 'Étoile filante', desc: 'Une équipe tirée au sort gagne 30 points.' },
+        { id: 'hole', emoji: '🕳️', label: 'Trou noir', desc: "L'équipe en tête perd 20 points." },
+        { id: 'jokers', emoji: '🃏', label: 'Jokers rechargés', desc: 'Chaque équipe récupère les jokers déjà utilisés.' },
+        { id: 'calm', emoji: '🌙', label: 'Nuit calme', desc: 'Rien ne se passe… cette fois !' }
+    ];
+
     // Barème : « points » = les points des questions s'additionnent tels quels ;
     // « percent » = chaque manche pèse un pourcentage de la partie, notée sur `total` points
     const SCORING_MODES = { points: 'Points des questions', percent: 'Pourcentage par manche' };
@@ -452,6 +465,12 @@
         quiz.scoring = sc;
 
         quiz.rounds = Array.isArray(raw.rounds) ? raw.rounds.filter(isPlainObject).map(normalizeRound) : [];
+        // Compositions de partie préparées par l'auteur (choisies le soir dans « Composer la partie »)
+        quiz.compositions = (Array.isArray(raw.compositions) ? raw.compositions : []).filter(isPlainObject).slice(0, 20)
+            .map(c => ({ id: str(c.id) || uid('c'), name: str(c.name).slice(0, 60), setup: isPlainObject(c.setup) ? c.setup : {} }));
+        // Roue des événements : événements possibles (absent = tous)
+        if (isPlainObject(raw.wheel) && Array.isArray(raw.wheel.events)) quiz.wheel = { events: raw.wheel.events.filter(e => WHEEL_EVENTS.some(w => w.id === e)) };
+        else delete quiz.wheel;
         // Quiz de la v1 (points de 1 à 3) : les points libres passent à la nouvelle échelle (×10)
         if (Number(raw.version) === 1) {
             forEachQuestion(quiz, q => { if (q.points != null) q.points = Math.min(10000, q.points * POINT_SCALE); });
@@ -471,6 +490,7 @@
         r.duel = DUEL_MODES[raw.duel] && raw.duel ? raw.duel : '';
         r.sudden = raw.sudden === true;     // Mort subite : une erreur et l'équipe ne joue plus de la manche
         r.catchup = raw.catchup === true;   // Rattrapage : seule la moitié la moins bien classée joue
+        r.wheel = raw.wheel === true;       // Roue des événements avant la manche
         r.weight = (raw.weight == null || raw.weight === '') ? null : clampInt(raw.weight, 0, 100, null);
         r.draw = Object.assign(base.draw, isPlainObject(raw.draw) ? raw.draw : {});
         r.draw.mode = r.draw.mode === 'random' ? 'random' : 'all';
@@ -764,7 +784,19 @@
         }
         const list = round.questions || [];
         if (!list.length) return 0;
-        if (round.draw && round.draw.mode === 'random') return sum(list) / list.length * Math.min(round.draw.count, list.length);
+        const d = round.draw || {};
+        // Tirage selon une répartition des difficultés : valeur moyenne de chaque difficulté × nombre tiré
+        const drawn = (pool, count) => {
+            if (!d.mix) return sum(pool) / pool.length * Math.min(count, pool.length);
+            const byDiff = [1, 2, 3].map(k => pool.filter(q => drawDifficulty(q, d.diffOf) === k));
+            const quotas = diffQuotas(byDiff.map(p => p.length), count, d.mix);
+            return byDiff.reduce((t, p, i) => t + (p.length ? sum(p) / p.length * quotas[i] : 0), 0);
+        };
+        if (d.mode === 'random' && d.types) return Object.keys(d.types).reduce((t, k) => {
+            const pool = list.filter(q => questionType(q, round) === k);
+            return t + (pool.length ? drawn(pool, d.types[k]) : 0);
+        }, 0);
+        if (d.mode === 'random') return drawn(list, d.count);
         return sum(list);
     }
 
@@ -798,6 +830,7 @@
     function playedCount(round) {
         const all = roundQuestions(round).length;
         if (round.themes) return all;
+        if (round.draw.mode === 'random' && round.draw.types) return Object.keys(round.draw.types).reduce((t, k) => t + Math.min(round.draw.types[k], round.questions.filter(q => questionType(q, round) === k).length), 0);
         return round.draw.mode === 'random' ? Math.min(round.draw.count, all) : all;
     }
 
@@ -811,9 +844,24 @@
 
     // Questions d'une liste dans l'ordre où elles seront jouées : tirage éventuel, puis ordre de la liste ou mélange.
     // Pour une manche À la carte, appeler avec la liste d'un thème (le tirage est alors ignoré).
+    // Réglages de la partie (« Composition ») : `draw.mix` = répartition des difficultés, `draw.types` = nombre
+    // de questions par type dans une manche mixte, `draw.perTheme` = questions par thème (À la carte, tirées
+    // selon `mix` et jouées en premier, les autres restent pour rouvrir les thèmes).
     function orderQuestions(list, round) {
-        const picked = (!round.themes && round.draw.mode === 'random') ? drawQuestions(list, round.draw.count) : list.slice();
-        if (round.draw.order === 'shuffle') return shuffle(picked);
+        const d = round.draw || {};
+        let picked;
+        if (round.themes) {
+            if (d.mix && d.perTheme > 0 && d.perTheme < list.length) {
+                const first = drawQuestions(list, d.perTheme, d.mix, d.diffOf);
+                const sort = arr => d.order === 'shuffle' ? shuffle(arr) : arr.sort((a, b) => list.indexOf(a) - list.indexOf(b));
+                return sort(first).concat(sort(list.filter(q => !first.includes(q))));
+            }
+            picked = list.slice();
+        } else if (d.mode === 'random' && d.types) {
+            picked = Object.keys(d.types).flatMap(t => drawQuestions(list.filter(q => questionType(q, round) === t), d.types[t], d.mix, d.diffOf));
+        } else if (d.mode === 'random') picked = drawQuestions(list, d.count, d.mix, d.diffOf);
+        else picked = list.slice();
+        if (d.order === 'shuffle') return shuffle(picked);
         return picked.sort((a, b) => list.indexOf(a) - list.indexOf(b));
     }
 
@@ -901,10 +949,66 @@
         return { matched, total: good.length, drawn: n, ratio };
     }
 
-    // Tirage équilibré : 1/3 de chaque difficulté, complété au hasard, puis mélangé
-    function drawQuestions(list, count) {
+    // Combien de questions de chaque difficulté tirer : `avail` = nombre disponible par difficulté [F, M, D],
+    // `weights` = répartition voulue (ex. [50, 30, 20]). Méthode du plus fort reste, dans la limite des stocks ;
+    // s'il manque des questions d'une difficulté, on complète avec la difficulté voisine.
+    function diffQuotas(avail, count, weights) {
+        const total = avail.reduce((t, n) => t + n, 0);
+        count = Math.max(0, Math.min(count, total));
+        const w = [0, 1, 2].map(i => Math.max(0, Number(weights && weights[i]) || 0));
+        const sumW = w.reduce((t, x) => t + x, 0) || 3;
+        if (!w.some(x => x > 0)) w.fill(1);
+        const exact = w.map(x => count * x / sumW);
+        const out = exact.map((x, i) => Math.min(avail[i], Math.floor(x)));
+        let left = count - out.reduce((t, n) => t + n, 0);
+        // Plus fort reste d'abord, puis les difficultés les plus demandées, puis les voisines
+        const byRest = [0, 1, 2].sort((a, b) => (exact[b] - Math.floor(exact[b])) - (exact[a] - Math.floor(exact[a])) || w[b] - w[a]);
+        byRest.forEach(i => { if (left > 0 && w[i] > 0 && out[i] < avail[i] && out[i] < Math.ceil(exact[i])) { out[i]++; left--; } });
+        while (left > 0) {
+            // Difficulté encore disponible la plus proche de ce qui est demandé (moyenne pondérée)
+            const target = w.reduce((t, x, i) => t + x * i, 0) / sumW;
+            const free = [0, 1, 2].filter(i => out[i] < avail[i]);
+            if (!free.length) break;
+            free.sort((a, b) => (w[b] > 0) - (w[a] > 0) || Math.abs(a - target) - Math.abs(b - target));
+            out[free[0]]++;
+            left--;
+        }
+        return out;
+    }
+
+    // QCM à plusieurs bonnes réponses : le joueur coche toutes les bonnes propositions
+    function isMultiChoice(q) {
+        return !!q && Array.isArray(q.choices) && q.choices.filter(c => c.correct && str(c.text).trim()).length > 1;
+    }
+
+    // Score d'une réponse à plusieurs bonnes propositions : (bonnes cochées − fausses cochées) / nombre de bonnes,
+    // entre 0 et 1. `exact` : toutes les bonnes et aucune fausse.
+    function multiChoiceScore(q, picked) {
+        const set = new Set(Array.isArray(picked) ? picked : [picked]);
+        const good = q.choices.map((c, i) => i).filter(i => q.choices[i].correct && str(q.choices[i].text).trim());
+        const right = good.filter(i => set.has(i)).length;
+        const wrong = [...set].filter(i => !good.includes(i)).length;
+        return { ratio: good.length ? Math.max(0, (right - wrong) / good.length) : 0, exact: right === good.length && wrong === 0, right, wrong, total: good.length };
+    }
+
+    // Difficulté utilisée pour le tirage : `diffOf` (id → 1..3, difficulté d'après les parties jouées) l'emporte
+    // sur celle de l'auteur ; les points de la question ne changent pas
+    function drawDifficulty(q, diffOf) { return (diffOf && diffOf[q.id]) || q.difficulty; }
+
+    function diffCounts(list, diffOf) {
+        return [1, 2, 3].map(d => list.filter(q => drawDifficulty(q, diffOf) === d).length);
+    }
+
+    // Tirage : 1/3 de chaque difficulté, complété au hasard, puis mélangé.
+    // Avec `weights` ([F, M, D], réglage « Composition de la partie ») : la répartition demandée.
+    function drawQuestions(list, count, weights, diffOf) {
         count = Math.min(count, list.length);
-        const byDiff = [1, 2, 3].map(d => shuffle(list.filter(q => q.difficulty === d)));
+        if (weights) {
+            const pools = [1, 2, 3].map(d => shuffle(list.filter(q => drawDifficulty(q, diffOf) === d)));
+            const quotas = diffQuotas(pools.map(p => p.length), count, weights);
+            return shuffle(pools.flatMap((p, i) => p.slice(0, quotas[i])));
+        }
+        const byDiff = [1, 2, 3].map(d => shuffle(list.filter(q => drawDifficulty(q, diffOf) === d)));
         const third = Math.floor(count / 3);
         const picked = [];
         byDiff.forEach(pool => picked.push(...pool.splice(0, Math.min(third, pool.length))));
@@ -947,7 +1051,7 @@
             case 'timeline': return q.value == null ? '' : String(q.value) + (q.unit ? ' ' + q.unit : '');
             case 'rafale': { const n = (q.statements || []).filter(x => x.text.trim()).length; return n ? `${n} affirmation${n > 1 ? 's' : ''}` : ''; }
             case 'order': return (q.items || []).filter(s => s.trim()).join(' → ');
-            case 'match': return (q.pairs || []).filter(p => p.left.trim() && p.right.trim()).map(p => p.left + ' = ' + p.right).join(' · ');
+            case 'match': return (q.pairs || []).filter(p => p.left.trim() && p.right.trim()).map(p => p.left + ' → ' + p.right).join(' · ');
             case 'sky': return [q.target && q.target.name, q.a].filter(Boolean).join(' · ');
             case 'skyid': return q.answerMode === 'text' ? (q.a || (q.target && q.target.name) || '') : q.choices.filter(c => c.correct).map(c => c.text).join(' / ');
             case 'trace': return q.conName || q.a || '';
@@ -1379,13 +1483,13 @@
     }
 
     window.QuizFormat = {
-        statKey, FORMAT, VERSION, POINT_SCALE, SCORING_MODES, SCORING_TOTAL, TYPES, TYPE_KEYS, MIX_TYPES, DIFFICULTY_LABELS, ORDER_MODES, PHONE_QUALITY, IMAGE_TYPES, MEDIA_TYPES, REVEAL_MODES, QUESTION_SPECIALS, DUEL_MODES, QUIZ_JOKERS,
+        statKey, WHEEL_EVENTS, FORMAT, VERSION, POINT_SCALE, SCORING_MODES, SCORING_TOTAL, TYPES, TYPE_KEYS, MIX_TYPES, DIFFICULTY_LABELS, ORDER_MODES, PHONE_QUALITY, IMAGE_TYPES, MEDIA_TYPES, REVEAL_MODES, QUESTION_SPECIALS, DUEL_MODES, QUIZ_JOKERS,
         uid, clone, extOf, cleanPath, cleanMediaPath, isMediaPath,
         normalizeAnswer, textAnswerMatches, sequenceScore,
         newQuiz, newRound, newTheme, newQuestion,
         normalizeQuiz, normalizeRound, normalizeQuestion,
         forEachQuestion, roundQuestions, countQuestions, collectImagePaths,
-        questionPoints, scaledPoints, roundMaxPoints, scoringPlan, playedCount, drawQuestions, orderQuestions, choiceOrder, pinScore, skyScore, skyDistance, traceScore, newSite, normalizeSite, SKY_VIEWS, SKY_SHOW, SKY_MAGS, SKY_BODIES, GEO_MAP_KEYS,
+        questionPoints, scaledPoints, roundMaxPoints, scoringPlan, playedCount, drawQuestions, diffQuotas, diffCounts, drawDifficulty, isMultiChoice, multiChoiceScore, orderQuestions, choiceOrder, pinScore, skyScore, skyDistance, traceScore, newSite, normalizeSite, SKY_VIEWS, SKY_SHOW, SKY_MAGS, SKY_BODIES, GEO_MAP_KEYS,
         questionType, subRound, effectiveRound,
         escapeHtml, formatText, plainText, hasMarkup, answerText, formatNumber, formatBytes,
         validateQuiz, validateQuestion,

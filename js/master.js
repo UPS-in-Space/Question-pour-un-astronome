@@ -407,6 +407,8 @@ function updateMasterUI(data){
     renderBuzzFor(data.buzzFor);
     renderNextPreview(data.nextPreview);
     renderRoundOrder(data.rounds);
+    renderGameSetup(data.gameSetup);
+    renderWheelCard(data.wheel);
 
     if (data.buzzedTeam) {
         document.getElementById('buzz-overlay').style.display='flex';
@@ -534,6 +536,36 @@ function renderRoundOrder(titles) {
         });
         el.appendChild(li);
     });
+}
+
+// Composition de la partie (écran des règles) : nombre de questions, manches, difficultés (js/game-setup.js)
+function renderGameSetup(model) {
+    const box = document.getElementById('game-setup');
+    box.hidden = !model || typeof renderGameSetupPanel !== 'function';
+    if (box.hidden) return;
+    const json = JSON.stringify(model);
+    if (box._last === json) return;
+    box._last = json;
+    const preset = model.presets.find(p => p.id === model.preset);
+    document.getElementById('game-setup-sum').textContent = `${model.total} question${model.total > 1 ? 's' : ''}${model.perTheme.length ? ' + à la carte' : ''} · ${preset ? preset.label : 'difficulté sur mesure'}`;
+    renderGameSetupPanel(document.getElementById('game-setup-panel'), model, cmd => masterSend(Object.assign({ type: 'master_cmd', action: 'gameSetup' }, cmd)));
+}
+
+// Roue des événements (js/wheel.js) : visible entre deux manches, ou pendant une manche en or
+function renderWheelCard(w) {
+    const box = document.getElementById('wheel-card');
+    box.hidden = !w || !(w.can || w.spinning || w.goldLive);
+    if (box.hidden) return;
+    const btn = document.getElementById('wheel-spin');
+    btn.hidden = !(w.can || w.spinning);
+    btn.disabled = !!w.spinning;
+    btn.textContent = w.spinning ? '🎡 La roue tourne…' : '🎡 Lancer la roue';
+    document.getElementById('wheel-info').textContent = w.goldLive ? '✨ Manche en or : les points sont doublés.'
+        : w.spinning ? 'Regardez l’écran !' : 'Un événement tiré au sort avant la prochaine manche.';
+    if (!btn._wired) {
+        btn._wired = true;
+        btn.addEventListener('click', () => { if (!btn.disabled) masterSend({ type: 'master_cmd', action: 'spinWheel' }); });
+    }
 }
 
 // Réponse libre révélée : corriger une réponse (✓ ↔ ✗), les points suivent sur l'écran

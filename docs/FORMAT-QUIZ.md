@@ -53,9 +53,35 @@ mon-quiz.quiz.zip
     "mode": "points",                  // "points" : les points des questions s'additionnent ; "percent" : pourcentage par manche
     "total": 1000                      // mode "percent" : la partie est notée sur ce total (10 à 100 000)
   },
+  "compositions": [                    // facultatif : réglages de partie enregistrés (20 au plus), voir plus bas
+    { "id": "c1", "name": "Soirée courte", "setup": { "counts": { "r8f2k1x": 5 }, "diff": [50, 30, 20], "tags": ["planètes"] } }
+  ],
+  "wheel": { "events": ["gold", "rain", "boost"] },  // facultatif : événements de la roue ; absent = tous
   "rounds": [ /* manches, dans l'ordre de jeu */ ]
 }
 ```
+
+### Compositions
+
+Une composition reprend les choix de « Composer la partie » ; elle se choisit d'un appui au début de la partie.
+Tous les champs de `setup` sont facultatifs :
+
+```jsonc
+{
+  "counts": { "<id de manche>": 5 },               // questions jouées par manche (0 = manche retirée) ; carte : par thème
+  "types": { "<id de manche mixte>": { "qcm": 3, "buzzer": 2 } },  // manche mixte : questions de chaque type
+  "diff": [50, 30, 20],                             // % facile / moyenne / difficile ; absent = équilibré
+  "tags": ["planètes"],                             // ne garder que les questions qui portent l'un de ces mots-clés
+  "statsDiff": false                                // true = difficulté d'après les parties déjà jouées (tirage seulement)
+}
+```
+
+### Roue des événements
+
+`wheel.events` : parmi `gold` (manche suivante ×2), `rain` (+10 à tous), `boost` (+20 au dernier),
+`tax` (10 % du leader au dernier), `lucky` (+30 à une équipe au hasard), `hole` (−20 au leader),
+`jokers` (jokers rechargés, seulement si des jokers sont en jeu), `calm` (rien). Les points suivent le barème de
+la manche. Une manche avec `"wheel": true` fait tourner la roue avant de commencer.
 
 ### Barème
 
@@ -87,6 +113,7 @@ mon-quiz.quiz.zip
   "weight": null,            // barème "percent" : part de la partie (%), null = part égale du reste
   "duel": "",                // "" | "top2" (les 2 premiers) | "bottom2" (les 2 derniers) | "pick" (au choix de l'animateur) : seules 2 équipes jouent
   "sudden": false,           // mort subite : une erreur et l'équipe ne joue plus de la manche
+  "wheel": false,            // true = roue des événements avant la manche (voir « Roue des événements »)
   "catchup": false,          // rattrapage : seule la moitié la moins bien classée joue (au moins 3 équipes ; le duel l'emporte)
   "draw": { "mode": "all", "count": 10, "order": "fixed" },
       // mode : "all" = toutes ; "random" = tirage équilibré de `count` (ignoré pour carte)
@@ -187,6 +214,9 @@ question normale).
 "choices": [ { "text": "Mars", "correct": false }, { "text": "Jupiter", "correct": true } ],  // 2 à 4, plusieurs bonnes possibles
 "duration": null             // s, null = durée de la manche
 ```
+- Plusieurs `correct: true` : QCM à plusieurs bonnes réponses. Le joueur coche puis valide ; il marque
+  `points × (bonnes cochées − fausses cochées) / nombre de bonnes` (au moins 1 point si le résultat est positif,
+  0 sinon). La réponse n'est « juste » (série, statistiques) que si la sélection est exacte. Pas de joker 50/50.
 
 **`truefalse`**
 ```jsonc

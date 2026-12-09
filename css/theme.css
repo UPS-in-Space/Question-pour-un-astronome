@@ -329,3 +329,107 @@ a.btn { text-decoration: none; }
 @keyframes uiDialogFade { from { opacity: 0; } }
 @keyframes uiDialogIn { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
 @media (prefers-reduced-motion: reduce) { .ui-dialog-back, .ui-dialog { animation: none; } }
+
+/* ------------------------------------------------------------------ Associer : relier deux colonnes (js/match-board.js) */
+.mb { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) clamp(2.5rem, 14vw, 9rem) minmax(0, 1fr); align-items: center; user-select: none; -webkit-user-select: none; }
+.mb-col { display: flex; flex-direction: column; gap: 0.55rem; position: relative; z-index: 1; }
+.mb-left { grid-column: 1; }
+.mb-right { grid-column: 3; }
+.mb-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 2; }
+.mb-item {
+    font: inherit; color: var(--white); text-align: center; line-height: 1.2;
+    background: var(--surface-2); border: 2px solid var(--line); border-radius: var(--radius);
+    padding: 0.7em 0.8em; min-height: 3rem; display: flex; align-items: center; justify-content: center;
+    overflow-wrap: anywhere; transition: border-color 0.15s, background 0.15s, transform 0.1s;
+}
+.mb-interactive .mb-item { cursor: grab; touch-action: none; }
+.mb-interactive .mb-item:active { transform: scale(0.97); }
+.mb-item.linked { border-color: var(--mb-link); }
+.mb-left .mb-item.linked { box-shadow: inset -5px 0 0 var(--mb-link); }
+.mb-right .mb-item.linked { box-shadow: inset 5px 0 0 var(--mb-link); }
+.mb-item.selected { border-color: var(--sun); background: rgba(255, 222, 59, 0.14); box-shadow: 0 0 0 3px rgba(255, 222, 59, 0.35); }
+.mb-item.hover { border-color: var(--sun); background: rgba(255, 222, 59, 0.2); }
+.mb-item.ok { background: rgba(154, 219, 176, 0.14); }
+.mb-item.bad { background: rgba(242, 163, 154, 0.14); }
+.mb-item:disabled { opacity: 1; cursor: default; }
+.mb-link, .mb-temp { fill: none; stroke-width: 4; stroke-linecap: round; }
+.mb-temp { stroke: var(--sun); stroke-dasharray: 2 9; }
+.mb-link.missing { stroke-width: 3; stroke-dasharray: 6 7; opacity: 0.7; }
+.mb-dot.missing { opacity: 0.85; }
+.mb-animate .mb-link:not(.missing) { stroke-dasharray: 1600; stroke-dashoffset: 1600; animation: mb-draw 0.7s ease-out forwards; }
+.mb-animate .mb-dot { opacity: 0; animation: mb-fade 0.3s ease-out 0.5s forwards; }
+@keyframes mb-draw { to { stroke-dashoffset: 0; } }
+@keyframes mb-fade { to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+    .mb-animate .mb-link:not(.missing) { animation: none; stroke-dashoffset: 0; stroke-dasharray: none; }
+    .mb-animate .mb-dot { animation: none; opacity: 1; }
+}
+
+/* ------------------------------------------------------------------ Composer la partie (js/game-setup.js) */
+.gs-panel { display: flex; flex-direction: column; gap: 0.6rem; color: var(--white); text-align: left; }
+.gs-total { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.8rem 1rem; border-radius: var(--radius); background: var(--surface-2); }
+.gs-total-label { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.gs-total-label strong { color: var(--cream); font-size: 1.05rem; }
+.gs-title { margin-top: 0.4rem; color: var(--muted); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.gs-rows, .gs-diffs { display: flex; flex-direction: column; gap: 0.3rem; }
+.gs-row, .gs-diff { display: flex; align-items: center; gap: 0.7rem; padding: 0.35rem 0.2rem; border-bottom: 1px solid var(--line); }
+.gs-row.sub { padding-left: 1.2rem; }
+.gs-row.off .gs-label > span { color: var(--muted); text-decoration: line-through; }
+.gs-label { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; }
+.gs-label > span { overflow-wrap: anywhere; }
+.gs-label small, .gs-total-label small { color: var(--muted); font-size: 0.8rem; }
+.gs-stepper { display: inline-flex; align-items: center; gap: 0.25rem; flex: none; }
+.gs-step {
+    width: 2.3rem; height: 2.3rem; border: 0; border-radius: 50%; background: var(--ink); color: var(--cream);
+    font: 700 1.2rem var(--font-body); cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+}
+.gs-step:disabled { opacity: 0.3; cursor: default; }
+.gs-step:not(:disabled):active { transform: scale(0.92); }
+.gs-step:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
+.gs-value { min-width: 3.2rem; text-align: center; color: var(--cream); font-variant-numeric: tabular-nums; }
+.gs-stepper.big .gs-step { width: 2.8rem; height: 2.8rem; font-size: 1.4rem; }
+.gs-stepper.big .gs-value { font-size: 1.5rem; min-width: 3.5rem; }
+.gs-presets { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.gs-preset {
+    border: 1.5px solid var(--line); background: transparent; color: var(--cream); border-radius: var(--pill);
+    padding: 0.45rem 0.9rem; font: 600 0.9rem var(--font-body); cursor: pointer;
+}
+.gs-preset.active { background: var(--cream); color: var(--navy); border-color: var(--cream); }
+.gs-preset:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
+.gs-bar { flex: 0 1 6rem; height: 0.5rem; border-radius: var(--pill); background: var(--ink); overflow: hidden; }
+.gs-bar i { display: block; height: 100%; border-radius: inherit; background: var(--slate-light); transition: width 0.2s; }
+.gs-diff.d1 .gs-bar i { background: var(--ok); }
+.gs-diff.d2 .gs-bar i { background: var(--sun); }
+.gs-diff.d3 .gs-bar i { background: var(--ko); }
+.gs-note { margin: 0.2rem 0 0; color: var(--muted); font-size: 0.82rem; line-height: 1.4; }
+.gs-reset { align-self: flex-start; }
+.gs-dialog { width: min(640px, 100%); max-height: calc(100vh - 2rem); overflow-y: auto; }
+.gs-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.8rem; }
+.gs-dialog-head h2 { margin: 0; color: var(--cream); }
+.gs-open { display: inline-flex; flex-direction: column; align-items: center; gap: 0.15rem; line-height: 1.15; }
+.gs-open small { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
+@media (max-width: 420px) { .gs-bar { display: none; } .gs-step { width: 2.1rem; height: 2.1rem; } .gs-value { min-width: 2.6rem; } }
+.gs-duration { background: var(--ink); }
+.gs-duration .gs-value { min-width: 5.6rem; font-size: 1.2rem; }
+.gs-switch { display: flex; gap: 0.7rem; align-items: flex-start; padding: 0.6rem 0.2rem; cursor: pointer; }
+.gs-switch input { width: 1.3rem; height: 1.3rem; margin-top: 0.15rem; accent-color: var(--sun); flex: none; }
+.gs-switch span { display: flex; flex-direction: column; gap: 0.15rem; }
+.gs-switch small { color: var(--muted); font-size: 0.8rem; line-height: 1.35; }
+.gs-switch.off { cursor: default; opacity: 0.7; }
+.gs-comp { border-color: var(--sun); color: var(--sun); }
+.gs-comp.active { background: var(--sun); border-color: var(--sun); color: var(--navy); }
+.gs-tag { font-size: 0.82rem; padding: 0.35rem 0.75rem; }
+.gs-preview { display: flex; flex-direction: column; gap: 0.8rem; max-height: 50vh; overflow-y: auto; padding-right: 0.2rem; }
+.gs-pv-title { color: var(--cream); font-weight: 700; margin-bottom: 0.3rem; }
+.gs-pv-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+.gs-pv-item { display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem 0.5rem; border-radius: 10px; background: var(--surface-2); }
+.gs-pv-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; }
+.gs-pv-q { font-size: 0.92rem; overflow-wrap: anywhere; }
+.gs-pv-a { color: var(--muted); font-size: 0.78rem; }
+.gs-pv-d { flex: none; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--slate-light); }
+.gs-pv-d.d1 { background: var(--ok); } .gs-pv-d.d2 { background: var(--sun); } .gs-pv-d.d3 { background: var(--ko); }
+.gs-pv-swap { flex: none; width: 2.2rem; height: 2.2rem; border: 0; border-radius: 50%; background: var(--ink); color: var(--cream); font-size: 1.1rem; cursor: pointer; }
+.gs-pv-swap:active { transform: rotate(90deg); }
+.gs-pv-swap:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
+.gs-pv-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.gs-preview-btn { align-self: flex-start; }

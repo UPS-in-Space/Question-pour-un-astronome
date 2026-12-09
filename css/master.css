@@ -258,14 +258,20 @@ kbd { font: 700 0.85em var(--font-body); padding: 0.1em 0.45em; border-radius: 6
 .buzz-for { margin-top: 0.6rem; }
 .buzz-for-list { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.4rem; }
 .card-next { opacity: 0.85; border-left: 3px solid var(--slate-light); }
-.card-next[hidden], #round-order[hidden] { display: none; }
+.card-next[hidden], #round-order[hidden], #game-setup[hidden], #wheel-card[hidden], #wheel-spin[hidden] { display: none; }
+#game-setup-fold > summary { list-style: none; cursor: pointer; display: flex; flex-direction: column; gap: 0.2rem; }
+#game-setup-fold > summary::-webkit-details-marker { display: none; }
+.gs-sum { color: var(--cream); font-weight: 700; }
+.gs-sum::after { content: ' ▾'; color: var(--muted); }
+#game-setup-fold[open] .gs-sum::after { content: ' ▴'; }
+#game-setup-panel { margin-top: 0.8rem; }
 .round-order-list { margin: 0.4rem 0 0; padding-left: 1.4rem; display: grid; gap: 0.35rem; }
 .round-order-list li { display: flex; align-items: center; gap: 0.4rem; }
 .round-order-list li span { flex: 1; }
 .btn-tiny.rename, .btn-tiny.buzzfor { background: var(--surface); }
 /* Lecture seule (co-animateur, arbitre) : on suit la partie sans la piloter */
 body.read-only .control-area, body.read-only .score-btns, body.read-only .fd-btn,
-body.read-only #round-order, body.read-only .m-actions .chip-btn[aria-label="Paramètres"] { display: none !important; }
+body.read-only #game-setup, body.read-only #round-order, body.read-only .m-actions .chip-btn[aria-label="Paramètres"] { display: none !important; }
 body.read-only .m-phase::after { content: 'Lecture seule'; margin-left: 0.5rem; padding: 0.1em 0.6em; border-radius: 999px; background: var(--slate); font-size: 0.75rem; }
 .login-asso-logo { display: block; height: 40px; width: auto; margin: -0.4rem auto 0.8rem; opacity: 0.9; }
 
@@ -428,3 +434,8 @@ body.read-only .score-more { display: none !important; }
 .pq-text span { color: var(--muted); font-size: 0.8rem; }
 .pq-acts { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 .pq-acts .btn-tiny { flex: 1; }
+
+/* Roue des événements */
+.card-wheel { display: grid; gap: 0.5rem; }
+.card-wheel .wheel-info { margin: 0; color: var(--slate-light, #aab); font-size: 0.95rem; }
+body.read-only #wheel-spin { display: none !important; }

@@ -124,6 +124,17 @@
                     <button type="button" class="btn btn-secondary" id="rules-next" onclick="sendCmd('rulesStep', null, { delta: 1 })" aria-label="Manche suivante">›</button>
                 </div>
             </div>
+            <div id="game-setup" class="card card-setup" hidden>
+                <details id="game-setup-fold">
+                    <summary><span class="eyebrow">Composer la partie · modifiable jusqu'au lancement</span><span id="game-setup-sum" class="gs-sum"></span></summary>
+                    <div id="game-setup-panel" class="gs-panel"></div>
+                </details>
+            </div>
+            <div id="wheel-card" class="card card-wheel" hidden>
+                <div class="eyebrow">Roue des événements</div>
+                <p id="wheel-info" class="wheel-info"></p>
+                <button id="wheel-spin" type="button" class="btn btn-primary">🎡 Lancer la roue</button>
+            </div>
             <div id="round-order" class="card" hidden>
                 <div class="eyebrow">Ordre des manches · modifiable jusqu'au lancement</div>
                 <ol id="round-order-list" class="round-order-list"></ol>
@@ -293,6 +304,7 @@
         </div>
     </div>
 
+    <script src="js/game-setup.js?v=2026.12.07-2132"></script>
     <script src="js/master.js?v=2026.12.07-2132"></script>
 </body>
 </html>

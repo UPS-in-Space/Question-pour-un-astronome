@@ -77,6 +77,7 @@ function choiceVoteFromSim() {
     if (!sim || !sim.q) return null;
     const q = sim.q;
     if (sim.kind === 'truefalse') return { choices: ['Vrai', 'Faux'], correct: q.answer ? 0 : 1 };
+    if (sim.multi) return null;   // Plusieurs bonnes réponses : pas de vote à un seul choix
     if (sim.type === 'qcm' && (sim.kind === 'qcm' || sim.kind === 'intrus' || sim.kind === 'skyid') && Array.isArray(q.choices)) {
         const order = Array.isArray(sim.choiceOrder) ? sim.choiceOrder : q.choices.map((c, i) => i);
         const list = order.map(i => q.choices[i]).filter(c => c && String(c.text || '').trim());
