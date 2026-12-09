@@ -1,0 +1,11 @@
+Figures habituelles des constellations (champ `figures` de vendor/sky-data.js)
+
+Source : Stellarium, culture du ciel « modern » (Western / IAU)
+https://github.com/Stellarium/stellarium/tree/master/skycultures/modern
+Auteurs : l'équipe et les contributeurs de Stellarium.
+
+Licence des données : Creative Commons Attribution - Partage dans les mêmes conditions 4.0 International (CC BY-SA 4.0)
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Adaptation : les étoiles (numéros Hipparcos) ont été remplacées par leurs positions (catalogue HYG via d3-celestial),
+par outils/sky-data.js. Cette adaptation est diffusée sous la même licence CC BY-SA 4.0.

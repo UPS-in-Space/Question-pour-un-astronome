@@ -108,6 +108,13 @@ document.addEventListener('change', e => {
 });
 
 Object.assign(ACTIONS, {
+    // Tracé habituel ou complet : les traits à retrouver sont recalculés
+    'trace-figure': el => {
+        const q = findQuestion(el.dataset.id).q;
+        q.figure = el.dataset.value === 'full' ? 'full' : 'simple';
+        if (q.con) traceSetConstellation(q, q.con);
+        else { touch(); rerenderCard(q.id); }
+    },
     'sky-now': el => {
         const q = findQuestion(el.dataset.id).q;
         q.site.date = new Date().toISOString().slice(0, 16) + 'Z';
@@ -156,14 +163,21 @@ function skyPickerHtml(q, label) {
             </div></div>`;
 }
 
+// Libellé d'une magnitude limite
+function skyMagLabel(m) {
+    const n = String(m).replace('.', ',');
+    return n + ({ 2: ' (très brillantes seulement)', 3: ' (les plus brillantes)', 4: ' (ciel de ville)', 5: ' (ciel de banlieue)', 6: ' (toutes, ciel noir)' }[m] || '');
+}
+
 function skyShowHtml(q, skip) {
     const B = (path, kind, extra) => bind('question', q.id, path, kind, extra);
     const sh = q.show;
     return `
         <label class="f"><span class="f-label">Étoiles jusqu'à la magnitude</span>
-            <select class="input" ${B('show.mag', 'int')}>
-                ${QF.SKY_MAGS.map(m => `<option value="${m}" ${sh.mag === m ? 'selected' : ''}>${m}${m === 3 ? ' (les plus brillantes)' : m === 6 ? ' (toutes, œil nu)' : ''}</option>`).join('')}
-            </select></label>
+            <select class="input" ${B('show.mag', 'num', 'data-refresh="card"')}>
+                ${QF.SKY_MAGS.map(m => `<option value="${m}" ${sh.mag === m ? 'selected' : ''}>${skyMagLabel(m)}</option>`).join('')}
+            </select>
+            <small class="hint">Plus le nombre est grand, plus on voit d'étoiles faibles (6 = ciel noir à la campagne, 4 = ciel de ville).</small></label>
         <div class="f f-wide"><span class="f-label">Sur la carte</span>
             <div class="sky-show">
                 ${Object.entries(QF.SKY_SHOW).filter(([k]) => !(skip || []).includes(k)).map(([k, l]) => `<label class="check-inline"><input type="checkbox" ${B('show.' + k, 'bool', 'data-refresh="card"')} ${sh[k] ? 'checked' : ''}> ${l}</label>`).join('')}
@@ -219,6 +233,12 @@ function traceBlockHtml(q) {
                 ${cons.filter(c => D.lines[c[0]]).map(c => `<option value="${c[0]}" ${q.con === c[0] ? 'selected' : ''}>${esc(c[1])}</option>`).join('')}
             </select>
             <small class="hint">${n ? `${n} trait${n > 1 ? 's' : ''} à retrouver (en vert sur la carte). Le joueur touche une étoile, puis la suivante.` : 'Les traits sont repris du tracé habituel de la constellation.'}</small></label>
+        <div class="f f-wide"><span class="f-label">Tracé</span>
+            <div class="seg">
+                <button type="button" class="seg-btn ${q.figure !== 'full' ? 'on' : ''}" aria-pressed="${q.figure !== 'full'}" data-act="trace-figure" data-id="${q.id}" data-value="simple">Habituel (comme dans Stellarium)</button>
+                <button type="button" class="seg-btn ${q.figure === 'full' ? 'on' : ''}" aria-pressed="${q.figure === 'full'}" data-act="trace-figure" data-id="${q.id}" data-value="full">Détaillé (plus d'étoiles)</button>
+            </div>
+            <small class="hint">${q.figure === 'full' ? 'Tracé détaillé (proche des cartes Sky & Telescope) : plus d\'étoiles, souvent faibles ; plus long et plus difficile.' : 'La figure que l\'on reconnaît d\'habitude, celle du logiciel Stellarium (pentagone du Cocher, cerf-volant du Bouvier…).'}</small></div>
         <div class="f f-wide"><span class="f-label">Carte <span class="muted">(glisser, molette pour zoomer)</span></span>
             <div class="sky-editor-map"><canvas data-sky-q="${q.id}" data-sky-mode="edit" aria-label="Carte du ciel de l'éditeur"></canvas></div>
             <div class="sky-ed-tools">
@@ -243,32 +263,14 @@ function traceBlockHtml(q) {
 
 // Traits d'une constellation, chaque sommet calé sur l'étoile du catalogue (le téléphone relie les étoiles du catalogue) ;
 // centre et champ qui contiennent toute la figure, magnitude de l'étoile la plus faible
-function traceFigure(id) {
+function traceFigure(id, mode) {
     const D = window.SKY_DATA;
     const c = D && D.cons.find(x => x[0] === id);
-    if (!c || !D.lines[id]) return null;
-    const snap = (ra, dec) => {
-        let best = null, bd = 2;
-        for (let i = 0; i < D.stars.length; i += 3) {
-            const d = QF.skyDistance({ ra, dec }, { ra: D.stars[i], dec: D.stars[i + 1] });
-            if (d < bd) { bd = d; best = [D.stars[i], D.stars[i + 1], D.stars[i + 2]]; }
-        }
-        return best || [ra, dec, 4];
-    };
-    const segs = [], keys = new Set(), pts = [];
-    let faintest = 0;
-    D.lines[id].forEach(flat => {
-        for (let i = 0; i + 3 < flat.length; i += 2) {
-            const a = snap(flat[i], flat[i + 1]), b = snap(flat[i + 2], flat[i + 3]);
-            if (a[0] === b[0] && a[1] === b[1]) continue;
-            const k1 = a.slice(0, 2).join() + '|' + b.slice(0, 2).join(), k2 = b.slice(0, 2).join() + '|' + a.slice(0, 2).join();
-            if (keys.has(k1) || keys.has(k2)) continue;
-            keys.add(k1);
-            segs.push([a[0], a[1], b[0], b[1]]);
-            faintest = Math.max(faintest, a[2], b[2]);
-            pts.push(a, b);
-        }
-    });
+    const fig = c && SkyMap.figure(id, mode);
+    if (!fig) return null;
+    const segs = fig.segs.map(sg => [sg[0], sg[1], sg[3], sg[4]]);
+    const pts = fig.segs.flatMap(sg => [[sg[0], sg[1], sg[2]], [sg[3], sg[4], sg[5]]]);
+    const faintest = Math.max(0, ...pts.map(p => p[2]));
     const R = Math.PI / 180;
     let x = 0, y = 0, z = 0;
     pts.forEach(p => { x += Math.cos(p[1] * R) * Math.cos(p[0] * R); y += Math.cos(p[1] * R) * Math.sin(p[0] * R); z += Math.sin(p[1] * R); });
@@ -279,14 +281,14 @@ function traceFigure(id) {
 
 function traceSetConstellation(q, id) {
     if (!window.SKY_DATA) return;
-    const fig = traceFigure(id);
+    const fig = traceFigure(id, q.figure);
     if (!fig) { q.con = ''; q.conName = ''; q.lines = []; touch(); rerenderCard(q.id); return; }
     q.con = id;
     q.conName = fig.name;
     q.lines = fig.lines;
     q.view.ra = fig.center.ra; q.view.dec = fig.center.dec;
     q.view.fov = fig.fov;
-    q.show.mag = Math.min(6, Math.max(q.show.mag, Math.ceil(fig.faintest)));
+    q.show.mag = Math.min(6, Math.max(q.show.mag, Math.ceil(fig.faintest * 2) / 2));
     if (!q.q.trim()) q.q = `Reliez les étoiles de la constellation : ${fig.name}.`;
     skyEditorViews.set(q.id, { ra: fig.center.ra, dec: fig.center.dec, fov: q.view.fov + 10 });
     touch();
@@ -390,15 +392,15 @@ function tonightQuestions(dateIso, place) {
     }
     // Constellation (parmi les plus connues) la plus haute dans le ciel
     const con = D.cons.filter(c => c[4] === 1 && D.lines[c[0]]).map(c => ({ c, h: obs.toHor(c[2], c[3]) })).filter(x => x.h.alt > 30).sort((a, b) => b.h.alt - a.h.alt)[0];
-    const fig = con && traceFigure(con.c[0]);
+    const fig = con && traceFigure(con.c[0], 'simple');
     if (fig) {
         const q = QF.newQuestion('trace', true);
         q.q = `Reliez les étoiles de la constellation : ${fig.name}.`;
-        q.con = fig.id; q.conName = fig.name; q.lines = fig.lines;
+        q.con = fig.id; q.conName = fig.name; q.lines = fig.lines; q.figure = 'simple';
         const h = obs.toHor(fig.center.ra, fig.center.dec);
         q.site = site({ az: Math.round(h.az), alt: Math.round(h.alt) });
         q.view = { mode: 'fixed', ra: fig.center.ra, dec: fig.center.dec, fov: fig.fov };
-        q.show.mag = Math.min(6, Math.max(5, Math.ceil(fig.faintest)));
+        q.show.mag = Math.min(6, Math.max(5, Math.ceil(fig.faintest * 2) / 2));
         q.difficulty = 3;
         out.push(q);
     }

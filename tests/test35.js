@@ -23,8 +23,8 @@ const mk=async(n,opts)=>{const ctx=await br.newContext(opts||{});const page=awai
 
 const h=await mk('host',{viewport:{width:1280,height:800}});await h.page.goto(B+'/index.html');
 // Format : compositions, roue et QCM multiple gardés à la lecture
-const fmt=await h.page.evaluate(b=>{const q=QuizFormat.normalizeQuiz(JSON.parse(JSON.stringify(eval(b))));return {comp:q.compositions.length,wheel:q.wheel.events.join(),rw:q.rounds[2].wheel,multi:QuizFormat.isMultiChoice(q.rounds[0].questions[0]),single:QuizFormat.isMultiChoice(q.rounds[1].questions[0])};},BUILD);
-check(fmt.comp===1&&fmt.wheel==='rain'&&fmt.rw===true,'format keeps compositions, wheel events and round wheel '+JSON.stringify(fmt));
+const fmt=await h.page.evaluate(b=>{const q=QuizFormat.normalizeQuiz(JSON.parse(JSON.stringify(eval(b))));return {comp:q.compositions.length,wheel:q.wheel.events.map(e=>e.id+':'+e.effect).join(),rw:q.rounds[2].wheel,multi:QuizFormat.isMultiChoice(q.rounds[0].questions[0]),single:QuizFormat.isMultiChoice(q.rounds[1].questions[0])};},BUILD);
+check(fmt.comp===1&&fmt.wheel==='rain:points'&&fmt.rw===true,'format keeps compositions, wheel events and round wheel '+JSON.stringify(fmt));
 check(fmt.multi&&!fmt.single,'multi-answer QCM detected from its choices');
 const sc=await h.page.evaluate(b=>{const q=eval(b).rounds[0].questions[0];const S=p=>QuizFormat.multiChoiceScore(q,p);return [S([0,1]),S([0]),S([0,2]),S([2,3])].map(x=>[+x.ratio.toFixed(2),x.exact]);},BUILD);
 check(JSON.stringify(sc)==='[[1,true],[0.5,false],[0,false],[0,false]]','multi-answer scoring: all, half, one wrong cancels, none '+JSON.stringify(sc));
@@ -108,7 +108,8 @@ const before3=await h.page.evaluate(()=>getTeam('Lyra').score);
 await h.page.evaluate(()=>goToNextQuestion());
 await answer('Oui');
 check(await h.page.evaluate(()=>teamStreak('Lyra')===3),'3 in a row');
-check(await waitFor(()=>h.page.evaluate(()=>!!document.querySelector('.fx-streak'))),'"En feu" animation');
+check(await waitFor(()=>h.page.evaluate(()=>!!document.querySelector('.team-score.on-fire .streak-badge.ignite'))),'flame lights up on the team badge');
+check(await h.page.evaluate(()=>!document.querySelector('.fx-streak, .fx-streak-card')),'no full-screen animation');
 check(await h.page.evaluate(()=>!!document.querySelector('.team-score.on-fire .streak-badge'))&&/3/.test(await h.page.textContent('.streak-badge')),'flame badge on the scoreboard');
 const bonus=await h.page.evaluate(()=>Object.values(gameStats.streak.bonus.Lyra||{}).reduce((a,b)=>a+b,0));
 check(bonus>0&&await h.page.evaluate(b=>getTeam('Lyra').score,0)-before3===await h.page.evaluate(()=>sim.results.Lyra.points)+bonus,'streak bonus added ('+bonus+')');
@@ -124,11 +125,11 @@ const sBefore=await h.page.evaluate(()=>getTeam('Lyra').score);
 check(sBefore>scoreAfterWheel,'score kept');
 
 // ---------- Manche en or
-await h.page.evaluate(()=>{gameStats.wheel.gold=liveRoundId();});
+await h.page.evaluate(()=>{wheelState().mult={tag:liveRoundId(),factor:2,emoji:'✨',label:'Manche en or'};});
 check(await h.page.evaluate(()=>bonusFactor()===2),'golden round doubles the points');
 await h.page.evaluate(()=>{goToNextQuestion();});
 check(await waitFor(()=>h.page.isVisible('#wheel-gold-chip')),'golden round chip shown');
-await h.page.evaluate(()=>{gameStats.wheel.gold=null;renderWheelChip();});
+await h.page.evaluate(()=>{wheelState().mult=null;renderWheelChip();});
 
 // ---------- Roue prévue dans le quiz (manche « Vrai faux »)
 await h.page.evaluate(()=>{applySettings({animAll:0});roundEndScreen();nextCustomRound();});

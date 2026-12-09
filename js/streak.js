@@ -6,8 +6,8 @@
 // - À partir de 3 : l'équipe est « en feu ». Chaque bonne réponse en feu rapporte un bonus (+5 ou +10,
 //   à l'échelle de la manche), enregistré par question dans gameStats.streak.bonus pour pouvoir le reprendre
 //   si la réponse est corrigée.
-// - Écran : grande animation au passage en feu, flamme plus vive quand la série grandit, fumée quand elle
-//   s'éteint ; badge 🔥 n sur le tableau des scores. Téléphone : 🔥 n à côté du score.
+// - Écran : la flamme s'allume sur le badge 🔥 n de l'équipe au passage en feu, flamme plus vive quand la série
+//   grandit, fumée quand elle s'éteint. Téléphone : 🔥 n à côté du score.
 // ---------------------------------------------------------------------------
 'use strict';
 
@@ -70,6 +70,14 @@ gameHooks.after('commitQuestionStats', function () {
     }
 });
 
+// Allumage de la flamme : gardé quelques instants pour survivre à un nouveau dessin du tableau des scores
+const IGNITE_MS = 1400;
+const streakIgnited = {};   // équipe → instant de l'allumage
+function streakIgnite(name) {
+    streakIgnited[name] = Date.now();
+    updateScoreboard();
+}
+
 // Badge 🔥 sur le tableau des scores
 gameHooks.after('updateScoreboard', function () {
     if (!streakOn()) return;
@@ -84,6 +92,18 @@ gameHooks.after('updateScoreboard', function () {
         b.className = 'streak-badge';
         b.title = n + ' bonnes réponses d\'affilée';
         b.innerHTML = '<span class="streak-flame" aria-hidden="true"></span><span class="streak-n">' + n + '</span>';
+        const since = Date.now() - (streakIgnited[t.name] || 0);
+        if (since < IGNITE_MS && (typeof animOn !== 'function' || animOn('animStreak'))) {
+            b.classList.add('ignite');
+            b.style.setProperty('--ign-delay', -since + 'ms');
+            for (let i = 0; i < 5; i++) {
+                const sp = document.createElement('i');
+                sp.className = 'ignite-spark';
+                sp.style.setProperty('--sx', (i - 2) * 6 + 'px');
+                sp.style.setProperty('--sd', (i * 70 - since) + 'ms');
+                b.appendChild(sp);
+            }
+        }
         el.appendChild(b);
     });
 });
@@ -105,36 +125,12 @@ function streakAnimate(events) {
     const fire = events.filter(e => e.kind === 'fire');
     const grow = events.filter(e => e.kind === 'grow');
     const out = events.filter(e => e.kind === 'out');
-    if (typeof Sfx !== 'undefined' && fire.length) { try { Sfx.play('bonus'); } catch (e) { } }
+    if (typeof Sfx !== 'undefined' && fire.length) { try { Sfx.play('pop'); } catch (e) { } }
     if (!(typeof animOn === 'function' ? animOn('animStreak') : true)) return;
-    if (fire.length) streakFireFx(fire);
-    else if (grow.length) grow.forEach(e => streakChipFx(e.team.name, 'flare'));
+    // Passage en feu : la flamme s'allume sur le badge de l'équipe (pas d'animation plein écran)
+    fire.forEach(e => streakIgnite(e.team.name));
+    grow.forEach(e => streakChipFx(e.team.name, 'flare'));
     out.forEach(e => streakChipFx(e.team.name, 'smoke'));
-}
-
-// Passage en feu : voile chaud, colonnes de braises, titre en verre dépoli
-function streakFireFx(list) {
-    const layer = fxLayer();
-    const box = document.createElement('div');
-    box.className = 'fx-streak';
-    const embers = [];
-    for (let i = 0; i < 46; i++) {
-        embers.push(`<i class="fx-ember" style="--x:${(Math.random() * 100).toFixed(1)}vw;--d:${Math.round(Math.random() * 1100)}ms;--s:${(0.5 + Math.random()).toFixed(2)};--dx:${Math.round(Math.random() * 120 - 60)}px;--t:${(1.8 + Math.random() * 1.4).toFixed(2)}s"></i>`);
-    }
-    const who = list.map(e => `<span class="fx-streak-team">${e.team.emoji} ${escapeHtml(e.team.name)}</span>`).join('');
-    const n = Math.max(...list.map(e => e.n));
-    const bonus = list[0].bonus ? `<span class="fx-streak-bonus">Bonus +${list[0].bonus} par bonne réponse</span>` : '';
-    box.innerHTML = `<div class="fx-streak-heat"></div>${embers.join('')}
-        <div class="fx-streak-card">
-            <div class="fx-streak-flame" aria-hidden="true"><span></span><span></span><span></span></div>
-            <div class="fx-streak-title">En feu</div>
-            <div class="fx-streak-who">${who}</div>
-            <div class="fx-streak-sub">${n} bonnes réponses d'affilée</div>
-            ${bonus}
-        </div>`;
-    layer.appendChild(box);
-    setTimeout(() => box.remove(), 3400);
-    list.forEach(e => streakChipFx(e.team.name, 'flare'));
 }
 
 // Petite flamme qui jaillit de l'équipe (série qui grandit) ou fumée (série éteinte)

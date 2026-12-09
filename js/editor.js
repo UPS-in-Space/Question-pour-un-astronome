@@ -60,6 +60,7 @@ function scopeObject(scope, id) {
         case 'theme': { const f = findTheme(id); return f && f.theme; }
         case 'question': { const f = findQuestion(id); return f && f.q; }
         case 'comp': return (state.quiz.compositions || []).find(c => c.id === id) || null;
+        case 'wheel': return (state.quiz.wheel && state.quiz.wheel.events || []).find(e => e.id === id) || null;
     }
     return null;
 }
@@ -482,19 +483,93 @@ function compositionsPanelHtml(quiz) {
         </section>`;
 }
 
-// --- Roue des événements : événements possibles
-function wheelPanelHtml(quiz) {
-    const on = quiz.wheel ? quiz.wheel.events : QF.WHEEL_EVENTS.map(e => e.id);
-    const rounds = quiz.rounds.filter(r => r.wheel);
+// --- Roue des événements du quiz : cases modifiables (absent = roue par défaut, la même pour tous les quiz)
+function wheelOptions(map, value) {
+    return Object.keys(map).map(k => `<option value="${esc(k)}" ${String(value) === String(k) ? 'selected' : ''}>${esc(map[k].label || map[k])}</option>`).join('');
+}
+
+function wheelRowHtml(e, i, n) {
+    const f = QF.WHEEL_EFFECTS[e.effect].fields;
+    const W = (path, kind) => bind('wheel', e.id, path, kind, 'data-refresh="wheel"');
+    const params = [];
+    if (f.includes('target')) params.push(`<label class="f"><span>Qui</span><select class="input" ${W('target', 'text')}>${wheelOptions(QF.WHEEL_TARGETS, e.target)}</select></label>`);
+    if (f.includes('from')) params.push(`<label class="f"><span>Qui donne</span><select class="input" ${W('from', 'text')}>${wheelOptions(QF.WHEEL_ONE, e.from)}</select></label>`);
+    if (f.includes('to')) params.push(`<label class="f"><span>Qui reçoit</span><select class="input" ${W('to', 'text')}>${wheelOptions(QF.WHEEL_ONE, e.to)}</select></label>`);
+    if (f.includes('amount')) {
+        const pct = e.unit === 'pct', tr = e.effect === 'transfer';
+        params.push(`<label class="f wheel-amount"><span>${tr ? 'Combien' : 'Combien (− = perdre)'}</span><input class="input" type="number" step="${pct ? 5 : 5}" min="${tr ? 1 : (pct ? -100 : -1000)}" max="${pct ? 100 : 1000}" value="${valueAttr(e.amount)}" ${W('amount', 'int')}></label>`);
+    }
+    if (f.includes('unit')) params.push(`<label class="f"><span>En</span><select class="input" ${W('unit', 'text')}>${wheelOptions({ pts: 'points', pct: '% du score' }, e.unit)}</select></label>`);
+    if (f.includes('who')) params.push(`<label class="f"><span>Qui</span><select class="input" ${W('who', 'text')}>${wheelOptions(QF.WHEEL_SWAP, e.who)}</select></label>`);
+    if (f.includes('factor')) params.push(`<label class="f"><span>Points</span><select class="input" ${W('factor', 'int')}>${wheelOptions({ 2: '×2', 3: '×3' }, e.factor)}</select></label>`);
+    const auto = QF.wheelEventDesc(Object.assign({}, e, { desc: '' }));
     return `
-        <section class="panel">
+        <div class="wheel-row" data-wheel-row="${e.id}">
+            <input class="input wheel-emoji" ${W('emoji', 'text')} value="${valueAttr(e.emoji)}" maxlength="8" aria-label="Emoji">
+            <input class="input wheel-label" ${W('label', 'text')} value="${valueAttr(e.label)}" maxlength="40" placeholder="Nom de la case" aria-label="Nom de la case">
+            <span class="tools">
+                <button type="button" class="btn btn-ghost btn-xs" data-act="wheel-move" data-id="${e.id}" data-delta="-1" ${i === 0 ? 'disabled' : ''} aria-label="Monter">↑</button>
+                <button type="button" class="btn btn-ghost btn-xs" data-act="wheel-move" data-id="${e.id}" data-delta="1" ${i === n - 1 ? 'disabled' : ''} aria-label="Descendre">↓</button>
+                <button type="button" class="btn btn-ghost btn-xs danger" data-act="wheel-del" data-id="${e.id}">Supprimer</button>
+            </span>
+            <div class="wheel-params">
+                <label class="f wheel-effect"><span>Effet</span><select class="input" ${W('effect', 'text')}>${wheelOptions(QF.WHEEL_EFFECTS, e.effect)}</select></label>
+                ${params.join('')}
+            </div>
+            <label class="f wheel-desc"><span>Texte affiché</span><input class="input" ${W('desc', 'text')} value="${valueAttr(e.desc)}" maxlength="160" placeholder="${valueAttr(auto)}" data-wheel-auto="${e.id}"></label>
+        </div>`;
+}
+
+function wheelPanelHtml(quiz) {
+    const custom = !!(quiz.wheel && Array.isArray(quiz.wheel.events) && quiz.wheel.events.length);
+    const events = QF.wheelEventsOf(quiz);
+    const rounds = quiz.rounds.filter(r => r.wheel);
+    const list = custom
+        ? `<div class="wheel-list">${events.map((e, i) => wheelRowHtml(e, i, events.length)).join('')}</div>
+           <div class="wheel-actions">
+               ${events.length < QF.WHEEL_MAX ? `<button type="button" class="btn btn-secondary btn-sm" data-act="wheel-add">${ICON.plus} Ajouter une case</button>` : ''}
+               <button type="button" class="btn btn-ghost btn-sm" data-act="wheel-reset">Revenir à la roue par défaut</button>
+           </div>`
+        : `<ul class="wheel-default">${events.map(e => `<li><b>${esc(e.emoji)} ${esc(e.label)}</b> <span class="muted">${esc(QF.wheelEventDesc(e))}</span></li>`).join('')}</ul>
+           <button type="button" class="btn btn-secondary btn-sm" data-act="wheel-custom">✏️ Personnaliser la roue de ce quiz</button>`;
+    return `
+        <section class="panel" id="wheel-panel">
             <div class="panel-head"><span class="eyebrow">Entre deux manches</span><h2>🎡 Roue des événements</h2></div>
-            <p class="hint">La roue tourne avant les manches cochées « Roue des événements » (${rounds.length ? rounds.map(r => '« ' + esc(r.title || TYPES[r.type].label) + ' »').join(', ') : 'aucune pour l\'instant'}) ; l'animateur peut aussi la lancer depuis la télécommande entre deux manches. Événements possibles :</p>
-            <div class="opt-grid wheel-events">${QF.WHEEL_EVENTS.map(e => `
-                <label class="f check opt-tile"><input type="checkbox" data-act-change="wheel-event" data-id="${e.id}" ${on.includes(e.id) ? 'checked' : ''}>
-                    <span><b>${e.emoji} ${esc(e.label)}</b><small class="hint">${esc(e.desc)}</small></span></label>`).join('')}
+            <p class="hint">La roue tourne avant les manches cochées « Roue des événements » (${rounds.length ? rounds.map(r => '« ' + esc(r.title || TYPES[r.type].label) + ' »').join(', ') : 'aucune pour l\'instant'}) ; l'animateur peut aussi la lancer depuis la télécommande entre deux manches (si « Roue des événements » est activée dans les Paramètres). ${custom ? `Roue de ce quiz : ${plural(events.length, 'case')} (${QF.WHEEL_MAX} au plus). Les cases impossibles le soir (jokers sans jokers, rattrapage à moins de 3 équipes…) sont retirées toutes seules.` : 'Ce quiz utilise la <b>roue par défaut</b> :'}</p>
+            <div class="wheel-editor">
+                <div class="wheel-side">
+                    <div class="wheel-preview" id="wheel-preview">${QF.wheelSvg(events)}</div>
+                    <button type="button" class="btn btn-ghost btn-sm" data-act="wheel-test">🎡 Faire tourner</button>
+                    <p class="hint wheel-test-out" id="wheel-test-out" aria-live="polite"></p>
+                </div>
+                <div class="wheel-main">${list}</div>
             </div>
         </section>`;
+}
+
+// Après une modification : cases remises en ordre (effet changé = nouveaux réglages), aperçu et textes à jour
+function refreshWheelPanel(el, final) {
+    const w = state.quiz.wheel;
+    if (!w) return;
+    const structural = el && el.tagName === 'SELECT';
+    if (final || structural) {
+        w.events.forEach((e, i) => {
+            const n = QF.normalizeWheelEvent(e);
+            Object.keys(e).forEach(k => delete e[k]);
+            Object.assign(e, n);
+        });
+    }
+    if (structural) {
+        const panel = document.getElementById('wheel-panel');
+        if (panel) panel.outerHTML = wheelPanelHtml(state.quiz);
+        return;
+    }
+    const preview = document.getElementById('wheel-preview');
+    if (preview) preview.innerHTML = QF.wheelSvg(w.events.map(e => QF.normalizeWheelEvent(e)));
+    w.events.forEach(e => {
+        const input = document.querySelector(`[data-wheel-auto="${e.id}"]`);
+        if (input) input.placeholder = QF.wheelEventDesc(Object.assign(QF.normalizeWheelEvent(e), { desc: '' }));
+    });
 }
 
 // Spéciaux prévus dans le quiz (questions bonus ou pariées, manches en duel)
@@ -1187,9 +1262,10 @@ function skyBlockHtml(q) {
             <input class="input" type="number" min="${eye ? 1 : 10}" max="${eye ? 30 : 180}" ${B('view.fov', 'int', 'data-refresh="card"')} value="${v.fov}">
             <small class="hint">${eye ? '1 à 2 = fort grossissement, 5 = jumelles, 15 = chercheur. Activez le catalogue Messier ou NGC pour voir les objets.' : '10 = très serré, 180 = la moitié du ciel.'}</small></label>
         <label class="f"><span class="f-label">Étoiles jusqu'à la magnitude</span>
-            <select class="input" ${B('show.mag', 'int')}>
-                ${QF.SKY_MAGS.map(m => `<option value="${m}" ${sh.mag === m ? 'selected' : ''}>${m}${m === 3 ? ' (les plus brillantes)' : m === 6 ? ' (toutes, œil nu)' : ''}</option>`).join('')}
-            </select></label>
+            <select class="input" ${B('show.mag', 'num', 'data-refresh="card"')}>
+                ${QF.SKY_MAGS.map(m => `<option value="${m}" ${sh.mag === m ? 'selected' : ''}>${skyMagLabel(m)}</option>`).join('')}
+            </select>
+            <small class="hint">Plus le nombre est grand, plus on voit d'étoiles faibles (6 = ciel noir à la campagne, 4 = ciel de ville).</small></label>
         <div class="f f-wide"><span class="f-label">Sur la carte des joueurs</span>
             <div class="sky-show">
                 ${Object.entries(QF.SKY_SHOW).map(([k, l]) => `<label class="check-inline"><input type="checkbox" ${B('show.' + k, 'bool', 'data-refresh="card"')} ${sh[k] ? 'checked' : ''}> ${l}</label>`).join('')}
@@ -1764,6 +1840,58 @@ const ACTIONS = {
         afterChange(el);
     },
 
+    // Roue des événements du quiz
+    'wheel-custom': () => {
+        state.quiz.wheel = { events: QF.defaultWheel() };
+        touch();
+        renderMain();
+    },
+    'wheel-reset': async () => {
+        if (!(await confirmModal({ title: 'Revenir à la roue par défaut ?', text: 'Les cases de ce quiz seront remplacées par la roue par défaut.', ok: 'Revenir', danger: true }))) return;
+        delete state.quiz.wheel;
+        touch();
+        renderMain();
+    },
+    'wheel-add': () => {
+        const w = state.quiz.wheel;
+        if (!w || w.events.length >= QF.WHEEL_MAX) return;
+        w.events.push(QF.normalizeWheelEvent({ id: QF.uid('w'), emoji: '🎲', label: 'Nouvelle case', effect: 'points', target: 'random', amount: 20, unit: 'pts' }));
+        touch();
+        renderMain();
+        const rows = document.querySelectorAll('.wheel-row .wheel-label');
+        if (rows.length) { rows[rows.length - 1].focus(); rows[rows.length - 1].select(); }
+    },
+    'wheel-del': el => {
+        const w = state.quiz.wheel;
+        if (!w) return;
+        if (w.events.length <= 1) { showToast('Gardez au moins une case sur la roue.'); return; }
+        w.events = w.events.filter(e => e.id !== el.dataset.id);
+        touch();
+        renderMain();
+    },
+    'wheel-move': el => {
+        const w = state.quiz.wheel;
+        if (!w) return;
+        const i = w.events.findIndex(e => e.id === el.dataset.id);
+        if (i < 0 || !moveItem(w.events, i, Number(el.dataset.delta))) return;
+        touch();
+        renderMain();
+    },
+    // Aperçu : la roue tourne et s'arrête sur une case (rien n'est appliqué)
+    'wheel-test': () => {
+        const events = QF.wheelEventsOf(state.quiz);
+        const svg = document.querySelector('#wheel-preview .wheel-svg');
+        const out = document.getElementById('wheel-test-out');
+        if (!svg) return;
+        const k = Math.floor(Math.random() * events.length), step = 360 / events.length;
+        const turn = (Number(svg.dataset.turn) || 0) + 1;
+        svg.dataset.turn = turn;
+        svg.style.transition = 'transform 2.6s cubic-bezier(0.12, 0.6, 0.12, 1)';
+        svg.style.transform = `rotate(${turn * 360 * 4 - (k * step + step / 2)}deg)`;
+        if (out) out.textContent = '';
+        setTimeout(() => { if (out) out.textContent = `${events[k].emoji} ${events[k].label} : ${QF.wheelEventDesc(events[k])}`; }, 2650);
+    },
+
     // Compositions de partie
     'comp-add': () => {
         const list = state.quiz.compositions = state.quiz.compositions || [];
@@ -1968,8 +2096,10 @@ function readInput(el) {
 
 function clampToInput(el, v) {
     if (typeof v !== 'number') return v;
-    const min = el.min !== '' ? Number(el.min) : -Infinity;
-    const max = el.max !== '' ? Number(el.max) : Infinity;
+    // Bornes min / max des champs numériques seulement (un <select> n'en a pas : el.min y vaut undefined)
+    const lo = el.getAttribute('min'), hi = el.getAttribute('max');
+    const min = lo != null && lo !== '' && Number.isFinite(Number(lo)) ? Number(lo) : -Infinity;
+    const max = hi != null && hi !== '' && Number.isFinite(Number(hi)) ? Number(hi) : Infinity;
     return Math.min(max, Math.max(min, v));
 }
 
@@ -2010,6 +2140,7 @@ function afterChange(el, final) {
     if (refresh === 'all') return renderAll();
     if (refresh === 'main') { renderSidebar(); return renderMain(); }
     if (refresh === 'scoring') return refreshScoringPlan();
+    if (refresh === 'wheel') return refreshWheelPanel(el, final);
     if (refresh === 'side') renderSidebar();
     if (scope === 'question') {
         if (refresh === 'card' && (final || el.tagName === 'BUTTON' || el.tagName === 'SELECT')) rerenderCard(id);
@@ -2046,17 +2177,6 @@ document.addEventListener('input', e => {
 
 document.addEventListener('change', e => {
     const el = e.target;
-    // Roue des événements : cases des événements possibles (toutes cochées = réglage par défaut)
-    if (el.dataset && el.dataset.actChange === 'wheel-event') {
-        const all = QF.WHEEL_EVENTS.map(x => x.id);
-        const on = new Set(state.quiz.wheel ? state.quiz.wheel.events : all);
-        if (el.checked) on.add(el.dataset.id); else on.delete(el.dataset.id);
-        if (!on.size) { el.checked = true; on.add(el.dataset.id); showToast('Gardez au moins un événement sur la roue.'); }
-        if (all.every(id => on.has(id))) delete state.quiz.wheel;
-        else state.quiz.wheel = { events: all.filter(id => on.has(id)) };
-        touch();
-        return;
-    }
     if (!el.dataset || !el.dataset.path || !el.dataset.scope || el.dataset.act) return;
     applyInput(el, true);
     // On réaffiche la valeur bornée / normalisée

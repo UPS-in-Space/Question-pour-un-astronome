@@ -28,6 +28,62 @@ const SkyMap = (() => {
         return loading;
     }
 
+    // -----------------------------------------------------------------------
+    // FIGURES DES CONSTELLATIONS
+    // 'simple' : figure habituelle (Stellarium « modern » : pentagone du Cocher, cerf-volant du Bouvier…) ;
+    // 'full' : tracé détaillé de d3-celestial (proche de Sky & Telescope, avec beaucoup d'étoiles faibles).
+    // figure(id, mode) → { segs: [[ra1, dec1, mag1, ra2, dec2, mag2]], stars: n }, sommets calés sur les étoiles du catalogue
+    // -----------------------------------------------------------------------
+    const figureCache = new Map();
+    let starVecs = null;
+    function snapStar(D, ra, dec) {
+        if (!starVecs) {
+            starVecs = new Float64Array(D.stars.length);
+            for (let i = 0; i < D.stars.length; i += 3) {
+                const r = D.stars[i] * RAD, d = D.stars[i + 1] * RAD;
+                starVecs[i] = Math.cos(d) * Math.cos(r); starVecs[i + 1] = Math.cos(d) * Math.sin(r); starVecs[i + 2] = Math.sin(d);
+            }
+        }
+        const r = ra * RAD, d = dec * RAD;
+        const x = Math.cos(d) * Math.cos(r), y = Math.cos(d) * Math.sin(r), z = Math.sin(d);
+        let best = -1, bd = Math.cos(2 * RAD);   // à moins de 2°
+        for (let i = 0; i < starVecs.length; i += 3) {
+            const c = x * starVecs[i] + y * starVecs[i + 1] + z * starVecs[i + 2];
+            if (c > bd) { bd = c; best = i; }
+        }
+        return best < 0 ? [ra, dec, 4.5] : [D.stars[best], D.stars[best + 1], D.stars[best + 2]];
+    }
+    function figure(id, mode) {
+        const D = window.SKY_DATA;
+        const full = mode === 'full';
+        const src = D && (full ? D.lines && D.lines[id] : (D.figures && D.figures[id]) || (D.lines && D.lines[id]));
+        if (!src) return null;
+        const key = id + '|' + (full ? 'full' : 'simple');
+        if (figureCache.has(key)) return figureCache.get(key);
+        const nodes = new Map(), adj = new Map();
+        const kOf = p => p[0] + ',' + p[1];
+        src.forEach(flat => {
+            let prev = null;
+            for (let i = 0; i + 1 < flat.length; i += 2) {
+                const p = snapStar(D, flat[i], flat[i + 1]), k = kOf(p);
+                if (!nodes.has(k)) { nodes.set(k, p); adj.set(k, new Set()); }
+                if (prev && prev !== k) { adj.get(prev).add(k); adj.get(k).add(prev); }
+                prev = k;
+            }
+        });
+        const segs = [], seen = new Set();
+        adj.forEach((set, a) => set.forEach(b => {
+            const k = a < b ? a + '|' + b : b + '|' + a;
+            if (seen.has(k)) return;
+            seen.add(k);
+            const pa = nodes.get(a), pb = nodes.get(b);
+            segs.push([pa[0], pa[1], pa[2], pb[0], pb[1], pb[2]]);
+        }));
+        const out = { segs, stars: nodes.size };
+        figureCache.set(key, out);
+        return out;
+    }
+
     // Distance angulaire entre deux positions, en degrés
     function distance(a, b) {
         const c = Math.sin(a.dec * RAD) * Math.sin(b.dec * RAD) + Math.cos(a.dec * RAD) * Math.cos(b.dec * RAD) * Math.cos((a.ra - b.ra) * RAD);
@@ -248,10 +304,9 @@ const SkyMap = (() => {
             if (show.lines) {
                 ctx.strokeStyle = 'rgba(130, 155, 255, 0.5)';
                 ctx.lineWidth = 1.1 * u;
-                Object.values(D.lines).forEach(polys => polys.forEach(flat => {
-                    const pts = [];
-                    for (let i = 0; i < flat.length; i += 2) pts.push(proj(flat[i], flat[i + 1]));
-                    line(pts); ctx.stroke();
+                // Figures habituelles (voir figure())
+                Object.keys(D.figures || D.lines).forEach(id => figure(id).segs.forEach(sg => {
+                    line([proj(sg[0], sg[1]), proj(sg[3], sg[4])]); ctx.stroke();
                 }));
             }
 
@@ -292,7 +347,7 @@ const SkyMap = (() => {
             }
 
             // Étoiles : plus brillantes = plus grosses ; les plus faibles n'apparaissent qu'en zoomant
-            const magLimit = Math.min(show.mag, view.fov > 140 ? 4.6 : view.fov > 70 ? 5.4 : 6.1);
+            const magLimit = Number(show.mag) || 5;   // Magnitude choisie par l'auteur, quel que soit le champ
             lastMagLimit = magLimit;
             const s = D.stars;
             ctx.fillStyle = '#f4f1ff';
@@ -581,5 +636,5 @@ const SkyMap = (() => {
         };
     }
 
-    return { load, create, distance, search, formatPos, DEFAULT_SHOW };
+    return { load, create, distance, search, formatPos, figure, DEFAULT_SHOW };
 })();

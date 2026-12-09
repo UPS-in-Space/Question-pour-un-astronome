@@ -5,29 +5,44 @@
 //   qualifications, fin d'« À la carte », présentation du jeu décisif.
 // - Prévue dans le quiz (éditeur › manche › « Roue des événements ») : la présentation de la manche propose
 //   « Lancer la roue » avant « Commencer la manche ».
-// - Événements : QuizFormat.WHEEL_EVENTS, limités par quiz.wheel.events (éditeur › Roue des événements).
-// - État (gardé avec la partie) : gameStats.wheel = { gold: manche aux points doublés, done: { manche: 1 }, last }.
+// - Cases : la roue du quiz (éditeur › Roue des événements), sinon la roue par défaut (QuizFormat.defaultWheel).
+//   Effets : points, transfert, échange de scores, points multipliés, mort subite, rattrapage, jokers, rien.
+// - État (gardé avec la partie) : gameStats.wheel = { mult: { tag, factor, emoji, label }, pending: [{ tag, effect, applied }],
+//   done: { manche: 1 }, last }.
 // ---------------------------------------------------------------------------
 'use strict';
 
 let wheelSpinning = false;
 
 function wheelState() {
-    if (!gameStats.wheel) gameStats.wheel = { gold: null, done: {}, last: null };
-    return gameStats.wheel;
+    if (!gameStats.wheel) gameStats.wheel = { mult: null, pending: [], done: {}, last: null };
+    const st = gameStats.wheel;
+    if (!st.done) st.done = {};
+    if (!Array.isArray(st.pending)) st.pending = [];
+    if (st.gold && !st.mult) { st.mult = { tag: st.gold, factor: 2, emoji: '✨', label: 'Manche en or' }; }
+    delete st.gold;
+    return st;
 }
 function wheelOn() { return !!readSettings().wheel && !practiceMode; }
 function wheelJokersOn() { return typeof JOKERS === 'object' && Object.values(JOKERS).some(j => Number(readSettings()[j.setting]) > 0); }
+function wheelSpecialOn(kind) { return typeof specialOn !== 'function' || specialOn(kind); }
 
-// Événements possibles (réglage du quiz, jokers seulement s'ils sont en jeu)
+// Cases de la roue pour cette partie : celles qui ne peuvent rien faire ici sont retirées
 function wheelEvents() {
-    const all = QuizFormat.WHEEL_EVENTS;
-    const pick = customGame && customGame.quiz.wheel && Array.isArray(customGame.quiz.wheel.events) ? customGame.quiz.wheel.events : null;
-    const list = all.filter(e => (!pick || pick.includes(e.id)) && (e.id !== 'jokers' || wheelJokersOn()));
-    return list.length ? list : all.filter(e => e.id === 'calm');
+    const QF = QuizFormat;
+    const all = QF.wheelEventsOf(customGame ? customGame.quiz : null);
+    const n = teams.length;
+    const list = all.filter(e => {
+        if (e.effect === 'jokers') return wheelJokersOn();
+        if (e.effect === 'sudden') return n >= 2 && wheelSpecialOn('sudden');
+        if (e.effect === 'catchup') return n >= 3 && wheelSpecialOn('catchup');
+        if (e.effect === 'swap' || e.effect === 'transfer') return n >= 2;
+        return true;
+    });
+    return list.length ? list : [QF.normalizeWheelEvent({ id: 'calm', emoji: '🌙', label: 'Nuit calme', effect: 'none' })];
 }
 
-// Manche qui suit l'écran actuel (celle que « Manche en or » doublera), ou null si on n'est pas entre deux manches
+// Manche qui suit l'écran actuel (celle que les effets « à la manche suivante » visent), ou null hors des intermèdes
 function upcomingRoundTag() {
     const act = pendingTransition && pendingTransition.action;
     if (customGame) {
@@ -45,76 +60,138 @@ function upcomingRoundTag() {
 }
 function canSpinWheel() { return wheelOn() && !wheelSpinning && !!upcomingRoundTag() && teams.length > 0; }
 
-// Télécommande : { can, spinning, gold }
+// Multiplicateur en cours (manche tirée par la roue)
+function wheelLiveMult() {
+    const st = gameStats.wheel;
+    const m = st && (st.mult || (st.gold ? { tag: st.gold, factor: 2, emoji: '✨', label: 'Manche en or' } : null));
+    return m && typeof liveRoundId === 'function' && liveRoundId() === m.tag && currentPhase !== 'tiebreak' ? m : null;
+}
+
+// Télécommande : { can, spinning, multLive }
 function wheelModel() {
     if (!readSettings().wheel) return null;
     const st = wheelState();
-    return { can: canSpinWheel(), spinning: wheelSpinning, gold: st.gold, goldLive: !!st.gold && liveRoundId() === st.gold, last: st.last };
+    const m = wheelLiveMult();
+    return { can: canSpinWheel(), spinning: wheelSpinning, goldLive: !!m, multLive: m ? `${m.emoji} ${m.label} : points ×${m.factor}` : '', last: st.last };
 }
 
-// « Manche en or » : points doublés pendant la manche tirée
+// Points multipliés pendant la manche tirée
 (function () {
     const base = window.bonusFactor;
     window.bonusFactor = function () {
         const f = base.apply(this, arguments);
-        const g = gameStats.wheel && gameStats.wheel.gold;
-        return g && typeof liveRoundId === 'function' && liveRoundId() === g && currentPhase !== 'tiebreak' ? f * 2 : f;
+        const m = wheelLiveMult();
+        return m ? f * m.factor : f;
     };
 })();
+
+// Mort subite / rattrapage tirés pour la manche suivante : lancés au début de cette manche
+function applyPendingWheel() {
+    const st = gameStats.wheel;
+    if (!st || !Array.isArray(st.pending) || !st.pending.length) return;
+    const live = typeof liveRoundId === 'function' ? liveRoundId() : null;
+    if (!live) return;
+    st.pending.forEach(p => {
+        if (p.applied || p.tag !== live) return;
+        p.applied = true;
+        if (p.effect === 'sudden' && typeof setLiveSudden === 'function') setLiveSudden(true, 'round');
+        if (p.effect === 'catchup' && typeof setLiveCatchup === 'function') setLiveCatchup(true, 'round');
+    });
+}
 
 // ---------------------------------------------------------------------------
 // TIRAGE
 // ---------------------------------------------------------------------------
 function rankedTeams() { return [...teams].sort((a, b) => b.score - a.score); }
+const pickOne = list => list[Math.floor(Math.random() * list.length)];
 
-// Applique l'événement : renvoie les lignes à afficher sous le résultat
-function applyWheelEvent(ev, tag) {
+// Équipes visées par une case « points »
+function wheelTargets(target) {
+    const sorted = rankedTeams(), n = sorted.length;
+    if (!n) return [];
+    const top = sorted[0].score, bottom = sorted[n - 1].score;
+    const flat = top === bottom;
+    switch (target) {
+        case 'all': return sorted;
+        case 'random': return [pickOne(sorted)];
+        case 'leader': return flat && n > 1 ? [] : sorted.filter(t => t.score === top);
+        case 'last': return flat && n > 1 ? [] : sorted.filter(t => t.score === bottom);
+        case 'notLeader': return flat ? [] : sorted.filter(t => t.score !== top);
+        case 'topHalf': return flat || n < 2 ? [] : sorted.slice(0, Math.ceil(n / 2));
+        case 'bottomHalf': return flat || n < 2 ? [] : sorted.slice(Math.floor(n / 2));
+    }
+    return [];
+}
+// Une seule équipe (transfert) : en cas d'égalité, tirée au sort parmi les ex æquo
+function wheelOne(who, except) {
+    const sorted = rankedTeams().filter(t => t !== except);
+    if (!sorted.length) return null;
+    if (who === 'random') return pickOne(sorted);
+    const s = who === 'leader' ? sorted[0].score : sorted[sorted.length - 1].score;
+    return pickOne(sorted.filter(t => t.score === s));
+}
+
+// Applique la case tirée : renvoie les lignes à afficher sous le résultat
+function applyWheelEvent(ev, tag, planned) {
     const st = wheelState();
-    const pts = n => typeof gameFixedPoints === 'function' ? gameFixedPoints(n) : n;
+    const fixed = n => Math.sign(n) * (typeof gameFixedPoints === 'function' ? gameFixedPoints(Math.abs(n)) : Math.abs(n));
     const name = t => `${t.emoji} ${escapeHtml(t.name)}`;
-    const sorted = rankedTeams();
-    const first = sorted[0], last = sorted[sorted.length - 1];
     const lines = [];
     const give = (t, n) => {
         const got = addPoints(t.name, n);
         if (got) lines.push(`${name(t)} <strong>${got > 0 ? '+' : '−'}${Math.abs(got)}</strong>`);
         return got;
     };
-    switch (ev.id) {
-        case 'gold':
-            st.gold = tag;
-            lines.push('Points doublés pendant ' + escapeHtml(wheelRoundLabel(tag)));
-            break;
-        case 'rain': teams.forEach(t => give(t, pts(10))); break;
-        case 'boost':
-            if (teams.length > 1 && first.score !== last.score) sorted.filter(t => t.score === last.score).forEach(t => give(t, pts(20)));
-            else lines.push('Toutes les équipes sont à égalité : personne n\'en profite.');
-            break;
-        case 'tax': {
-            const lead = sorted.filter(t => t.score === first.score);
-            if (teams.length < 2 || first.score === last.score || lead.length > 1) { lines.push('Pas de leader unique : la taxe est annulée.'); break; }
-            const n = Math.round(first.score * 0.1);
-            if (!n) { lines.push('Rien à taxer pour l\'instant.'); break; }
-            const taken = -give(first, -n);
-            const tails = sorted.filter(t => t.score === last.score && t !== first);
-            const share = Math.floor(taken / tails.length);
-            tails.forEach((t, i) => give(t, share + (i === 0 ? taken - share * tails.length : 0)));
+    const amountFor = (t, e) => e.unit === 'pct' ? Math.sign(e.amount) * Math.round(t.score * Math.abs(e.amount) / 100) : fixed(e.amount);
+    switch (ev.effect) {
+        case 'points': {
+            const list = wheelTargets(ev.target);
+            if (!list.length) { lines.push('Toutes les équipes sont à égalité : personne n\'est visé.'); break; }
+            list.forEach(t => give(t, amountFor(t, ev)));
+            if (!lines.length) lines.push('Rien à prendre pour l\'instant.');
             break;
         }
-        case 'lucky': {
-            const t = teams[Math.floor(Math.random() * teams.length)];
-            give(t, pts(30));
+        case 'transfer': {
+            const sorted = rankedTeams();
+            if (sorted.length > 1 && sorted[0].score === sorted[sorted.length - 1].score && ev.from !== 'random' && ev.to !== 'random') { lines.push('Toutes les équipes sont à égalité : le transfert est annulé.'); break; }
+            const from = wheelOne(ev.from);
+            const to = from && wheelOne(ev.to, from);
+            if (!from || !to) { lines.push('Pas assez d\'équipes.'); break; }
+            const n = Math.abs(amountFor(from, ev));
+            const taken = n ? -give(from, -n) : 0;
+            if (!taken) { lines.push(`${name(from)} n'a rien à donner.`); break; }
+            give(to, taken);
             break;
         }
-        case 'hole': {
-            const lead = sorted.filter(t => t.score === first.score && t.score > 0);
-            if (!lead.length || (teams.length > 1 && first.score === last.score)) { lines.push('Personne en tête : le trou noir passe son chemin.'); break; }
-            lead.forEach(t => give(t, -pts(20)));
+        case 'swap': {
+            const sorted = rankedTeams();
+            let a, b;
+            if (ev.who === 'random') { a = pickOne(sorted); b = pickOne(sorted.filter(t => t !== a)); }
+            else if (ev.who === 'firstSecond') { a = sorted[0]; b = sorted[1]; }
+            else { a = sorted[0]; b = sorted[sorted.length - 1]; }
+            if (!a || !b || a === b) { lines.push('Pas assez d\'équipes.'); break; }
+            if (a.score === b.score) { lines.push(`${name(a)} et ${name(b)} sont à égalité : rien ne change.`); break; }
+            const sa = a.score, sb = b.score;
+            addPoints(a.name, sb - sa);
+            addPoints(b.name, sa - sb);
+            lines.push(`${name(a)} <strong>${sb}</strong> ⇄ ${name(b)} <strong>${sa}</strong>`);
             break;
         }
+        case 'multiplier':
+            st.mult = { tag, factor: ev.factor || 2, emoji: ev.emoji, label: ev.label };
+            lines.push(`Points ×${ev.factor || 2} pendant ` + escapeHtml(wheelRoundLabel(tag)));
+            break;
+        case 'sudden':
+        case 'catchup':
+            st.pending = st.pending.filter(p => !(p.tag === tag && p.effect === ev.effect));
+            st.pending.push({ tag, effect: ev.effect, applied: false });
+            lines.push((ev.effect === 'sudden' ? '💀 Mort subite' : '🛟 Rattrapage') + ' pendant ' + escapeHtml(wheelRoundLabel(tag)));
+            // Roue lancée sur la présentation de la manche : elle s'applique tout de suite
+            // (roue prévue : la présentation est réaffichée juste après, elle s'appliquera là)
+            if (!planned && liveRoundId() === tag && currentScreen !== 'rules') applyPendingWheel();
+            break;
         case 'jokers':
             teams.forEach(t => { t.jokersUsed = freshJokers(); });
-            if (typeof broadcastJokers === 'function') { try { broadcastJokers(); } catch (e) { } }
             if (typeof connections === 'object') Object.keys(connections).forEach(n => { try { sendStateTo(n); } catch (e) { } });
             lines.push('Tous les jokers sont à nouveau disponibles.');
             break;
@@ -130,6 +207,13 @@ function wheelRoundLabel(tag) {
         return r ? (r.title ? '« ' + r.title + ' »' : 'la manche ' + (Number(tag.slice(1)) + 1)) : 'la prochaine manche';
     }
     return { p1: 'les qualifications', p2: '« À la carte »', p3: 'le jeu décisif' }[tag] || 'la prochaine manche';
+}
+
+// Ton du résultat : bonne nouvelle pour tout le monde, coup dur, ou rien
+function wheelMood(ev) {
+    if (ev.effect === 'none') return 'calm';
+    if (ev.effect === 'multiplier' || ev.effect === 'jokers' || (ev.effect === 'points' && ev.amount > 0 && ev.target === 'all')) return 'good';
+    return 'hard';
 }
 
 // Lance la roue (télécommande, touche R, ou roue prévue dans le quiz)
@@ -148,11 +232,11 @@ function spinWheel() {
     broadcastToTeams({ type: 'note', text: '🎡 La roue des événements tourne…' });
     renderWheelOverlay(events, pickIndex, () => {
         const st = wheelState();
-        const lines = applyWheelEvent(ev, tag);
+        const lines = applyWheelEvent(ev, tag, planned);
         st.last = ev.id;
         if (planned) st.done[tag] = 1;
         showWheelResult(ev, lines);
-        broadcastToTeams({ type: 'note', text: `${ev.emoji} ${ev.label} : ${ev.desc}` });
+        broadcastToTeams({ type: 'note', text: `${ev.emoji} ${ev.label} : ${QuizFormat.wheelEventDesc(ev)}` });
         if (typeof notifyPhonesScores === 'function') notifyPhonesScores();
         saveGameState();
     }, () => {
@@ -169,23 +253,8 @@ function spinWheel() {
 // ---------------------------------------------------------------------------
 // AFFICHAGE
 // ---------------------------------------------------------------------------
-const WHEEL_COLORS = ['#3b2a7a', '#1f4e8c', '#1b6b6b', '#7a2a5c', '#5a3a8c', '#22507a', '#6b4a1b', '#2d6b3b'];
-
-function wheelSvg(events) {
-    const n = events.length, R = 100, step = 360 / n;
-    const pt = a => { const r = (a - 90) * Math.PI / 180; return [(R * Math.cos(r)).toFixed(2), (R * Math.sin(r)).toFixed(2)]; };
-    const parts = events.map((e, i) => {
-        const a0 = i * step, a1 = (i + 1) * step, [x0, y0] = pt(a0), [x1, y1] = pt(a1);
-        const mid = a0 + step / 2;
-        const d = n === 1 ? `M0,-${R} A${R},${R} 0 1 1 -0.01,-${R} Z` : `M0,0 L${x0},${y0} A${R},${R} 0 ${step > 180 ? 1 : 0} 1 ${x1},${y1} Z`;
-        return `<path d="${d}" fill="${WHEEL_COLORS[i % WHEEL_COLORS.length]}" stroke="rgba(255,255,255,0.25)" stroke-width="0.8"/>
-            <g transform="rotate(${mid})"><text x="0" y="-82" text-anchor="middle" dominant-baseline="middle" font-size="${n > 6 ? 14 : 18}">${e.emoji}</text>
-            <text transform="translate(0,-44) rotate(-90)" text-anchor="middle" dominant-baseline="middle" font-size="${Math.min(7.5, 100 / Math.max(1, e.label.length)).toFixed(2)}" fill="#fff" font-weight="700">${escapeHtml(e.label)}</text></g>`;
-    }).join('');
-    return `<svg viewBox="-104 -104 208 208" class="wheel-svg" aria-hidden="true">
-        <circle r="103" fill="none" stroke="rgba(255,222,140,0.6)" stroke-width="3"/>${parts}
-        <circle r="14" fill="#fff3c4" stroke="#c9a24a" stroke-width="2"/></svg>`;
-}
+// Dessin de la roue : QuizFormat.wheelSvg (le même dans l'éditeur)
+function wheelSvg(events) { return QuizFormat.wheelSvg(events); }
 
 function renderWheelOverlay(events, pickIndex, onResult, onClose) {
     document.getElementById('wheel-overlay')?.remove();
@@ -235,38 +304,47 @@ function showWheelResult(ev, lines) {
     if (!box) return;
     box.classList.add('done');
     const res = box.querySelector('.wheel-result');
-    res.innerHTML = `<div class="wheel-res-emoji">${ev.emoji}</div>
+    res.innerHTML = `<div class="wheel-res-emoji">${escapeHtml(ev.emoji)}</div>
         <div class="wheel-res-label">${escapeHtml(ev.label)}</div>
-        <div class="wheel-res-desc">${escapeHtml(ev.desc)}</div>
+        <div class="wheel-res-desc">${escapeHtml(QuizFormat.wheelEventDesc(ev))}</div>
         ${lines.length ? `<div class="wheel-res-lines">${lines.map(l => `<span>${l}</span>`).join('')}</div>` : ''}`;
     res.hidden = false;
-    if (typeof Sfx !== 'undefined') { try { Sfx.play(ev.id === 'hole' || ev.id === 'tax' ? 'wrong' : ev.id === 'calm' ? 'pop' : 'fanfare'); } catch (e) { } }
-    if (ev.id !== 'calm' && ev.id !== 'hole' && typeof confetti === 'function' && (typeof animOn !== 'function' || animOn('animAll'))) {
+    const mood = wheelMood(ev);
+    box.dataset.mood = mood;
+    if (typeof Sfx !== 'undefined') { try { Sfx.play(mood === 'hard' ? 'bonus' : mood === 'calm' ? 'pop' : 'fanfare'); } catch (e) { } }
+    if (mood === 'good' && typeof confetti === 'function' && (typeof animOn !== 'function' || animOn('animAll'))) {
         try { confetti({ particleCount: 90, spread: 80, origin: { y: 0.55 }, zIndex: 400 }); } catch (e) { }
     }
 }
 
 // Pastille « ✨ Manche en or » pendant la manche doublée
 function renderWheelChip() {
-    const st = gameStats.wheel;
-    const on = !!(st && st.gold && liveRoundId() === st.gold && readSettings().wheel);
+    const m = readSettings().wheel ? wheelLiveMult() : null;
     let chip = document.getElementById('wheel-gold-chip');
-    if (!on) { if (chip) chip.remove(); return; }
+    if (!m) { if (chip) chip.remove(); return; }
     if (!chip) {
         chip = document.createElement('div');
         chip.id = 'wheel-gold-chip';
         chip.className = 'wheel-gold-chip';
-        chip.textContent = '✨ Manche en or · points ×2';
         document.body.appendChild(chip);
     }
+    chip.textContent = `${m.emoji} ${m.label} · points ×${m.factor}`;
 }
-gameHooks.after('renderView', renderWheelChip);
+gameHooks.after('renderView', function () {
+    renderWheelChip();
+    if (currentScreen !== 'c_intro') applyPendingWheel();
+});
 
 // ---------------------------------------------------------------------------
 // ROUE PRÉVUE DANS LE QUIZ : « Lancer la roue » avant « Commencer la manche »
 // ---------------------------------------------------------------------------
 gameHooks.after('startCustomRound', function (index) {
-    if (!customGame || currentScreen !== 'c_intro' || !wheelOn()) return;
+    if (!customGame || currentScreen !== 'c_intro') return;
+    // Mort subite / rattrapage tirés pour cette manche (les spéciaux viennent d'être remis à zéro)
+    const st = gameStats.wheel;
+    if (st && Array.isArray(st.pending)) st.pending.forEach(p => { if (p.tag === 'c' + customGame.roundIndex) p.applied = false; });
+    applyPendingWheel();
+    if (!wheelOn()) return;
     const r = customGame.quiz.rounds[customGame.roundIndex];
     const tag = 'c' + customGame.roundIndex;
     if (!r || !r.wheel || wheelState().done[tag]) return;

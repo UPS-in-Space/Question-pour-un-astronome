@@ -142,7 +142,7 @@
     const SKY_SHOW = { lines: 'Tracés des constellations', conNames: 'Noms des constellations', starNames: 'Noms des étoiles', grid: 'Quadrillage', milkyway: 'Voie lactée', messier: 'Catalogue Messier', ngc: 'Catalogue NGC / IC', planets: 'Planètes, Lune et Soleil (date choisie)' };
     // Astres du Système solaire qu'on peut choisir comme objet (positions calculées à la date : js/sky-astro.js)
     const SKY_BODIES = { sun: 'Soleil', moon: 'Lune', mercury: 'Mercure', venus: 'Vénus', mars: 'Mars', jupiter: 'Jupiter', saturn: 'Saturne', uranus: 'Uranus', neptune: 'Neptune' };
-    const SKY_MAGS = [3, 4, 5, 6];
+    const SKY_MAGS = [2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6];   // Étoiles affichées jusqu'à cette magnitude (le catalogue va jusqu'à 6)
     // « Où est-ce ? » : cartes intégrées (js/geo-maps.js) ou carte importée dans le quiz
     const GEO_MAP_KEYS = ['lune', 'mars', 'terre', 'systeme-solaire', 'custom'];
     const REVEAL_MODES = { blur: 'Flou', zoom: 'Zoom' };
@@ -163,17 +163,122 @@
     const DIFFICULTY_LABELS = { 1: 'Facile', 2: 'Moyenne', 3: 'Difficile' };
 
     // Roue des événements, lancée entre deux manches (prévue dans une manche de l'éditeur, ou depuis la télécommande).
-    // `quiz.wheel.events` : événements possibles (absent = tous) ; `round.wheel` : la roue tourne avant cette manche.
-    const WHEEL_EVENTS = [
-        { id: 'gold', emoji: '✨', label: 'Manche en or', desc: 'Tous les points de la prochaine manche sont doublés.' },
-        { id: 'rain', emoji: '☄️', label: 'Pluie de météorites', desc: 'Chaque équipe gagne 10 points.' },
-        { id: 'boost', emoji: '🚀', label: 'Coup de pouce', desc: "L'équipe dernière gagne 20 points." },
-        { id: 'tax', emoji: '🪐', label: 'Taxe cosmique', desc: "L'équipe en tête donne 10 % de ses points à l'équipe dernière." },
-        { id: 'lucky', emoji: '🌠', label: 'Étoile filante', desc: 'Une équipe tirée au sort gagne 30 points.' },
-        { id: 'hole', emoji: '🕳️', label: 'Trou noir', desc: "L'équipe en tête perd 20 points." },
-        { id: 'jokers', emoji: '🃏', label: 'Jokers rechargés', desc: 'Chaque équipe récupère les jokers déjà utilisés.' },
-        { id: 'calm', emoji: '🌙', label: 'Nuit calme', desc: 'Rien ne se passe… cette fois !' }
+    // `quiz.wheel.events` : les cases de la roue du quiz (absent = roue par défaut) ; `round.wheel` : la roue tourne avant cette manche.
+    // Une case : { id, emoji, label, desc, effect, ...paramètres de l'effet } ; `desc` vide = description automatique.
+    const WHEEL_TARGETS = {
+        all: 'toutes les équipes', leader: "l'équipe en tête", last: "l'équipe dernière", random: 'une équipe au hasard',
+        notLeader: "toutes sauf l'équipe en tête", topHalf: 'la première moitié du classement', bottomHalf: 'la seconde moitié du classement'
+    };
+    const WHEEL_ONE = { leader: "l'équipe en tête", last: "l'équipe dernière", random: 'une équipe au hasard' };
+    const WHEEL_EFFECTS = {
+        points: { label: 'Gagner / perdre des points', fields: ['target', 'amount', 'unit'] },
+        transfer: { label: 'Prendre des points à une équipe pour les donner', fields: ['from', 'to', 'amount', 'unit'] },
+        swap: { label: 'Échanger les scores', fields: ['who'] },
+        multiplier: { label: 'Points multipliés à la manche suivante', fields: ['factor'] },
+        sudden: { label: 'Mort subite à la manche suivante', fields: [] },
+        catchup: { label: 'Rattrapage à la manche suivante', fields: [] },
+        jokers: { label: 'Jokers rechargés', fields: [] },
+        none: { label: 'Rien ne se passe', fields: [] }
+    };
+    const WHEEL_SWAP = { leaderLast: "l'équipe en tête et l'équipe dernière", random: 'deux équipes au hasard', firstSecond: 'la 1re et la 2e équipe' };
+    // Roue par défaut : des événements qui bousculent vraiment le classement
+    const WHEEL_DEFAULT = [
+        { id: 'gold', emoji: '✨', label: 'Manche en or', effect: 'multiplier', factor: 2 },
+        { id: 'supernova', emoji: '💥', label: 'Supernova', effect: 'multiplier', factor: 3 },
+        { id: 'hole', emoji: '🕳️', label: 'Trou noir', effect: 'points', target: 'leader', amount: -25, unit: 'pct' },
+        { id: 'tax', emoji: '🪐', label: 'Taxe cosmique', effect: 'transfer', from: 'leader', to: 'last', amount: 20, unit: 'pct' },
+        { id: 'poles', emoji: '🔄', label: 'Inversion des pôles', effect: 'swap', who: 'leaderLast' },
+        { id: 'sudden', emoji: '💀', label: 'Mort subite', effect: 'sudden' },
+        { id: 'catchup', emoji: '🛟', label: 'Rattrapage', effect: 'catchup' },
+        { id: 'meteor', emoji: '☄️', label: 'Impact de météorite', effect: 'points', target: 'random', amount: -30, unit: 'pts' },
+        { id: 'eclipse', emoji: '🌘', label: 'Éclipse', effect: 'points', target: 'topHalf', amount: -15, unit: 'pct' },
+        { id: 'jokers', emoji: '🃏', label: 'Jokers rechargés', effect: 'jokers' }
     ];
+    // Anciennes cases (quiz enregistrés avec une liste d'identifiants)
+    const WHEEL_LEGACY = {
+        rain: { emoji: '☄️', label: 'Pluie de météorites', effect: 'points', target: 'all', amount: 10, unit: 'pts' },
+        boost: { emoji: '🚀', label: 'Coup de pouce', effect: 'points', target: 'last', amount: 20, unit: 'pts' },
+        lucky: { emoji: '🌠', label: 'Étoile filante', effect: 'points', target: 'random', amount: 30, unit: 'pts' },
+        calm: { emoji: '🌙', label: 'Nuit calme', effect: 'none' },
+        tax: { emoji: '🪐', label: 'Taxe cosmique', effect: 'transfer', from: 'leader', to: 'last', amount: 10, unit: 'pct' },
+        hole: { emoji: '🕳️', label: 'Trou noir', effect: 'points', target: 'leader', amount: -20, unit: 'pts' }
+    };
+    const WHEEL_MAX = 16;
+
+    function normalizeWheelEvent(raw) {
+        if (typeof raw === 'string') {
+            const base = WHEEL_LEGACY[raw] || WHEEL_DEFAULT.find(e => e.id === raw);
+            return base ? normalizeWheelEvent(Object.assign({ id: raw }, base)) : null;
+        }
+        if (!isPlainObject(raw)) return null;
+        const effect = WHEEL_EFFECTS[raw.effect] ? raw.effect : 'none';
+        const pick = (v, list, def) => Object.prototype.hasOwnProperty.call(list, v) ? v : def;
+        const num = (v, min, max, def) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : def; };
+        const e = {
+            id: str(raw.id).slice(0, 30) || uid('w'),
+            emoji: (str(raw.emoji).trim() || '🎲').slice(0, 8),
+            label: str(raw.label).trim().slice(0, 40) || WHEEL_EFFECTS[effect].label,
+            desc: str(raw.desc).trim().slice(0, 160),
+            effect
+        };
+        const f = WHEEL_EFFECTS[effect].fields;
+        const pct = raw.unit === 'pct';
+        if (f.includes('target')) e.target = pick(raw.target, WHEEL_TARGETS, 'all');
+        if (f.includes('from')) e.from = pick(raw.from, WHEEL_ONE, 'leader');
+        if (f.includes('to')) e.to = pick(raw.to, WHEEL_ONE, 'last');
+        if (f.includes('unit')) e.unit = pct ? 'pct' : 'pts';
+        if (f.includes('amount')) e.amount = effect === 'transfer' ? num(raw.amount, 1, pct ? 100 : 1000, 10) : num(raw.amount, pct ? -100 : -1000, pct ? 100 : 1000, 10);
+        if (f.includes('who')) e.who = pick(raw.who, WHEEL_SWAP, 'leaderLast');
+        if (f.includes('factor')) e.factor = [2, 3].includes(Number(raw.factor)) ? Number(raw.factor) : 2;
+        return e;
+    }
+    function defaultWheel() { return WHEEL_DEFAULT.map(e => normalizeWheelEvent(e)); }
+    // Cases de la roue du quiz (ou roue par défaut)
+    function wheelEventsOf(quiz) {
+        return quiz && quiz.wheel && Array.isArray(quiz.wheel.events) && quiz.wheel.events.length ? quiz.wheel.events : defaultWheel();
+    }
+    // Description lisible d'une case (la description écrite par l'auteur passe avant)
+    function wheelEventDesc(e) {
+        if (e.desc) return e.desc;
+        const amt = (n, unit) => unit === 'pct' ? Math.abs(n) + ' %' : Math.abs(n) + ' points';
+        const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+        switch (e.effect) {
+            case 'points': {
+                const plural = ['all', 'notLeader', 'topHalf', 'bottomHalf'].includes(e.target);
+                if (!e.amount) return 'Rien ne change.';
+                return cap(WHEEL_TARGETS[e.target]) + (e.amount > 0 ? (plural ? ' gagnent ' : ' gagne ') : (plural ? ' perdent ' : ' perd ')) + amt(e.amount, e.unit) + (e.unit === 'pct' ? ' de ses points.' : '.').replace('ses', plural ? 'leurs' : 'ses');
+            }
+            case 'transfer': return cap(WHEEL_ONE[e.from]) + ' donne ' + (e.unit === 'pct' ? e.amount + ' % de ses points' : e.amount + ' points') + ' à ' + WHEEL_ONE[e.to] + '.';
+            case 'swap': return cap(WHEEL_SWAP[e.who]) + ' échangent leurs scores.';
+            case 'multiplier': return 'Tous les points de la prochaine manche sont ' + (e.factor === 3 ? 'triplés' : 'doublés') + '.';
+            case 'sudden': return 'Prochaine manche en mort subite : une erreur et l\'équipe ne joue plus de la manche.';
+            case 'catchup': return 'Prochaine manche : seule la seconde moitié du classement joue.';
+            case 'jokers': return 'Chaque équipe récupère les jokers déjà utilisés.';
+            default: return 'Rien ne se passe… cette fois !';
+        }
+    }
+    const WHEEL_COLORS = ['#3b2a7a', '#1f4e8c', '#1b6b6b', '#7a2a5c', '#5a3a8c', '#22507a', '#6b4a1b', '#2d6b3b', '#7a3a2a', '#2a5c7a'];
+    const wheelColor = (i, n) => WHEEL_COLORS[(i === n - 1 && n % WHEEL_COLORS.length === 1) ? 4 : i % WHEEL_COLORS.length];
+
+    // Roue en SVG (écran de jeu et aperçu de l'éditeur)
+    function wheelSvg(events) {
+        const n = events.length, R = 100, step = 360 / n;
+        const pt = a => { const r = (a - 90) * Math.PI / 180; return [(R * Math.cos(r)).toFixed(2), (R * Math.sin(r)).toFixed(2)]; };
+        const parts = events.map((e, i) => {
+            const a0 = i * step, a1 = (i + 1) * step, [x0, y0] = pt(a0), [x1, y1] = pt(a1);
+            const mid = a0 + step / 2;
+            const d = n === 1 ? `M0,-${R} A${R},${R} 0 1 1 -0.01,-${R} Z` : `M0,0 L${x0},${y0} A${R},${R} 0 ${step > 180 ? 1 : 0} 1 ${x1},${y1} Z`;
+            return `<path d="${d}" fill="${wheelColor(i, n)}" stroke="rgba(255,255,255,0.25)" stroke-width="0.8"/>
+                <g transform="rotate(${mid})"><text x="0" y="-82" text-anchor="middle" dominant-baseline="middle" font-size="${n > 6 ? 14 : 18}">${escapeHtml(e.emoji)}</text>
+                <text transform="translate(0,-44) rotate(-90)" text-anchor="middle" dominant-baseline="middle" font-size="${Math.min(7.5, 100 / Math.max(1, e.label.length)).toFixed(2)}" fill="#fff" font-weight="700">${escapeHtml(e.label)}</text></g>`;
+        }).join('');
+        return `<svg viewBox="-104 -104 208 208" class="wheel-svg" aria-hidden="true">
+            <circle r="103" fill="none" stroke="rgba(255,222,140,0.6)" stroke-width="3"/>${parts}
+            <circle r="14" fill="#fff3c4" stroke="#c9a24a" stroke-width="2"/></svg>`;
+    }
+
+    // Compatibilité : liste des cases par défaut
+    const WHEEL_EVENTS = WHEEL_DEFAULT;
 
     // Barème : « points » = les points des questions s'additionnent tels quels ;
     // « percent » = chaque manche pèse un pourcentage de la partie, notée sur `total` points
@@ -348,6 +453,7 @@
                 // Constellation à tracer : `con` (abréviation), `lines` : les bons traits [ra1, dec1, ra2, dec2] (copiés du catalogue)
                 q.con = '';
                 q.conName = '';
+                q.figure = 'simple';   // 'simple' = figure habituelle (étoiles brillantes) ; 'full' = tracé complet du catalogue
                 q.lines = [];
                 q.view = { mode: 'free', ra: 90, dec: 20, fov: 60 };
                 q.show = { lines: false, conNames: false, starNames: false, grid: false, milkyway: true, messier: false, ngc: false, planets: false, mag: 5 };
@@ -420,7 +526,8 @@
         q.view = { mode: v.mode, ra: v.ra, dec: v.dec, fov: v.fov };
         const sh = Object.assign({}, base.show, isPlainObject(raw.show) ? raw.show : {});
         Object.keys(SKY_SHOW).forEach(k => { sh[k] = sh[k] === true; });
-        sh.mag = SKY_MAGS.includes(Number(sh.mag)) ? Number(sh.mag) : 5;
+        // Demi-magnitudes de 2 à 6 (une valeur intermédiaire est arrondie à la plus proche)
+        sh.mag = Number.isFinite(Number(sh.mag)) && sh.mag !== null && sh.mag !== '' ? Math.min(6, Math.max(2, Math.round(Number(sh.mag) * 2) / 2)) : 5;
         Object.keys(sh).forEach(k => { if (!(k in SKY_SHOW) && k !== 'mag') delete sh[k]; });
         q.show = sh;
         q.site = normalizeSite(raw.site);
@@ -469,8 +576,12 @@
         quiz.compositions = (Array.isArray(raw.compositions) ? raw.compositions : []).filter(isPlainObject).slice(0, 20)
             .map(c => ({ id: str(c.id) || uid('c'), name: str(c.name).slice(0, 60), setup: isPlainObject(c.setup) ? c.setup : {} }));
         // Roue des événements : événements possibles (absent = tous)
-        if (isPlainObject(raw.wheel) && Array.isArray(raw.wheel.events)) quiz.wheel = { events: raw.wheel.events.filter(e => WHEEL_EVENTS.some(w => w.id === e)) };
-        else delete quiz.wheel;
+        // Roue des événements du quiz (absent = roue par défaut). Ancien format : liste d'identifiants.
+        if (isPlainObject(raw.wheel) && Array.isArray(raw.wheel.events)) {
+            const seen = new Set();
+            const events = raw.wheel.events.map(normalizeWheelEvent).filter(e => e && !seen.has(e.id) && seen.add(e.id)).slice(0, WHEEL_MAX);
+            if (events.length) quiz.wheel = { events }; else delete quiz.wheel;
+        } else delete quiz.wheel;
         // Quiz de la v1 (points de 1 à 3) : les points libres passent à la nouvelle échelle (×10)
         if (Number(raw.version) === 1) {
             forEachQuestion(quiz, q => { if (q.points != null) q.points = Math.min(10000, q.points * POINT_SCALE); });
@@ -648,6 +759,8 @@
                 if (q.view.mode === 'eyepiece') q.view.mode = 'free';
                 q.con = str(raw.con).slice(0, 8);
                 q.conName = str(raw.conName).slice(0, 60);
+                // Quiz plus anciens (sans `figure`) : leurs traits venaient du tracé complet
+                q.figure = raw.figure === 'full' || raw.figure === 'simple' ? raw.figure : (Array.isArray(raw.lines) && raw.lines.length ? 'full' : 'simple');
                 const okNum = x => Number.isFinite(Number(x));
                 q.lines = (Array.isArray(raw.lines) ? raw.lines : [])
                     .filter(l => Array.isArray(l) && l.length === 4 && l.every(okNum))
@@ -1483,7 +1596,7 @@
     }
 
     window.QuizFormat = {
-        statKey, WHEEL_EVENTS, FORMAT, VERSION, POINT_SCALE, SCORING_MODES, SCORING_TOTAL, TYPES, TYPE_KEYS, MIX_TYPES, DIFFICULTY_LABELS, ORDER_MODES, PHONE_QUALITY, IMAGE_TYPES, MEDIA_TYPES, REVEAL_MODES, QUESTION_SPECIALS, DUEL_MODES, QUIZ_JOKERS,
+        statKey, WHEEL_EVENTS, WHEEL_EFFECTS, WHEEL_TARGETS, WHEEL_ONE, WHEEL_SWAP, WHEEL_MAX, normalizeWheelEvent, defaultWheel, wheelEventsOf, wheelEventDesc, wheelSvg, FORMAT, VERSION, POINT_SCALE, SCORING_MODES, SCORING_TOTAL, TYPES, TYPE_KEYS, MIX_TYPES, DIFFICULTY_LABELS, ORDER_MODES, PHONE_QUALITY, IMAGE_TYPES, MEDIA_TYPES, REVEAL_MODES, QUESTION_SPECIALS, DUEL_MODES, QUIZ_JOKERS,
         uid, clone, extOf, cleanPath, cleanMediaPath, isMediaPath,
         normalizeAnswer, textAnswerMatches, sequenceScore,
         newQuiz, newRound, newTheme, newQuestion,

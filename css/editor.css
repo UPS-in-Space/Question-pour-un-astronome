@@ -820,3 +820,31 @@ html.ed-light .seg-btn.on { background: #191631; color: #FAF0C9; }
 .comp-panel { margin: 0.6rem 0 0.4rem; }
 .multi-hint { display: block; margin-top: 0.4rem; color: var(--sun); }
 @media (max-width: 800px) { .comp-row { grid-template-columns: 1fr; } }
+
+/* Roue des événements du quiz */
+.wheel-editor { display: grid; grid-template-columns: minmax(12rem, 16rem) 1fr; gap: 1.2rem; align-items: start; margin-top: 0.6rem; }
+.wheel-side { position: sticky; top: 1rem; display: grid; justify-items: center; gap: 0.4rem; }
+.wheel-preview { width: 100%; aspect-ratio: 1; position: relative; overflow: hidden; border-radius: 50%; }
+.wheel-preview::after { content: ''; position: absolute; left: 50%; top: 0; translate: -50% 0; border-left: 10px solid transparent; border-right: 10px solid transparent; border-top: 18px solid #ffd54f; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5)); }
+.wheel-preview .wheel-svg { width: 100%; height: 100%; display: block; }
+.wheel-preview text { font-family: var(--font-title, sans-serif); }
+.wheel-test-out { text-align: center; min-height: 2.6em; margin: 0; }
+.wheel-list { display: flex; flex-direction: column; gap: 0.6rem; }
+.wheel-row {
+    display: grid; grid-template-columns: 3.4rem minmax(8rem, 1fr) auto; gap: 0.5rem 0.6rem; align-items: center;
+    padding: 0.6rem 0.7rem; border-radius: 12px; background: var(--surface-2);
+}
+.wheel-emoji { text-align: center; font-size: 1.3rem; padding-left: 0.2rem; padding-right: 0.2rem; }
+.wheel-label { font-weight: 700; }
+.wheel-params { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.5rem 0.7rem; }
+.wheel-params .f { display: grid; gap: 0.15rem; min-width: 8rem; }
+.wheel-params .f > span, .wheel-desc > span { font-size: 0.78rem; color: var(--muted, #9aa); }
+.wheel-params .wheel-effect { min-width: 15rem; }
+.wheel-params .wheel-amount { min-width: 6rem; max-width: 9rem; }
+.wheel-desc { grid-column: 1 / -1; display: grid; gap: 0.15rem; }
+.wheel-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.7rem; }
+.wheel-default { margin: 0 0 0.8rem; padding-left: 1.1rem; display: grid; gap: 0.3rem; }
+@media (max-width: 800px) {
+    .wheel-editor { grid-template-columns: 1fr; }
+    .wheel-side { position: static; max-width: 16rem; margin: 0 auto; }
+}

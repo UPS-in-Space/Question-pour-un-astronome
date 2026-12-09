@@ -2,10 +2,14 @@
 // (BSD 3-Clause, Olaf Frohn ; étoiles du catalogue HYG). À relancer seulement pour changer les données.
 // 1. Télécharger dans un dossier vide, depuis https://cdn.jsdelivr.net/npm/d3-celestial@0.7.35/data/ :
 //    stars.6.json, starnames.json, constellations.json, constellations.lines.json, messier.json,
-//    dsos.14.json, dsonames.json, milkyway.json
+//    dsos.14.json, dsonames.json, milkyway.json, stars.8.json
+//    et, depuis https://raw.githubusercontent.com/Stellarium/stellarium/master/skycultures/modern/index.json,
+//    les figures habituelles des constellations (Stellarium, CC BY-SA 4.0), enregistrées sous stellarium-modern.json
 // 2. node outils/sky-data.js <dossier> vendor/sky-data.js
 // Garde : étoiles jusqu'à la magnitude 6, noms français, tracés des constellations, Messier, NGC (nommés ou
-// jusqu'à la magnitude 12) et IC nommés, contour de la Voie lactée simplifié.
+// jusqu'à la magnitude 12) et IC nommés, contour de la Voie lactée simplifié, figures habituelles (Stellarium) :
+// `figures` (habituelles) et `lines` (tracé détaillé de d3-celestial, proche de Sky & Telescope).
+// Les rares étoiles d'une figure plus faibles que 6 sont ajoutées au catalogue à la magnitude 6 (sinon introuvables).
 const fs=require('fs');const SRC=process.argv[2],OUT=process.argv[3];const J=f=>JSON.parse(fs.readFileSync(SRC+'/'+f,'utf8'));
 const r2=n=>Math.round(n*100)/100, r1=n=>Math.round(n*10)/10;
 const ra=l=>{let a=l<0?l+360:l;return r2(a>=360?a-360:a)};
@@ -30,6 +34,19 @@ J('dsos.14.json').features.forEach(f=>{const p=f.properties;const id=(p.desig||f
 // Voie lactée : contour extérieur, un point tous les 1,5° environ
 const dist=(a,b)=>{const R=Math.PI/180;const c=Math.sin(a[1]*R)*Math.sin(b[1]*R)+Math.cos(a[1]*R)*Math.cos(b[1]*R)*Math.cos((a[0]-b[0])*R);return Math.acos(Math.min(1,Math.max(-1,c)))/R};
 const mwf=J('milkyway.json').features;const mw=[];['ol1','ol2'].forEach(id=>{const f=mwf.find(x=>x.id===id);if(!f)return;f.geometry.coordinates.forEach(ring=>{const out=[];let last=null;ring.forEach(pt=>{if(!last||dist(last,pt)>=1.5){out.push(pt);last=pt}});if(out.length>8)mw.push({l:id==='ol1'?1:2,p:out.flatMap(([l,d])=>[r1(l<0?l+360:l),r1(d)])})})});
-const data={v:1,source:'d3-celestial 0.7.35 (BSD 3-Clause, Olaf Frohn) ; étoiles : catalogue HYG',stars:flat,names:named,cons,lines,dso,mw};
-const js='// Données du ciel pour la carte du ciel (js/sky-map.js) : générées par outils/sky-data.js, ne pas modifier à la main.\n// Source : '+data.source+'. Licence : vendor/d3-celestial.LICENSE\nwindow.SKY_DATA = '+JSON.stringify(data)+';\n';
-fs.writeFileSync(OUT,js);console.log('stars',flat.length/3,'named',named.length,'cons',cons.length,'dso',dso.length,'ngc',dso.filter(d=>d[6]==='N').length,'named ngc',dso.filter(d=>d[6]==='N'&&d[1]).length,'mw rings',mw.length,mw.map(m=>m.p.length/2).join(','),'bytes',js.length);
+// Figures habituelles (Stellarium « modern ») : numéros Hipparcos → positions (stars.8.json)
+let figures=null,source='d3-celestial 0.7.35 (BSD 3-Clause, Olaf Frohn) ; étoiles : catalogue HYG';
+if(fs.existsSync(SRC+'/stellarium-modern.json')){
+  const hip={};J('stars.8.json').features.forEach(f=>{hip[f.id]=f});
+  const have=new Set();for(let i=0;i<flat.length;i+=3)have.add(flat[i]+','+flat[i+1]);
+  const extra=[];figures={};
+  J('stellarium-modern.json').constellations.forEach(c=>{const id=c.id.split(' ').pop();
+    figures[id]=c.lines.map(l=>l.flatMap(h=>{const f=hip[h];if(!f)throw new Error('Étoile HIP '+h+' introuvable ('+id+')');const [lo,d]=f.geometry.coordinates;const p=[ra(lo),r2(d)];
+      if(!have.has(p.join())){have.add(p.join());extra.push([p[0],p[1],6])}return p}))});
+  if(extra.length){const all=[];for(let i=0;i<flat.length;i+=3)all.push([flat[i],flat[i+1],flat[i+2]]);extra.forEach(e=>all.push(e));all.sort((a,b)=>a[2]-b[2]);flat.length=0;all.forEach(t=>flat.push(...t));}
+  source+=' ; figures des constellations : Stellarium « modern » (CC BY-SA 4.0)';
+}
+const data={v:1,source,stars:flat,names:named,cons,lines,dso,mw};
+if(figures)data.figures=figures;
+const js='// Données du ciel pour la carte du ciel (js/sky-map.js) : générées par outils/sky-data.js, ne pas modifier à la main.\n// Source : '+data.source+'. Licences : vendor/d3-celestial.LICENSE'+(figures?', vendor/stellarium-figures.LICENSE':'')+'\nwindow.SKY_DATA = '+JSON.stringify(data)+';\n';
+fs.writeFileSync(OUT,js);console.log('figures',figures?Object.keys(figures).length:0,'stars',flat.length/3,'named',named.length,'cons',cons.length,'dso',dso.length,'ngc',dso.filter(d=>d[6]==='N').length,'named ngc',dso.filter(d=>d[6]==='N'&&d[1]).length,'mw rings',mw.length,mw.map(m=>m.p.length/2).join(','),'bytes',js.length);

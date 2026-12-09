@@ -21,7 +21,7 @@ function askDraft(value) {
 }
 
 // Fonctions activées par l'écran de jeu (réactions, jokers)
-let features = { reactions: false, jokers: false, reactionDelay: 500 };
+let features = { reactions: false, jokers: false, reactionDelay: 0 };
 // Dernière image reçue pour une question (l'écran ne l'envoie qu'une fois par téléphone)
 let askImgCache = { ref: null, src: null };
 const AVATAR_KEY = 'qpa_avatar';
@@ -453,7 +453,7 @@ function handleData(data) {
         renderThemeChoice(data);
     }
     else if (data.type === 'features') {
-        features = { reactions: !!data.reactions, jokers: !!data.jokers, reactionDelay: Number.isFinite(data.reactionDelay) ? data.reactionDelay : 1200 };
+        features = { reactions: !!data.reactions, jokers: !!data.jokers, reactionDelay: Number.isFinite(data.reactionDelay) ? data.reactionDelay : 0 };
         document.body.classList.toggle('kids', !!data.kids);
         updateReactionBar();
     }

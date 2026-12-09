@@ -56,7 +56,7 @@ mon-quiz.quiz.zip
   "compositions": [                    // facultatif : réglages de partie enregistrés (20 au plus), voir plus bas
     { "id": "c1", "name": "Soirée courte", "setup": { "counts": { "r8f2k1x": 5 }, "diff": [50, 30, 20], "tags": ["planètes"] } }
   ],
-  "wheel": { "events": ["gold", "rain", "boost"] },  // facultatif : événements de la roue ; absent = tous
+  "wheel": { "events": [ /* cases de la roue, voir plus bas */ ] },  // facultatif ; absent = roue par défaut
   "rounds": [ /* manches, dans l'ordre de jeu */ ]
 }
 ```
@@ -78,12 +78,27 @@ Tous les champs de `setup` sont facultatifs :
 
 ### Roue des événements
 
-`wheel.events` : parmi `gold` (manche suivante ×2), `rain` (+10 à tous), `boost` (+20 au dernier),
-`tax` (10 % du leader au dernier), `lucky` (+30 à une équipe au hasard), `hole` (−20 au leader),
-`jokers` (jokers rechargés, seulement si des jokers sont en jeu), `calm` (rien). Les points suivent le barème de
-la manche. Une manche avec `"wheel": true` fait tourner la roue avant de commencer.
+`wheel.events` : les cases de la roue du quiz (16 au plus ; absent ou vide = roue par défaut du jeu).
 
-### Barème
+```jsonc
+{ "id": "tax", "emoji": "🪐", "label": "Taxe cosmique", "desc": "",   // desc vide = texte automatique
+  "effect": "transfer", "from": "leader", "to": "last", "amount": 20, "unit": "pct" }
+```
+
+| `effect` | Réglages |
+|---|---|
+| `points` | `target` (`all`, `leader`, `last`, `random`, `notLeader`, `topHalf`, `bottomHalf`), `amount` (−1000 à 1000, négatif = perdre), `unit` (`pts` ou `pct` = % du score) |
+| `transfer` | `from` et `to` (`leader`, `last`, `random`), `amount` (positif), `unit` |
+| `swap` | `who` : `leaderLast`, `firstSecond` ou `random` (échange des scores) |
+| `multiplier` | `factor` : 2 ou 3 (points de la manche suivante) |
+| `sudden`, `catchup` | mort subite / rattrapage pendant la manche suivante |
+| `jokers` | jokers rechargés (case retirée si aucun joker n'est en jeu) |
+| `none` | rien |
+
+Les points (`pts`) suivent le barème de la manche ; un score ne descend jamais sous 0. Ancien format accepté :
+une liste d'identifiants (`["gold", "rain", …]`). Une manche avec `"wheel": true` fait tourner la roue avant de commencer.
+
+## Barème
 
 - Une question vaut `difficulty × 10` points (facile 10, moyenne 20, difficile 30), ou ses `points` libres.
   `QuizFormat.questionPoints(question)` donne cette valeur ; `QuizFormat.POINT_SCALE` vaut 10.
@@ -267,7 +282,7 @@ question normale).
 "target": { "ra": 279.23, "dec": 38.78, "name": "Véga", "body": "" }, // position juste, en degrés (ascension droite 0-360, déclinaison -90..90)
 "view": { "mode": "fixed", "ra": 275, "dec": 35, "fov": 40 }, // "free" | "fixed" | "eyepiece" ; fov = champ en degrés (10 à 180, oculaire 1 à 30)
 "show": { "lines": true, "conNames": true, "starNames": false, "grid": false,
-          "milkyway": true, "messier": false, "ngc": false, "planets": false, "mag": 5 },
+          "milkyway": true, "messier": false, "ngc": false, "planets": false, "mag": 5 },  // mag : étoiles jusqu'à cette magnitude (2 à 6, par demi-magnitude)
 "site": { "on": false, "date": "", "lat": 43.6, "lon": 1.44, "place": "Toulouse", "horizon": false, "az": 180, "alt": 30 },
 "scoring": { "mode": "gradient", "radius": 4, "outer": 25 },  // "closest" | "zone" | "gradient", rayons en degrés
 "duration": null
@@ -310,6 +325,7 @@ question normale).
 **`trace`** (tracer la constellation : relier les étoiles)
 ```jsonc
 "con": "Ori", "conName": "Orion",                // abréviation et nom (montré avec la réponse)
+"figure": "simple",           // "simple" = figure habituelle (étoiles brillantes), "full" = tracé complet du catalogue ; absent = "full" si `lines` est rempli
 "lines": [[88.79, 7.41, 81.28, 6.35], …],        // les bons traits : [ra1, dec1, ra2, dec2] en degrés, extrémités sur les étoiles du catalogue
 "view": { "mode": "fixed", "ra": 83, "dec": 3, "fov": 45 }, // "fixed" | "free"
 "show": { … }, "site": { … },                    // comme sky (les tracés des constellations ne sont jamais montrés aux joueurs)

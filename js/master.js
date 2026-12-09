@@ -560,7 +560,7 @@ function renderWheelCard(w) {
     btn.hidden = !(w.can || w.spinning);
     btn.disabled = !!w.spinning;
     btn.textContent = w.spinning ? '🎡 La roue tourne…' : '🎡 Lancer la roue';
-    document.getElementById('wheel-info').textContent = w.goldLive ? '✨ Manche en or : les points sont doublés.'
+    document.getElementById('wheel-info').textContent = w.goldLive ? (w.multLive || 'Points multipliés pendant cette manche.')
         : w.spinning ? 'Regardez l’écran !' : 'Un événement tiré au sort avant la prochaine manche.';
     if (!btn._wired) {
         btn._wired = true;
