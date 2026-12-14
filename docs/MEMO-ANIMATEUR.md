@@ -34,7 +34,8 @@
 | Mode survie : erreur d'arbitrage sur une vie | **Annuler la décision**, ou télécommande › Équipes › toucher l'équipe › Vies **+ / −** |
 | Règles une manche à la fois | Écran : « Une par une » puis **← →** ; télécommande : carte « Règles à l'écran » |
 | Le son ou la vidéo ne se lance pas | Touche **L**, ou cliquer sur **▶ Lire** à l'écran |
-| Pause, entracte | Touche **E** ou bouton **⏸ Pause** en bas à droite (le minuteur s'arrête) |
+| Pause, entracte | Touche **E**, bouton **⏸ Pause** en bas à droite, ou **Pause** en haut de la télécommande (le minuteur s'arrête ; la télécommande n'affiche plus que « Reprendre », rien ne peut être révélé par erreur) |
+| Une action introuvable sur la télécommande (téléphone) | Elle est sous **Plus**, sous le grand bouton (minuteur ±10 s, son, annuler, passer, terminer la manche) |
 | Télécommande connectée : l'écran n'a plus de boutons | Normal (écran épuré) : tout se fait sur la télécommande. Le petit bouton **📱 Télécommande connectée** les réaffiche |
 | Écran qui saccade, animations gênantes | **Paramètres › Animations** : tout couper, ou une par une |
 | Arrêter la partie en plein milieu | **Paramètres › Zone de danger** (tout en bas) : Recommencer la partie, ou Revenir à l'accueil (deux appuis) |

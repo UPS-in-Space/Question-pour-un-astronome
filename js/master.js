@@ -537,6 +537,45 @@ function updateMasterUI(data){
     else { document.getElementById('ctrl-standard').style.display='block'; }
 
     updateSkipButton();
+    applyPauseLock(data);
+    updateDockMore(data);
+}
+
+// Partie en pause : rien ne se joue tant que l'animateur n'a pas repris (l'écran de jeu refuse aussi ces commandes)
+function applyPauseLock(data) {
+    const paused = !!data.paused;
+    document.body.classList.toggle('is-paused', paused);
+    document.getElementById('ctrl-paused').style.display = paused ? 'block' : 'none';
+    if (!paused) return;
+    ['ctrl-standard', 'phase-transition', 'ctrl-p2', 'ctrl-p2-cat', 'ctrl-p3', 'buzz-overlay', 'buzz-for'].forEach(id => { document.getElementById(id).style.display = 'none'; });
+}
+
+// Actions secondaires (téléphone) : repliées derrière « Plus », avec la liste de ce qu'il y a dedans
+const DOCK_ITEMS = [['btn-open-now', 'ouvrir les buzzers'], ['btn-timer', 'minuteur'], ['tool-media', 'son / vidéo'], ['btn-undo', 'annuler'],
+    ['btn-discard', 'passer la question'], ['btn-end-round', 'fin de manche'], ['tool-sound', 'son']];
+let dockQuestion = null;
+function toggleDockMore(force) {
+    const open = typeof force === 'boolean' ? force : !document.body.classList.contains('dock-open');
+    document.body.classList.toggle('dock-open', open);
+    document.getElementById('dock-more-btn').setAttribute('aria-expanded', String(open));
+    if (navigator.vibrate && typeof force !== 'boolean') navigator.vibrate(10);
+}
+function updateDockMore(data) {
+    // Nouvelle question : on replie
+    if (data.question !== dockQuestion) { dockQuestion = data.question; toggleDockMore(false); }
+    const shown = id => {
+        let el = document.getElementById(id);
+        if (!el || el.style.display === 'none' || el.hidden) return false;
+        for (let p = el.parentElement; p && p.id !== 'dock-more'; p = p.parentElement) if (p.style.display === 'none') return false;
+        return true;
+    };
+    const items = DOCK_ITEMS.filter(([id]) => shown(id)).map(([, l]) => l);
+    document.getElementById('dock-more-sum').textContent = items.length ? items.join(' · ') : '';
+    document.getElementById('dock-more-btn').classList.toggle('has-undo', shown('btn-undo'));
+}
+// Toucher le minuteur de l'en-tête : pause / reprise du minuteur
+function onHeaderTimer() {
+    if (mTimer.total > 0 && !mTimer.expired && !(lastSync && lastSync.paused)) sendCmd('toggleTimer');
 }
 
 // Ce qu'il se passe, en une ligne, au-dessus de l'action principale
@@ -664,8 +703,8 @@ function renderBuzzFor(list) {
     names.forEach(n => {
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'btn btn-secondary';
-        b.textContent = '🔔 ' + n;
+        b.className = 'chip';
+        b.textContent = n;
         b.addEventListener('click', () => sendBuzzFor(n));
         el.appendChild(b);
     });
@@ -762,6 +801,7 @@ function updateTools(data) {
     const started = !['', 'home'].includes(data.phase || '') || !!data.transitionAction && data.transitionAction !== 'startGame';
     show('tool-pause', started);
     document.getElementById('tool-pause').textContent = data.paused ? '▶ Reprendre' : '⏸ Pause';
+    document.getElementById('tool-pause').setAttribute('aria-label', data.paused ? 'Reprendre la partie' : 'Mettre la partie en pause');
     document.getElementById('tool-pause').classList.toggle('active', !!data.paused);
     show('tool-media', !!data.hasMedia);
     const snd = document.getElementById('tool-sound');

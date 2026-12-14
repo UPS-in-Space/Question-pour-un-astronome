@@ -109,6 +109,8 @@
             case 'pstate':
                 state.vote = data.vote;
                 state.paused = !!data.paused;
+                state.me = data.me || null;
+                state.final = data.final || null;
                 sending = false;
                 renderVote();
                 break;
@@ -119,16 +121,26 @@
         }
     }
 
+    // Bonnes réponses du spectateur sur la partie et sa place dans le public
+    function scoreLine() {
+        const me = state.me;
+        if (!me || !me.n) return null;
+        const place = me.of > 1 ? ` · ${me.rank === 1 ? '1er' : me.rank + 'e'} sur ${me.of} dans le public` : '';
+        return mk('p', 'pub-score', `🎯 Vos bonnes réponses : ${me.ok} / ${me.n}${place}`);
+    }
     function renderVote() {
         const box = $('pub-vote');
         box.innerHTML = '';
         const v = state.vote;
+        const sl = scoreLine();
+        if (state.final && sl) { box.appendChild(mk('span', 'eyebrow', 'Partie terminée')); box.appendChild(mk('p', 'pub-q', 'Merci d\'avoir joué avec nous !')); box.appendChild(sl); return; }
         if (!state.features.vote) { box.appendChild(mk('p', 'pub-empty', 'Le vote du public est fermé pour cette partie.')); return; }
         if (!v) {
             box.appendChild(mk('p', 'pub-empty', state.paused ? 'Pause : profitez-en pour proposer une question !' : "Regardez l'écran : un vote s'ouvre à chaque question."));
+            if (sl) box.appendChild(sl);
             return;
         }
-        box.appendChild(mk('span', 'eyebrow', v.kind === 'team' ? 'Qui va trouver ?' : 'Votre réponse'));
+        box.appendChild(mk('span', 'eyebrow', v.kind === 'team' ? 'Qui va trouver ?' : v.kind === 'answer' ? 'Quelle est la réponse ? (avant le premier buzz)' : 'Votre réponse'));
         box.appendChild(mk('p', 'pub-q', v.q));
         const list = mk('div', 'pub-choices' + (v.kind === 'team' ? ' teams' : ''));
         v.choices.forEach((label, i) => {
@@ -155,8 +167,10 @@
             res.appendChild(mk('b', '', v.mine == null ? 'Vous n\'avez pas voté' : r.ok ? (v.kind === 'team' ? '✓ Bien vu !' : '✓ Bonne réponse !') : (v.kind === 'team' ? '✗ Raté !' : '✗ Mauvaise réponse')));
             if (r.voters) res.appendChild(mk('small', '', `Public : ${pct(r.share)} ${v.kind === 'team' ? 'avaient vu juste' : 'de bonnes réponses'}${r.teamsShare != null ? ` · équipes : ${pct(r.teamsShare)}` : ''}`));
             box.appendChild(res);
+            if (sl) box.appendChild(sl);
         } else {
             box.appendChild(mk('p', 'pub-note', !v.open ? 'Votes clos : réponse dans un instant…' : v.mine == null ? 'Touchez votre choix (modifiable jusqu\'à la fin).' : 'Vote enregistré, vous pouvez encore changer.'));
+            if (sl) box.appendChild(sl);
         }
     }
 

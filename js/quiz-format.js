@@ -332,7 +332,7 @@
             format: FORMAT,
             version: VERSION,
             meta: { title: '', author: '', description: '', rules: '', cover: null, playMode: 'teams', created: t, updated: t },
-            settings: { timer: 20, stealTimer: 10, answerTime: 5, falseStart: 0 },
+            settings: { timer: 20, stealTimer: 10, answerTime: 5, falseStart: 3 },
             scoring: { mode: 'points', total: SCORING_TOTAL },
             rounds: []
         };
@@ -575,7 +575,7 @@
         s.timer = clampInt(s.timer, 0, 120, 20);
         s.stealTimer = clampInt(s.stealTimer, 0, 120, 10);
         s.answerTime = clampInt(s.answerTime, 3, 30, 5);
-        s.falseStart = clampInt(s.falseStart, 0, 3, 0);
+        s.falseStart = clampInt(s.falseStart, 0, 3, 3);
         // Jokers par équipe : absent = laissé au réglage de l'animateur
         QUIZ_JOKERS.forEach(k => {
             if (s[k] == null || s[k] === '') delete s[k];

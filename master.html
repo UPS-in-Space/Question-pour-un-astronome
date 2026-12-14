@@ -57,7 +57,10 @@
                     <span id="ui-sub" class="m-sub" hidden></span>
                 </div>
             </div>
-            <span id="m-timer" class="m-timer" hidden></span>
+            <div class="m-head-tools">
+                <button type="button" id="m-timer" class="m-timer" hidden onclick="onHeaderTimer()" title="Toucher : mettre le minuteur en pause / le relancer"></button>
+                <button type="button" id="tool-pause" class="hdr-pause" onclick="sendCmd('pause')" style="display: none;">⏸ Pause</button>
+            </div>
         </header>
 
         <section class="content-area" id="tab-game">
@@ -197,6 +200,23 @@
                 <div class="skip-note">Le texte apparaît tant que vous appuyez.</div>
             </div>
 
+            <!-- Partie en pause : les commandes de jeu sont bloquées jusqu'à la reprise -->
+            <div id="ctrl-paused" class="ctrl-paused" style="display: none;">
+                <div class="paused-title">⏸ Partie en pause</div>
+                <p class="paused-note">Les commandes de jeu sont bloquées jusqu'à la reprise (scores et réglages restent modifiables).</p>
+                <button type="button" id="btn-resume" class="btn btn-primary btn-block btn-xl" onclick="sendCmd('pause')"><span class="btn-ico" aria-hidden="true">▶</span>Reprendre la partie</button>
+            </div>
+
+            <div id="buzz-for" class="buzz-for" style="display: none;">
+                <span class="buzz-for-label">🔔 Buzzer pour</span>
+                <div id="buzz-for-list" class="buzz-for-list"></div>
+            </div>
+
+            <!-- Actions secondaires : repliées sur téléphone (« Plus »), toujours visibles sur tablette -->
+            <button type="button" id="dock-more-btn" class="dock-more-btn" aria-expanded="false" aria-controls="dock-more" onclick="toggleDockMore()">
+                <span class="dm-label">Plus</span><span id="dock-more-sum" class="dm-sum"></span><span class="dm-chev" aria-hidden="true"></span>
+            </button>
+            <div id="dock-more" class="dock-more">
             <div id="ctrl-extra" class="ctrl-extra" style="display: none;">
                 <button id="btn-open-now" class="pill-btn" onclick="sendCmd('openNow')" style="display: none;">🔓 Ouvrir les buzzers</button>
                 <button id="btn-timer" class="pill-btn" onclick="sendCmd('toggleTimer')" style="display: none;">Pause minuteur</button>
@@ -206,13 +226,7 @@
                 </span>
             </div>
 
-            <div id="buzz-for" class="buzz-for" style="display: none;">
-                <span class="eyebrow">Buzzer pour une équipe sans téléphone</span>
-                <div id="buzz-for-list" class="buzz-for-list"></div>
-            </div>
-
             <div class="tools-row" aria-label="Outils">
-                <button id="tool-pause" class="tool-btn" onclick="sendCmd('pause')" style="display: none;">⏸ Pause</button>
                 <button id="tool-media" class="tool-btn" onclick="sendCmd('media')" style="display: none;">▶ Son / vidéo</button>
                 <button id="tool-sound" class="tool-btn" onclick="sendCmd('sound')">🔊 Son</button>
             </div>
@@ -222,6 +236,7 @@
                 <button id="btn-end-round" class="pill-btn danger" type="button" style="display: none;" title="Les questions restantes de la manche ne sont pas jouées">⏭ Terminer la manche</button>
             </div>
             <div id="net-stats" class="net-stats" hidden></div>
+            </div>
         </section>
 
         <nav class="m-tabs" id="m-tabs" aria-label="Sections de la télécommande">

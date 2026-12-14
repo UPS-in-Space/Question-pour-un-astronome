@@ -78,6 +78,7 @@ await s1.click('.public-join');
 check(await waitFor(()=>s1.isVisible('#public-screen')),'phone: "I am in the audience" opens the audience screen');
 check(await waitFor(()=>h.evaluate(()=>publicConns.size===1)),'host counts one spectator');
 check(await h.evaluate(()=>!teams.some(t=>/public/i.test(t.name))&&teams.length===1),'no team created for the spectator');
+await h.evaluate(()=>applySettings({publicBuzzMode:0}));   // Réglage « pour l'équipe qui trouvera »
 await h.evaluate(()=>{goToNextQuestion();});await waitFor(()=>h.evaluate(()=>isQuestionActive||readingPhase));await h.evaluate(()=>{if(readingPhase)endReadingPhase();});
 check(await waitFor(()=>s1.evaluate(()=>/Qui va trouver/.test(document.getElementById('pub-vote').textContent)&&document.querySelectorAll('.pub-choice').length===2)),'buzzer question: audience bets on a team (Alpha or nobody)');
 await s1.click('.pub-choice:has-text("Alpha")');
@@ -88,6 +89,21 @@ await h.evaluate(()=>resolveBuzz(true));
 check(await waitFor(()=>s1.evaluate(()=>/Bien vu/.test(document.getElementById('pub-vote').textContent))),'spectator: "well predicted"');
 check(await waitFor(()=>h.evaluate(()=>{const e=document.getElementById('public-result');return e&&e.classList.contains('show')&&/prédit/.test(e.textContent);})),'screen: what the audience predicted');
 await s1.screenshot({path:path.join(OUT,'public-phone.png')});
+// Réglage par défaut : le public vote pour la réponse (4 propositions), sondage à l'écran, score du spectateur
+await h.evaluate(()=>applySettings({publicBuzzMode:1}));
+await h.evaluate(()=>{goToNextQuestion();});await waitFor(()=>h.evaluate(()=>isQuestionActive||readingPhase));await h.evaluate(()=>{if(readingPhase)endReadingPhase();});
+check(await waitFor(()=>h.evaluate(()=>publicVote&&publicVote.kind==='answer'&&publicVote.choices.length===4&&publicVote.choices[publicVote.correct]===publicChoiceText(currentQuestionObject().a))),'buzzer question: audience votes for the answer (4 choices incl. the right one)');
+check(await h.evaluate(()=>new Set(publicVote.choices.map(c=>c.toLowerCase())).size===4),'4 different propositions');
+check(await waitFor(()=>s1.evaluate(()=>/Quelle est la réponse/.test(document.getElementById('pub-vote').textContent)&&document.querySelectorAll('.pub-choice').length===4)),'phone: "Quelle est la réponse ?" with 4 choices');
+{const right=await h.evaluate(()=>publicVote.choices[publicVote.correct]);await s1.click(`.pub-choice >> text="${right}"`);}
+await waitFor(()=>h.evaluate(()=>publicVote.votes.size===1));
+await h.evaluate(()=>handleIncomingBuzz('Alpha',connections['Alpha']));await waitFor(()=>h.evaluate(()=>currentBuzzedTeam==='Alpha'));
+check(await h.evaluate(()=>!publicVote.open),'first buzz closes the answer vote');
+await h.evaluate(()=>resolveBuzz(false));await h.evaluate(()=>{if(!isAnswerRevealed)revealAnswer();});
+check(await waitFor(()=>s1.evaluate(()=>/Bonne réponse/.test(document.getElementById('pub-vote').textContent))),'spectator: right answer');
+check(await waitFor(()=>h.evaluate(()=>{const e=document.getElementById('public-result');return e&&e.classList.contains('show')&&e.querySelectorAll('.pr-bar').length===4&&/100/.test(e.querySelector('.pr-bar.right').textContent);})),'screen: audience poll with one bar per proposition');
+check(await waitFor(()=>s1.evaluate(()=>/Vos bonnes réponses\s: 2 \/ 2/.test(document.getElementById('pub-vote').textContent))),'spectator: running score 2 / 2');
+await sleep(600);await h.screenshot({path:path.join(OUT,'public-poll.png')});await s1.screenshot({path:path.join(OUT,'public-phone-answer.png')});
 // Question du public
 await s1.click('#pub-propose-open');await s1.fill('#pub-q','Quelle planète a les plus beaux anneaux ?');await s1.fill('#pub-a','Saturne');await s1.fill('#pub-by','Léa');
 await s1.click('#pub-propose-form button[type=submit]');

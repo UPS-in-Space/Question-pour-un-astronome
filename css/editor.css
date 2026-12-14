@@ -112,7 +112,7 @@ code { font-size: 0.85em; background: var(--ink); padding: 0.05em 0.35em; border
 .type-image { background: #D3A6F0; color: #2C0F3F; }
 .type-order { background: #F6C58F; color: #3F2208; }
 .type-match { background: #A9E5D9; color: #0B3A31; }
-.type-grid { background: #FFD27A; color: #3A2600; }
+.type-grid:not(div) { background: #FFD27A; color: #3A2600; }
 .peek-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; width: 100%; margin-top: 0.3rem; }
 .peek-grid i { font-style: normal; font-size: 0.55rem; text-align: center; color: #1b2340; background: var(--sun, #FFC857); border-radius: 4px; padding: 1px; }
 .peek-grid b { font-size: 0.6rem; text-align: center; background: #2c3a7a; color: #fff; border-radius: 4px; padding: 2px 0; }

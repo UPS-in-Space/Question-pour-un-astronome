@@ -81,6 +81,23 @@ check(await waitFor(()=>m.isVisible('#sp-survival')),'"Spéciaux" tab shows the 
 await sleep(300);await m.screenshot({path:path.join(OUT,'phone-specials.png')});
 await m.click('#tab-btn-game');
 check(await waitFor(()=>m.evaluate(()=>document.body.dataset.tab==='game')),'"Jeu" tab');
+// Pause : la télécommande n'affiche plus que « Reprendre », l'écran refuse les commandes de jeu
+check(await m.isVisible('#tool-pause')&&await m.evaluate(()=>!!document.querySelector('.m-header #tool-pause')),'pause button in the header');
+await m.click('#tool-pause');
+check(await waitFor(()=>m.isVisible('#ctrl-paused')),'paused: "Reprendre" card');
+check(await m.isHidden('#btn-reveal')&&await m.isHidden('#dock-more-btn'),'paused: reveal and other actions hidden');
+await sleep(300);await m.screenshot({path:path.join(OUT,'phone-paused.png')});
+await h.evaluate(()=>handleMasterCommand({action:'reveal'}));
+check(await h.evaluate(()=>!isAnswerRevealed&&!!pauseState),'host ignores "reveal" during the pause');
+await h.evaluate(()=>handleMasterCommand({action:'updateScore',teamName:'Alpha',delta:1}));
+check(await h.evaluate(()=>getTeam('Alpha').score===6),'scores still editable during the pause');
+await m.click('#btn-resume');
+check(await waitFor(()=>h.evaluate(()=>!pauseState)),'"Reprendre la partie" resumes');
+check(await waitFor(()=>m.isVisible('#btn-reveal')),'controls back after the pause');
+// Téléphone : actions secondaires derrière « Plus »
+check(await m.isVisible('#dock-more-btn')&&await m.isHidden('#btn-end-round'),'phone: secondary actions folded behind "Plus"');
+check(await m.evaluate(()=>/fin de manche/.test(document.getElementById('dock-more-sum').textContent)),'"Plus" lists what it holds ('+await m.evaluate(()=>document.getElementById('dock-more-sum').textContent)+')');
+await m.click('#dock-more-btn');
 // Fin de manche anticipée (deux appuis)
 check(await waitFor(()=>m.isVisible('#btn-end-round')),'"Terminer la manche" offered');
 await m.click('#btn-end-round');

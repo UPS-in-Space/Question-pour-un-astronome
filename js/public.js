@@ -55,14 +55,21 @@ function onPublicJoin(conn, data) {
 // État envoyé à un spectateur : le vote en cours (ou son résultat)
 function publicStateMsg(conn) {
     const v = publicVote;
-    if (!v || !publicVoteOn()) return { type: 'pstate', vote: null, paused: !!pauseState };
+    if (!v || !publicVoteOn()) return { type: 'pstate', vote: null, paused: !!pauseState, me: publicScoreOf(conn) };
     const mine = v.votes.has(conn) ? v.votes.get(conn) : null;
     return {
-        type: 'pstate', paused: !!pauseState,
+        type: 'pstate', paused: !!pauseState, me: publicScoreOf(conn),
         vote: { id: v.id, kind: v.kind, q: v.q, choices: v.choices, open: v.open, mine, result: v.result ? Object.assign({ correct: v.correct, ok: mine != null && mine === v.correct }, v.result) : null }
     };
 }
-function sendPublicState(conn) { sendPublic(conn, publicStateMsg(conn)); }
+// Bonnes réponses d'un spectateur et sa place dans le public (parmi ceux qui ont voté)
+function publicScoreOf(conn) {
+    if (!conn._pubN) return null;
+    const ok = conn._pubOk || 0;
+    const others = [...publicConns].filter(c => c._pubN);
+    return { ok, n: conn._pubN, rank: 1 + others.filter(c => (c._pubOk || 0) > ok).length, of: others.length };
+}
+function sendPublicState(conn) { const m = publicStateMsg(conn); if (publicFinal) { m.final = true; m.vote = null; } sendPublic(conn, m); }
 function broadcastPublicState() { publicConns.forEach(sendPublicState); }
 
 // Ping des spectateurs (la connexion du téléphone se coupe sans nouvelles pendant 20 s)
@@ -86,6 +93,49 @@ function choiceVoteFromSim() {
     return null;
 }
 
+// Question au buzzer : 4 propositions pour le public, la bonne réponse et 3 réponses d'autres questions du quiz
+// (de longueur proche, chiffrées si la bonne l'est). null si la réponse est trop longue ou le quiz trop petit.
+function publicAnswerPool() {
+    const out = [];
+    const add = q => { if (q && typeof q.a === 'string' && q.a) out.push(q.a); };
+    if (typeof QUESTIONS === 'object' && QUESTIONS) {
+        (QUESTIONS.phase1 || []).forEach(add);
+        Object.values(QUESTIONS.phase2 || {}).forEach(l => (l || []).forEach(add));
+        (QUESTIONS.phase3 || []).forEach(add);
+    }
+    if (customGame && customGame.quiz) customGame.quiz.rounds.forEach(r => QuizFormat.roundQuestions(r).forEach(add));
+    else if (window.QUESTION_BANK) {
+        (window.QUESTION_BANK.phase1 || []).forEach(add);
+        Object.values(window.QUESTION_BANK.phase2 || {}).forEach(l => (l || []).forEach(add));
+    }
+    return out;
+}
+// Réponse affichée comme proposition : sans la précision finale entre parenthèses (« Un pulsar (ou étoile à neutrons) »)
+function publicChoiceText(a) {
+    const t = plainOf(a, 90);
+    const short = t.replace(/\s*\([^()]*\)\s*$/, '').trim();
+    return short.length >= 2 ? short : t;
+}
+function publicAnswerChoices(q) {
+    const right = publicChoiceText(q && q.a);
+    if (!right || right.length > 60) return null;
+    const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+    const digits = s => /\d/.test(s);
+    const seen = new Set([norm(right)]);
+    const cands = [];
+    publicAnswerPool().forEach(a => {
+        const t = publicChoiceText(a), k = norm(t);
+        if (!t || t.length > 60 || !k || seen.has(k)) return;
+        seen.add(k);
+        cands.push({ t, s: Math.abs(t.length - right.length) / Math.max(8, right.length) + (digits(t) !== digits(right) ? 3 : 0) + Math.random() * 0.9 });
+    });
+    if (cands.length < 3) return null;
+    cands.sort((a, b) => a.s - b.s);
+    const choices = [right].concat(cands.slice(0, 3).map(c => c.t));
+    for (let i = choices.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [choices[i], choices[j]] = [choices[j], choices[i]]; }
+    return { choices, correct: choices.indexOf(right) };
+}
+
 // Nouvelle question à l'écran : un vote s'ouvre
 function openPublicVoteIfNeeded() {
     if (!publicVoteOn()) { if (publicVote) { publicVote = null; broadcastPublicState(); } return; }
@@ -99,7 +149,9 @@ function openPublicVoteIfNeeded() {
     } else if (['p1', 'p2_q', 'p3_q'].includes(currentScreen)) {
         const q = currentQuestionObject();
         const players = teams.filter(t => inDuel(t.name)).map(t => `${t.emoji} ${t.name}`);
-        if (q && players.length) vote = { kind: 'team', q: plainOf(q.q, 240), choices: players.concat(['Personne']), teamNames: teams.filter(t => inDuel(t.name)).map(t => t.name), correct: null };
+        const ans = q && Number(readSettings().publicBuzzMode ?? 1) === 1 ? publicAnswerChoices(q) : null;
+        if (ans) vote = { kind: 'answer', q: plainOf(q.q, 240), choices: ans.choices, correct: ans.correct };
+        else if (q && players.length) vote = { kind: 'team', q: plainOf(q.q, 240), choices: players.concat(['Personne']), teamNames: teams.filter(t => inDuel(t.name)).map(t => t.name), correct: null };
     }
     publicVote = vote ? Object.assign(vote, { id: ++publicSeq, key: k, votes: new Map(), open: true, result: null }) : null;
     broadcastPublicState();
@@ -132,6 +184,9 @@ function settlePublicVote() {
     if (v.kind === 'choice') {
         const res = sim && sim.results ? Object.values(sim.results) : [];
         if (res.length) teamsShare = res.filter(r => r.correct).length / res.length;
+    } else if (v.kind === 'answer') {
+        const out = qOutcomeKey === v.key ? qOutcome : {};
+        v.teamFound = Object.keys(out).some(n => out[n].r === 'ok');
     } else {
         const out = qOutcomeKey === v.key ? qOutcome : {};
         const winner = Object.keys(out).find(n => out[n].r === 'ok');
@@ -140,6 +195,8 @@ function settlePublicVote() {
     }
     const votes = [...v.votes.values()];
     const right = votes.filter(x => x === v.correct).length;
+    // Score de chaque spectateur sur la partie
+    v.votes.forEach((x, conn) => { conn._pubN = (conn._pubN || 0) + 1; if (x === v.correct) conn._pubOk = (conn._pubOk || 0) + 1; });
     const counts = v.choices.map((_, i) => votes.filter(x => x === i).length);
     v.result = { voters: votes.length, share: votes.length ? right / votes.length : null, teamsShare, counts };
     broadcastPublicState();
@@ -151,7 +208,7 @@ function showPublicResult(v) {
     const pct = x => Math.round(x * 100) + ' %';
     const r = v.result;
     let text, sub = `${r.voters} vote${r.voters > 1 ? 's' : ''} du public`;
-    if (v.kind === 'choice') {
+    if (v.kind === 'choice' || v.kind === 'answer') {
         text = `🗳 Public : ${pct(r.share)} de bonnes réponses`;
         if (r.teamsShare != null) sub = `Équipes : ${pct(r.teamsShare)} · ` + sub;
     }
@@ -168,7 +225,12 @@ function showPublicResult(v) {
         el.setAttribute('role', 'status');
         document.body.appendChild(el);
     }
-    el.innerHTML = `<b>${escapeHtml(text)}</b><small>${escapeHtml(sub)}</small>`;
+    // Sondage : la part du public sur chaque proposition, la bonne en vert
+    const bars = v.kind === 'team' ? '' : `<div class="pr-bars">${v.choices.map((c, i) => {
+        const p = r.voters ? Math.round(r.counts[i] / r.voters * 100) : 0;
+        return `<div class="pr-bar${i === v.correct ? ' right' : ''}"><span class="pr-label">${escapeHtml(c)}</span><span class="pr-track"><i style="width:${p}%"></i></span><b>${p} %</b></div>`;
+    }).join('')}</div>`;
+    el.innerHTML = `<b>${escapeHtml(text)}</b>${bars}<small>${escapeHtml(sub)}</small>`;
     el.classList.remove('show');
     void el.offsetWidth;
     el.classList.add('show');
@@ -176,8 +238,30 @@ function showPublicResult(v) {
     showPublicResult.t = setTimeout(() => el.classList.remove('show'), 9000);
 }
 
+// Fin de partie : bilan du public à l'écran et sur chaque téléphone de spectateur
+let publicFinal = false;
+function showPublicFinal() {
+    const voters = [...publicConns].filter(c => c._pubN);
+    publicFinal = true;
+    publicVote = null;
+    broadcastPublicState();
+    if (!voters.length || !publicVoteOn()) return;
+    const ok = voters.reduce((s, c) => s + (c._pubOk || 0), 0), n = voters.reduce((s, c) => s + c._pubN, 0);
+    const best = voters.reduce((b, c) => Math.max(b, (c._pubOk || 0)), 0);
+    const bestN = voters.filter(c => (c._pubOk || 0) === best).length;
+    let el = document.getElementById('public-result');
+    if (!el) { el = document.createElement('div'); el.id = 'public-result'; el.className = 'public-result'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+    el.innerHTML = `<b>🗳 Le public : ${Math.round(ok / n * 100)} % de bonnes réponses sur la partie</b><small>${voters.length} spectateur${voters.length > 1 ? 's' : ''} · meilleur score : ${best} bonne${best > 1 ? 's' : ''} réponse${best > 1 ? 's' : ''}${bestN > 1 ? ` (${bestN} ex æquo)` : ''}</small>`;
+    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+    clearTimeout(showPublicResult.t);
+    showPublicResult.t = setTimeout(() => el.classList.remove('show'), 12000);
+}
+gameHooks.after('showPodium', showPublicFinal);
+// Nouvelle partie : scores du public remis à zéro
+gameHooks.after('replayGame', () => { publicFinal = false; publicConns.forEach(c => { c._pubN = 0; c._pubOk = 0; }); broadcastPublicState(); });
+
 gameHooks.after('afterRenderView', openPublicVoteIfNeeded);
-gameHooks.after('triggerBuzzPopup', () => { if (publicVote && publicVote.kind === 'team') closePublicVote(); });   // Premier buzz : on ne parie plus
+gameHooks.after('triggerBuzzPopup', () => { if (publicVote && (publicVote.kind === 'team' || publicVote.kind === 'answer')) closePublicVote(); });   // Premier buzz : votes clos
 gameHooks.after('closeSimAnswers', closePublicVote);
 gameHooks.after('revealAnswer', settlePublicVote);
 gameHooks.after('startPause', broadcastPublicState);

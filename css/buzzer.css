@@ -717,6 +717,7 @@ body.kbd-open #joker-bar { display: none; }
 .pub-choice:disabled { cursor: default; opacity: 0.85; }
 .pub-choice:disabled:not(.mine):not(.right) { opacity: 0.45; }
 .pub-note { margin: 0; color: var(--muted); font-size: 0.85rem; text-align: center; }
+.pub-score { margin: 0.2rem 0 0; padding: 0.55rem 0.8rem; border-radius: 12px; background: rgba(255, 222, 59, 0.1); color: var(--sun); font-weight: 700; font-size: 0.9rem; text-align: center; }
 .pub-result { display: flex; flex-direction: column; gap: 0.2rem; align-items: center; padding: 0.7rem; border-radius: 12px; text-align: center; }
 .pub-result.ok { background: rgba(154, 219, 176, 0.16); color: var(--ok); }
 .pub-result.ko { background: rgba(242, 163, 154, 0.16); color: var(--ko); }

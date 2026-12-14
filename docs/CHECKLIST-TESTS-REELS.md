@@ -77,6 +77,9 @@ Sur **chaque** téléphone de la liste :
 - [ ] ⭐ Onglet Équipes : ±5 / ±10, **Ajouter** une équipe sans téléphone, badge rouge des équipes hors ligne.
 - [ ] ⭐ Réponse **Masquer** : floutée, visible en appuyant longuement ; le choix reste après rechargement.
 - [ ] ⭐ **Terminer la manche** (deux appuis) : fin de manche propre, la manche suivante démarre normalement.
+- [ ] ⭐ Téléphone : on voit la question et la réponse sans faire défiler ; « Plus » replie le reste et dit ce qu'il contient ; il se replie à la question suivante.
+- [ ] ⭐ **Pause** (en-tête) : seule « Reprendre la partie » reste ; révéler / passer depuis une 2e télécommande est refusé ; scores et questions du public restent possibles.
+- [ ] ⭐ Toucher le minuteur de l'en-tête : pause / reprise du minuteur.
 - [ ] Carte **Déroulé** : ce qu'elle dit correspond à l'écran.
 - [ ] ✦ Spéciaux : bonus ×2, tout ou rien, paris, duel, mort subite, rattrapage.
 - [ ] Carte Public : questions proposées par le public, les afficher / les rejeter.
@@ -218,6 +221,9 @@ révélation, points.
 - [ ] « Je suis dans le public » sur un téléphone : vote aux QCM et vrai/faux, paris sur les questions au buzzer.
 - [ ] À la révélation : comparaison public / équipes lisible.
 - [ ] Questions du public : arrivent sur la télécommande, s'affichent seulement si l'animateur le veut.
+- [ ] ⭐ Question au buzzer : le public a 4 propositions crédibles (dont la bonne), votes clos au premier buzz ; sondage en barres à l'écran à la révélation.
+- [ ] ⭐ Téléphone du public : « Vos bonnes réponses : x / n · ke sur m » ; bilan du public au podium.
+- [ ] ⭐ Paramètres › Public › « Pour l'équipe qui trouvera » : retour au pari sur l'équipe.
 
 ---
 
@@ -239,6 +245,7 @@ révélation, points.
 - [ ] ⭐ Tablette : en-tête sur une ligne, « Nouveau » et « Ouvrir un .zip » dans le menu ⋯.
 - [ ] ⭐ Téléphone : barre d'actions en bas (Annuler, Refaire, Chercher, Tester, Vérifier, Exporter, Plus), le clavier ne la fait pas passer par-dessus les champs.
 - [ ] ⭐ Classer (catégories, éléments, coller « Catégorie : a, b ») et Grille (cases par thème, qui choisit la première case).
+- [ ] « Ajouter une manche » : fonds des familles de types sans couleur parasite.
 
 ---
 

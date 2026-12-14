@@ -29,13 +29,13 @@ const SETTINGS_SCHEMA = [
     {
         id: 'buzz', title: 'Règles du buzzer', short: 'Règles',
         items: [
-            { key: 'falseStart', label: 'Faux départ', type: 'choice', def: 0, options: [[0, 'Désactivé'], [1, 'Doux'], [2, 'Strict'], [3, 'Verrouillé']],
+            { key: 'falseStart', label: 'Faux départ', type: 'choice', def: 3, options: [[0, 'Désactivé'], [1, 'Doux'], [2, 'Strict'], [3, 'Verrouillé']],
               hint: "Les buzzers s'ouvrent après le temps de lecture de la question. Doux : buzzer trop tôt = 2 s de pénalité. Strict : buzzer trop tôt = bloqué pour la question. Verrouillé : le bouton ne réagit pas pendant la lecture, sans pénalité." },
             { key: 'negative', label: 'Mauvaise réponse au buzzer', type: 'choice', def: 0, options: [[0, 'Sans pénalité'], [1, '−10 points'], [2, '− les points']],
               hint: "Points retirés à l'équipe qui se trompe (pas au départage), sans jamais descendre sous 0. Un quiz personnalisé peut le régler manche par manche." },
             { key: 'kids', label: 'Version enfants', type: 'toggle', def: 0,
               hint: 'Minuteurs 50 % plus longs, jamais de points négatifs, textes plus gros sur les téléphones.' },
-            { key: 'noRepeat', label: 'Éviter les questions déjà jouées', type: 'toggle', def: 0,
+            { key: 'noRepeat', label: 'Éviter les questions déjà jouées', type: 'toggle', def: 1,
               hint: "Avec le même public : les questions déjà posées sur cet ordinateur sont tirées en dernier (Historique › « Nouveau public » pour repartir de zéro)." }
         ]
     },
@@ -110,7 +110,10 @@ const SETTINGS_SCHEMA = [
         note: "Les spectateurs sans équipe ouvrent la page des téléphones et choisissent « Je suis dans le public ».",
         items: [
             { key: 'publicVote', label: 'Vote du public', type: 'toggle', def: 1,
-              hint: "Le public répond aux QCM et vrai/faux, et parie sur l'équipe qui trouvera les questions au buzzer. À la révélation, l'écran compare le public et les équipes." },
+              hint: "Le public répond à chaque question sur son téléphone (QCM, vrai/faux ; au buzzer, 4 propositions dont la bonne réponse). À la révélation, l'écran montre le sondage du public. Chaque spectateur suit ses bonnes réponses et sa place dans le public." },
+            { key: 'publicBuzzMode', label: 'Questions au buzzer : le public vote', type: 'choice', def: 1, dependsOn: 'publicVote',
+              options: [[1, 'Pour la réponse'], [0, "Pour l'équipe qui trouvera"]],
+              hint: "« Pour la réponse » : 4 propositions (la bonne et 3 réponses d'autres questions du quiz), votes clos au premier buzz. Si un joueur pouvait regarder le téléphone d'un spectateur, préférez « Pour l'équipe »." },
             { key: 'publicQuestions', label: 'Questions du public', type: 'toggle', def: 1,
               hint: "Le public propose des questions (avec la réponse). Rien ne s'affiche sans l'animateur : la télécommande les montre, à afficher à l'écran (pendant la pause, par exemple) ou à rejeter." }
         ]
