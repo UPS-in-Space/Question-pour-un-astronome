@@ -71,6 +71,12 @@ Sur **chaque** téléphone de la liste :
 - [ ] Vrai / Faux, Révéler, Passer (deux appuis), Annuler la décision.
 - [ ] Bouton de transition (« Lancer la partie », « Manche suivante »…) toujours juste.
 - [ ] Scores : +1 / −1, +10 / −10 sur une équipe.
+- [ ] ⭐ Onglets **Jeu / Équipes / Spéciaux / Paramètres** en bas : faciles à toucher au pouce, l'onglet ouvert est visible ; toucher l'onglet ouvert ramène au Jeu.
+- [ ] ⭐ En-tête : « Manche x / n · Question y / m » et minuteur justes ; ligne de consigne au-dessus du grand bouton (« 3 / 5 ont répondu », « Réponses closes », « Alpha choisit une case »).
+- [ ] ⭐ Tablette, puis téléphone à l'horizontale : commandes à droite, rien de coupé.
+- [ ] ⭐ Onglet Équipes : ±5 / ±10, **Ajouter** une équipe sans téléphone, badge rouge des équipes hors ligne.
+- [ ] ⭐ Réponse **Masquer** : floutée, visible en appuyant longuement ; le choix reste après rechargement.
+- [ ] ⭐ **Terminer la manche** (deux appuis) : fin de manche propre, la manche suivante démarre normalement.
 - [ ] Carte **Déroulé** : ce qu'elle dit correspond à l'écran.
 - [ ] ✦ Spéciaux : bonus ×2, tout ou rien, paris, duel, mort subite, rattrapage.
 - [ ] Carte Public : questions proposées par le public, les afficher / les rejeter.
@@ -138,6 +144,8 @@ révélation, points.
   - [ ] sur le téléphone : liens justes en vert, faux en rouge, oubliés en pointillés.
 - [ ] **Réponse libre** : correction ✓ / ✗ par l'animateur (télécommande), les points suivent.
 - [ ] **Intrus**, **Ligne du temps**.
+- [ ] ⭐ **Classer** : un élément à la fois sur le téléphone, toucher la catégorie ; reprendre un élément rangé ; « Valider » ; à la révélation, colonnes à l'écran avec les équipes qui ont bien rangé chaque élément ; points au prorata.
+- [ ] ⭐ **Grille de catégories** : grille lisible au fond de la salle ; l'équipe qui a la main choisit sur son téléphone (les autres voient « X choisit une case ») ; case jouée grisée avec ✓ ou — ; la main passe à l'équipe qui trouve ; choix et « donner la main » depuis la télécommande ; fin de manche quand toutes les cases sont jouées.
 - [ ] **Manche mixte** : enchaînement des types sans écran de transition.
 - [ ] Médias : image de question / de réponse, **son et vidéo** (touche L), crédit d'image.
 
@@ -153,6 +161,17 @@ révélation, points.
 - [ ] Mort subite, rattrapage (en direct et prévus dans le quiz), grand pari final.
 - [ ] Version enfants : pas de points négatifs, textes adaptés.
 - [ ] Éviter les questions déjà jouées : deux parties de suite ne reposent pas les mêmes questions.
+
+---
+
+## 7 bis. ⭐ Mode survie
+
+- [ ] Paramètres › Spéciaux › Mode survie, 2 vies : cœurs sur le tableau des scores et sur chaque téléphone.
+- [ ] Mauvaise réponse au buzzer, mauvaise réponse sur le téléphone, pas de réponse du tout : une vie de moins à chaque fois (cœur qui se brise).
+- [ ] Équipe éliminée : son téléphone affiche « Plus de vies », buzz et réponses refusés, grisée à l'écran.
+- [ ] Toutes les équipes en lice se trompent sur la même question : personne n'est éliminé.
+- [ ] Dernière équipe en lice : annonce à l'écran, « Terminer : podium » et « Continuer » fonctionnent.
+- [ ] Annuler la révélation (Ctrl + Z) rend les vies ; la télécommande rend / retire une vie (onglet Équipes) et termine la partie (onglet Spéciaux).
 
 ---
 
@@ -216,6 +235,10 @@ révélation, points.
 - [ ] Le ciel : date et lieu, « Le ciel de ce soir ».
 - [ ] **Exporter** le `.quiz.zip`, l'ouvrir sur l'écran de jeu : compositions, roue, QCM multiples et associations sont bien là.
 - [ ] Éditeur sur tablette : utilisable au doigt.
+- [ ] ⭐ Manche avec des questions : « Réglages de la manche » replié (résumé lisible), se déplie d'un appui ; « + Question » en tête de liste.
+- [ ] ⭐ Tablette : en-tête sur une ligne, « Nouveau » et « Ouvrir un .zip » dans le menu ⋯.
+- [ ] ⭐ Téléphone : barre d'actions en bas (Annuler, Refaire, Chercher, Tester, Vérifier, Exporter, Plus), le clavier ne la fait pas passer par-dessus les champs.
+- [ ] ⭐ Classer (catégories, éléments, coller « Catégorie : a, b ») et Grille (cases par thème, qui choisit la première case).
 
 ---
 

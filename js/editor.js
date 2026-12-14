@@ -686,6 +686,18 @@ function roundViewHtml(round) {
                 <input class="input" type="number" min="1" max="500" ${bind('round', round.id, 'draw.count', 'int', 'data-refresh="side"')} value="${round.draw.count}">
                 <small class="hint">Équilibré : 1/3 de chaque difficulté (sur ${total} question${total > 1 ? 's' : ''})</small></label>` : ''}
             ${orderSegHtml(round, 'Ordre des questions')}`;
+    } else if (round.type === 'grid') {
+        const rows = Math.max(0, ...round.themes.map(t => st.perTheme > 0 ? Math.min(st.perTheme, t.questions.length) : t.questions.length));
+        settings += `
+            <label class="f"><span class="f-label">Cases par thème</span>
+                <input class="input" type="number" min="0" max="10" ${bind('round', round.id, 'settings.perTheme', 'int')} value="${st.perTheme}">
+                <small class="hint">0 = toutes les questions du thème. Grille actuelle : ${plural(round.themes.length, 'colonne')} × ${plural(rows, 'ligne')}.</small></label>
+            <div class="f f-wide"><span class="f-label">Qui choisit la première case</span>
+                <div class="seg">
+                    ${Object.entries(QF.GRID_FIRST).map(([k, l]) => segBtn('round', round.id, 'settings.first', k, l, st.first || 'lowest', 'str', 'main')).join('')}
+                </div>
+                <small class="hint">Ensuite, ${w.one === 'joueur' ? 'le joueur' : "l'équipe"} qui trouve la bonne réponse choisit la case suivante. Chaque case vaut les points de sa question (Facile 10, Moyenne 20, Difficile 30 ou points libres) ; les cases sont rangées de la plus petite à la plus grande.</small></div>
+            ${orderSegHtml(round, 'Ordre des questions dans chaque thème')}`;
     } else {
         settings += `
             <label class="f"><span class="f-label">Questions par thème</span>
@@ -808,6 +820,8 @@ function roundViewHtml(round) {
             </div>
             <input class="input title-input" ${bind('round', round.id, 'title', 'text', 'data-refresh="side"')} value="${valueAttr(round.title)}" placeholder="Titre de la manche" maxlength="80">
             <p class="type-desc">${t.desc}</p>
+            <details class="round-settings" data-rs="${round.id}" ${roundSettingsOpen(round, total) ? 'open' : ''}>
+            <summary class="rs-summary"><span class="rs-title">Réglages de la manche</span><span class="rs-sub">${esc(roundSettingsSummary(round, total, specials))}</span></summary>
             <div class="form-grid">
                 <label class="f f-wide"><span class="f-label">Texte d'introduction <span class="muted">(affiché avant la manche, facultatif)</span></span>
                     <textarea class="input" rows="2" ${bind('round', round.id, 'intro')} maxlength="600" placeholder="ex. Attention, chaque bonne réponse rapporte double !">${esc(round.intro)}</textarea></label>
@@ -819,12 +833,14 @@ function roundViewHtml(round) {
             ${opts ? `<h3 class="sub-head">Options</h3><div class="opt-grid">${opts}</div>` : ''}
             <h3 class="sub-head">Spéciaux de la manche</h3>
             <div class="opt-grid">${specials}</div>
+            </details>
         </section>
 
         <section class="questions-section">
             <div class="list-head">
                 <h2>${round.themes ? 'Thèmes' : 'Questions'} <span class="muted">(${total} question${total > 1 ? 's' : ''})</span></h2>
                 <span class="tools">
+                    ${!round.themes && round.type !== 'mixed' ? `<button class="btn btn-secondary btn-xs" data-act="add-question" data-id="${round.id}" title="Ajouter une question (Ctrl + Entrée)">${ICON.plus} Question</button>` : ''}
                     <button class="btn btn-ghost btn-xs" data-act="library" data-id="${round.id}" title="Reprendre des questions d'un autre quiz (.zip)">Importer d'un autre quiz</button>
                     <button class="btn btn-ghost btn-xs" data-act="expand-all" data-id="${round.id}">Tout déplier</button>
                     <button class="btn btn-ghost btn-xs" data-act="collapse-all">Tout replier</button>
@@ -833,6 +849,28 @@ function roundViewHtml(round) {
             ${list}
         </section>
     `;
+}
+
+// Réglages de la manche repliables : ouverts pour une manche vide, puis comme l'auteur les a laissés
+const roundSettingsState = new Map();
+function roundSettingsOpen(round, total) {
+    return roundSettingsState.has(round.id) ? roundSettingsState.get(round.id) : total === 0;
+}
+document.addEventListener('toggle', e => {
+    const d = e.target;
+    if (d && d.classList && d.classList.contains('round-settings')) roundSettingsState.set(d.dataset.rs, d.open);
+}, true);
+function roundSettingsSummary(round, total, specials) {
+    const parts = [];
+    if (round.themes) parts.push(plural(round.themes.length, 'thème'));
+    const played = QF.playedCount(round);
+    parts.push(played < total ? `${played} jouée${played > 1 ? 's' : ''} sur ${total}` : plural(total, 'question'));
+    if (round.draw && round.draw.order === 'shuffle') parts.push('ordre aléatoire');
+    const sp = (specials.match(/\bchecked\b/g) || []).length + (round.duel ? 1 : 0);
+    if (sp) parts.push(sp > 1 ? `${sp} spéciaux` : '1 spécial');
+    if (round.intro) parts.push('intro');
+    if (round.rules) parts.push('règle perso');
+    return parts.join(' · ');
 }
 
 // --- Carte d'une question
@@ -2579,6 +2617,7 @@ function printQuiz(withAnswers) {
             let extra = '';
             if (qt === 'qcm' || qt === 'intrus') extra = `<ol class="pr-choices" type="A">${q.choices.filter(c => c.text.trim()).map(c => `<li class="${withAnswers && c.correct ? 'ok' : ''}">${esc(c.text)}</li>`).join('')}</ol>`;
             if (qt === 'order') extra = `<p class="pr-items">${esc(q.items.filter(s => s.trim()).slice().sort().join(' · '))}</p>`;
+            if (qt === 'sort') extra = `<p class="pr-items">${esc(q.cats.join(' / '))} : ${esc(q.items.map(x => x.text.trim()).filter(Boolean).slice().sort().join(' · '))}</p>`;
             if (qt === 'match') extra = `<p class="pr-items">${esc(q.pairs.map(p => p.left).filter(Boolean).join(' · '))} ⟷ ${esc(q.pairs.map(p => p.right).filter(Boolean).slice().sort().join(' · '))}</p>`;
             const pts = QF.questionPoints(q);
             const ans = qt === 'image' && q.variant === 'grid'

@@ -21,7 +21,7 @@ let customGame = null;
 let sim = null;
 
 const QF_ = () => window.QuizFormat;
-const SIM_TYPES = ['qcm', 'truefalse', 'estimate', 'image', 'sky', 'skyid', 'trace', 'geo', 'order', 'match', 'text', 'intrus', 'timeline', 'rafale'];
+const SIM_TYPES = ['qcm', 'truefalse', 'estimate', 'image', 'sky', 'skyid', 'trace', 'geo', 'order', 'match', 'sort', 'text', 'intrus', 'timeline', 'rafale'];
 // Types joués avec le moteur d'un autre : l'intrus est un QCM, la ligne du temps une estimation (sim.kind garde le vrai type)
 // « Quelle est cette étoile ? » : QCM ou réponse libre selon la question (simEngineOf)
 const SIM_ENGINE = { intrus: 'qcm', timeline: 'estimate', geo: 'image' };
@@ -292,6 +292,7 @@ function roundHowTo(r) {
     switch (r.type) {
         case 'buzzer': return `Le premier qui buzze répond.`;
         case 'carte': return `Chaque ${w.one} choisit un thème à son tour${r.settings.steal ? ' ; en cas d\'erreur, les autres peuvent voler les points' : ''}.`;
+        case 'grid': return `L${w.one === 'joueur' ? 'e joueur' : "'équipe"} qui a la main choisit une case (thème et valeur), tout le monde buzze, et celle qui trouve choisit la case suivante.`;
         case 'progressive': return 'Le texte apparaît petit à petit : buzzez dès que vous avez trouvé.';
         case 'qcm': return `${w.Each} choisit une proposition sur son téléphone (ou les coche toutes quand il y a plusieurs bonnes réponses)${r.settings.speedBonus ? ', et plus on répond vite, plus on gagne' : ''}.`;
         case 'truefalse': return `${w.Each} répond vrai ou faux sur son téléphone${r.settings.speedBonus ? ', et plus on répond vite, plus on gagne' : ''}.`;
@@ -303,6 +304,7 @@ function roundHowTo(r) {
         case 'geo': return `Une photo ou une vidéo s'affiche : ${w.each} place sur la carte de son téléphone l'endroit où elle a été faite. Plus on est près, plus on gagne.`;
         case 'order': return `${w.Each} remet les éléments dans l'ordre sur son téléphone.`;
         case 'match': return `${w.Each} associe les éléments deux à deux sur son téléphone.`;
+        case 'sort': return `${w.Each} range chaque élément dans la bonne catégorie, sur son téléphone : des points pour chaque élément bien classé.`;
         case 'text': return `${w.Each} tape sa réponse sur son téléphone. Les petites fautes sont pardonnées.`;
         case 'intrus': return `${w.Each} trouve l'intrus parmi les propositions, sur son téléphone${r.settings.speedBonus ? ', et plus on répond vite, plus on gagne' : ''}.`;
         case 'timeline': return `${w.Each} place l'événement sur la frise : plus on est près de la bonne date, plus on gagne.`;
@@ -550,7 +552,13 @@ function renderSimQuestion(saved) {
     // Ordre / association : éléments remplis, et ordre (mélangé) dans lequel ils sont proposés
     if (r.type === 'order') sim.items = q.items.map(s => s.trim()).filter(Boolean);
     if (r.type === 'match') sim.pairs = q.pairs.filter(p => p.left.trim() && p.right.trim());
-    if (r.type === 'order' || r.type === 'match') {
+    // Classer : éléments remplis (texte + catégorie) et noms des catégories
+    if (r.type === 'sort') {
+        sim.cats = q.cats.map((c, k) => c.trim() || 'Catégorie ' + (k + 1));
+        sim.items = q.items.filter(x => x.text.trim()).map(x => x.text.trim());
+        sim.sortCats = q.items.filter(x => x.text.trim()).map(x => x.cat);
+    }
+    if (r.type === 'order' || r.type === 'match' || r.type === 'sort') {
         const n = (sim.items || sim.pairs).length;
         sim.itemOrder = restore && Array.isArray(restore.itemOrder) && restore.itemOrder.length === n ? restore.itemOrder : shuffledIndexes(n);
     }
@@ -637,7 +645,7 @@ function toggleTextVerdict(teamName) {
     syncMaster();
 }
 
-const SIM_LABELS = { qcm: 'QCM', truefalse: 'Vrai ou faux', estimate: 'Estimation', image: "Placer sur l'image", sky: 'Carte du ciel', skyid: 'Quel astre ?', trace: 'Tracer la constellation', geo: 'Géolocalisation', order: "Remettre dans l'ordre", match: 'Associer', text: 'Réponse libre', intrus: 'Intrus', timeline: 'Ligne du temps', rafale: 'Vrai/faux en rafale' };
+const SIM_LABELS = { qcm: 'QCM', truefalse: 'Vrai ou faux', estimate: 'Estimation', image: "Placer sur l'image", sky: 'Carte du ciel', skyid: 'Quel astre ?', trace: 'Tracer la constellation', geo: 'Géolocalisation', order: "Remettre dans l'ordre", match: 'Associer', sort: 'Classer', text: 'Réponse libre', intrus: 'Intrus', timeline: 'Ligne du temps', rafale: 'Vrai/faux en rafale' };
 
 function simScreenHtml() {
     const { q, round, type } = sim;
@@ -685,6 +693,10 @@ function simValueLabel(value) {
             return `${t.matched} / ${t.total} bons traits${t.drawn > t.matched ? ` (${t.drawn - t.matched} en trop)` : ''}`;
         }
         case 'order': return value.map(i => sim.items[i]).join(' → ');
+        case 'sort': {
+            const good = sortGood(value);
+            return `${good} / ${sim.items.length} bien classé${good > 1 ? 's' : ''}`;
+        }
         case 'match': {
             const good = value.filter((v, i) => v === i).length;
             return `${good} / ${sim.pairs.length} bonne${good > 1 ? 's' : ''} association${good > 1 ? 's' : ''}`;
@@ -703,6 +715,7 @@ function simAnswerText() {
     }
     if (sim.type === 'order') return sim.items.join(' → ');
     if (sim.type === 'match') return '';   // Les traits tracés suffisent
+    if (sim.type === 'sort') return '';    // Les colonnes corrigées sont affichées au-dessus
     if (sim.type === 'rafale') return '';   // La liste des affirmations est affichée au-dessus
     return QF_().answerText(q, sim.kind || sim.type);
 }
@@ -859,6 +872,8 @@ function simStageHtml(reveal) {
             <p class="sim-hint">${okCount} ordre${okCount > 1 ? 's' : ''} parfait${okCount > 1 ? 's' : ''}</p>`;
     }
 
+    if (sim.type === 'sort') return sortStageHtml(reveal, results);
+
     if (sim.type === 'match') {
         // Les deux colonnes, dans l'ordre des téléphones ; à la révélation, les bons traits se dessinent (mountSimMatch)
         setTimeout(() => mountSimMatch(reveal), 0);
@@ -1013,6 +1028,12 @@ function checkSimValue(v) {
             if (!Array.isArray(v) || v.length !== n || !v.every(i => Number.isInteger(i) && i >= 0 && i < n)) return undefined;
             return v.slice();
         }
+        case 'sort': {
+            // Une catégorie (indice) par élément, dans l'ordre des éléments de la question
+            const n = sim.items.length, nc = sim.cats.length;
+            if (!Array.isArray(v) || v.length !== n || !v.every(k => Number.isInteger(k) && k >= 0 && k < nc)) return undefined;
+            return v.slice();
+        }
         case 'text': {
             const s = typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, 100) : '';
             return s ? s : undefined;
@@ -1108,6 +1129,14 @@ function computeSimResults() {
             const pts = q.scoring.mode === 'exact' ? (perfect ? timed(a.elapsed) : 0) : (perfect ? timed(a.elapsed) : Math.round(P * ratio));
             res[t] = { correct: perfect, points: pts, ratio };
         });
+    } else if (sim.type === 'sort') {
+        const n = sim.items.length;
+        entries.forEach(([t, a]) => {
+            const good = sortGood(a.value);
+            const perfect = good === n;
+            const pts = perfect ? timed(a.elapsed) : (q.scoring.mode === 'exact' ? 0 : Math.round(P * good / n));
+            res[t] = { correct: perfect, points: pts, ratio: n ? good / n : 0, good };
+        });
     } else if (sim.type === 'text') {
         entries.forEach(([t, a]) => { const ok = textVerdict(t); res[t] = { correct: ok, points: ok ? timed(a.elapsed) : 0 }; });
     } else if (sim.type === 'rafale') {
@@ -1162,7 +1191,7 @@ function simMessageFor(teamName) {
             type: 'ask_result', qid: sim.qid,
             answered: !!mine, mine: mine ? simValueLabel(mine.value) : null,
             correct: !!(r && r.correct), points: r ? r.points : 0,
-            answer: sim.type === 'match' ? QF_().answerText(q, 'match') : simAnswerText(),   // Associer : pour l'historique du téléphone
+            answer: sim.type === 'match' || sim.type === 'sort' ? QF_().answerText(q, sim.type) : simAnswerText(),   // Associer : pour l'historique du téléphone
             // Associer : le téléphone redessine ses traits, justes ou faux, et les bons traits manqués
             board: sim.type === 'match' ? matchBoardData(mine ? mine.value : null, true) : undefined
         };
@@ -1195,6 +1224,10 @@ function simMessageFor(teamName) {
     }
     if (sim.type === 'estimate') msg.unit = q.unit;
     if (sim.type === 'order') msg.items = sim.itemOrder.map(i => ({ i, text: sim.items[i] }));
+    if (sim.type === 'sort') {
+        msg.cats = sim.cats;
+        msg.items = sim.itemOrder.map(i => ({ i, text: sim.items[i] }));
+    }
     if (sim.type === 'match') {
         msg.left = sim.pairs.map(p => p.left);
         msg.right = sim.itemOrder.map(i => ({ i, text: sim.pairs[i].right }));
@@ -1289,6 +1322,7 @@ function randomSimAnswer(s) {
         case 'trace': return (q.lines || []).filter(() => Math.random() < 0.7);
         case 'order': return Math.random() < 0.4 ? s.items.map((_, i) => i) : shuffledIndexes(s.items.length);
         case 'match': return Math.random() < 0.4 ? s.pairs.map((_, i) => i) : shuffledIndexes(s.pairs.length);
+        case 'sort': return s.sortCats.map(k => Math.random() < 0.75 ? k : Math.floor(Math.random() * s.cats.length));
         case 'text': return Math.random() < 0.5 ? q.a : 'Je ne sais pas';
         case 'rafale': return s.statements.map(x => Math.random() < 0.7 ? x.answer : !x.answer);
     }
@@ -1437,4 +1471,33 @@ function rafaleStageHtml(reveal) {
 // Noms des lieux connus, posés sur la carte (option « afficher les noms »)
 function geoNamesHtml(places) {
     return `<div class="geo-names">${(places || []).map(p => `<span style="left:${p.x * 100}%;top:${p.y * 100}%">${escapeHtml(p.n)}</span>`).join('')}</div>`;
+}
+
+// ---------------------------------------------------------------------------
+// Classer : chaque élément dans sa catégorie (2 ou 3 colonnes)
+// ---------------------------------------------------------------------------
+function sortGood(value) {
+    if (!sim || !Array.isArray(value)) return 0;
+    return sim.sortCats.filter((k, i) => value[i] === k).length;
+}
+
+// Écran : les éléments mélangés sous les titres des catégories ; à la révélation, chaque élément dans sa colonne
+// avec les équipes qui l'ont bien classé
+function sortStageHtml(reveal, results) {
+    const nc = sim.cats.length;
+    if (!reveal) {
+        return `<div class="sort-heads c${nc}">${sim.cats.map((c, k) => `<span class="sort-head k${k}">${escapeHtml(c)}</span>`).join('')}</div>
+            <div class="sort-pool">${sim.itemOrder.map(i => `<span class="sort-chip">${escapeHtml(sim.items[i])}</span>`).join('')}</div>`;
+    }
+    const teamsIn = Object.keys(sim.answers);
+    const cols = sim.cats.map((c, k) => {
+        const rows = sim.itemOrder.filter(i => sim.sortCats[i] === k).map((i, n) => {
+            const who = teamsIn.filter(t => sim.answers[t].value[i] === k);
+            return `<li style="--d:${n * 90}ms"><span>${escapeHtml(sim.items[i])}</span>${who.length ? `<em>${who.map(t => getTeam(t) ? getTeam(t).emoji : '•').join('')}</em>` : ''}</li>`;
+        }).join('');
+        return `<div class="sort-col k${k}"><h4>${escapeHtml(c)}</h4><ul>${rows}</ul></div>`;
+    }).join('');
+    const okCount = teamsIn.filter(t => results[t] && results[t].correct).length;
+    return `<div class="sort-cols c${nc}">${cols}</div>
+        <p class="sim-hint">${okCount} classement${okCount > 1 ? 's' : ''} parfait${okCount > 1 ? 's' : ''} · à côté de chaque élément, les équipes qui l'ont bien rangé</p>`;
 }

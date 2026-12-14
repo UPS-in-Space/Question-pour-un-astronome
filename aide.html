@@ -6,8 +6,8 @@
     <title>Aide - Questions pour un Astronome</title>
     <link rel="icon" type="image/png" href="assets/logo.png">
     <link rel="manifest" href="manifest.webmanifest">
-    <link href="vendor/fonts/fonts.css?v=2026.12.07-2132" rel="stylesheet">
-    <link rel="stylesheet" href="css/theme.css?v=2026.12.07-2132">
+    <link href="vendor/fonts/fonts.css?v=2026.12.14-2103" rel="stylesheet">
+    <link rel="stylesheet" href="css/theme.css?v=2026.12.14-2103">
     <style>
         body { margin: 0; background: var(--navy, #191631); color: var(--white, #fff); font-family: var(--font-body, "Josefin Sans", sans-serif); line-height: 1.55; }
         .wrap { max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
@@ -84,8 +84,12 @@
     <div class="card">
         <ul>
             <li>Il faut le code du salon <b>et</b> le code télécommande (4 chiffres, touche <kbd>P</kbd> sur l'écran de jeu).</li>
-            <li>Vous y voyez la question, la réponse, vos notes et l'équipe qui a la main ; vous validez Vrai / Faux et passez à la suite.</li>
-            <li>Outils : pause, son, scores (classement, ±1 sur chaque ligne ; toucher une équipe pour ±10, faux départ, renommer, buzzer pour elle, retirer).</li>
+            <li>Quatre onglets en bas : <b>Jeu</b> (ce qu'il faut faire maintenant), <b>Équipes</b>, <b>Spéciaux</b> et <b>Paramètres</b>. Toucher l'onglet ouvert ramène au Jeu. Sur tablette (ou téléphone à l'horizontale), les commandes passent à droite de la question.</li>
+            <li>Onglet Jeu : en haut, la manche et la question en cours (« Manche 2 / 4 · Question 3 / 10 ») et le minuteur ; puis la question, la réponse, vos notes et l'équipe qui a la main. Une ligne au-dessus du grand bouton dit où on en est (« 3 / 5 ont répondu », « Réponses closes : révélez la réponse », « Alpha choisit une case »…). Vous validez Vrai / Faux et passez à la suite.</li>
+            <li><b>Masquer</b> (carte Réponse) floute la réponse quand la télécommande est posée à la vue des joueurs ; appuyer longuement dessus la montre. Le choix reste sur ce téléphone.</li>
+            <li><b>Terminer la manche</b> (en bas des commandes, deux appuis) : les questions restantes ne sont pas jouées, on passe à la fin de manche.</li>
+            <li>Onglet Équipes : classement, ±1 sur chaque ligne ; toucher une équipe pour ±5 / ±10, ses vies (mode survie), faux départ, renommer, buzzer pour elle, retirer. « Ajouter » en bas crée une équipe sans téléphone (l'animateur buzze pour elle). Un badge rouge sur l'onglet compte les équipes hors ligne.</li>
+            <li>Grille de catégories : la grille s'affiche sur la télécommande ; toucher une case puis « Jouer » la lance (à la place de l'équipe qui a la main), « Donner la main à une autre équipe » change qui choisit.</li>
             <li>Écran des règles : « Toutes » ou « Une par une » (cartes qui défilent, ‹ ›), aussi depuis l'écran de jeu (flèches ← →).</li>
             <li><b>✦ Spéciaux</b> : bonus ×2, tout ou rien ×3, paris, duel, manche spéciale en cours et jokers restants, dans un panneau à part. Annuler un pari ou finir un duel demande un second appui ; une bande au-dessus des commandes montre ce qui est en cours.</li>
             <li><b>Déroulé</b> (en haut) : les étapes de la soirée, l'étape en cours, ce qu'il faut dire et ce qu'il faut faire ensuite. Idéal pour une première animation ; « Masquer » le replie.</li>
@@ -109,7 +113,9 @@
             <tr><td><b>Carte du ciel</b></td><td>Placer une étoile, une constellation, une nébuleuse ou une planète sur la carte du ciel. Selon la question : un champ fixe, tout le ciel à parcourir (glisser pour se déplacer, pincer pour zoomer), ou un <b>oculaire</b> de télescope à pointer (glisser, bouton « Chercheur » pour un champ plus large, valider quand l'objet est au centre). Le ciel peut être celui d'une date et d'un lieu, vu depuis l'horizon. Plus on est près, plus on gagne.</td></tr>
             <tr><td><b>Quel astre ?</b></td><td>Un astre est entouré sur la carte du ciel de l'écran : le reconnaître sur son téléphone (QCM ou réponse libre).</td></tr>
             <tr><td><b>Tracer la constellation</b></td><td>Les étoiles sans les traits : toucher une étoile, puis la suivante, pour relier la constellation demandée (✎ lève le crayon, ↶ efface). Des points pour chaque bon trait.</td></tr>
-            <tr><td><b>Remettre dans l'ordre</b></td><td>Classer des éléments en les touchant du premier au dernier.</td></tr>
+            <tr><td><b>Classer</b></td><td>Ranger des éléments dans 2 ou 3 catégories (ex. « Planète tellurique » / « Géante gazeuse ») : le téléphone montre un élément à la fois, on touche sa catégorie ; toucher un élément déjà rangé le reprend. Points au prorata des éléments bien classés (ou tout ou rien).</td></tr>
+            <tr><td><b>Grille de catégories</b></td><td>Une grille au tableau : une colonne par thème, des cases de 10, 20, 30 points. L'équipe qui a la main choisit une case (sur son téléphone, l'écran ou la télécommande) ; la question se joue au buzzer, et l'équipe qui trouve prend la main. Au départ, la main va à l'équipe qui a le moins de points (ou le plus, ou au hasard, au choix dans l'éditeur).</td></tr>
+            <tr><td><b>Remettre dans l'ordre</b></td><td>Ranger des éléments en les touchant du premier au dernier.</td></tr>
             <tr><td><b>Associer</b></td><td>Relier au doigt chaque élément de gauche à son partenaire de droite (glisser de l'un à l'autre, ou toucher l'un puis l'autre ; glisser un lien dans le vide l'efface). À la révélation, les bonnes associations se tracent sur l'écran ; chaque téléphone revoit ses traits, justes en vert, faux en rouge, et les bons liens manqués en pointillés.</td></tr>
             <tr><td><b>Réponse libre</b></td><td>Taper la réponse ; l'animateur valide les réponses approchantes.</td></tr>
             <tr><td><b>Dévoilement</b></td><td>Une image floue qui devient nette : buzzer dès que vous l'avez reconnue.</td></tr>
@@ -125,6 +131,8 @@
         <p><b>Durée visée</b> : « − 5 min / + 5 min » ajoute ou retire des questions pour s'approcher de la durée voulue (estimation selon le temps de chaque type de question). <b>Mots-clés</b> : ne garder que les questions qui portent l'un des mots-clés cochés. <b>Difficulté d'après les parties jouées</b> : une question que 70 % des équipes trouvent compte comme facile, moins de 35 % comme difficile (seulement pour le tirage, pas pour les points). <b>Compositions enregistrées</b> : préparées dans l'éditeur (panneau du quiz › « Compositions »), elles apparaissent en tête du panneau ; un appui les applique. <b>Aperçu</b> : « Voir les questions tirées » montre le tirage qui sera joué ; ↻ remplace une question par une autre de même difficulté. Sur l'écran projeté, l'aperçu demande confirmation (les réponses s'affichent) : préférez la télécommande.</p>
         <h3>Série en feu</h3>
         <p>Paramètres › Spéciaux. Trois bonnes réponses d'affilée : l'équipe est « en feu » 🔥 (une flamme s'allume sur son badge du tableau des scores, avec le compteur, et sur son téléphone). Tant qu'elle reste en feu, chaque bonne réponse rapporte un bonus (+5 ou +10, à l'échelle de la manche ; « Aucun » pour seulement l'animation). Une erreur éteint la série ; une question où l'équipe ne joue pas ne la coupe pas. Animation coupable à part (Animations › Série en feu).</p>
+        <h3>Mode survie</h3>
+        <p>Paramètres › Spéciaux › « Mode survie » (1 à 5 vies, 3 par défaut). Chaque mauvaise réponse coûte une vie, comme une question à réponse sur téléphone laissée sans réponse. Sans vie, l'équipe est éliminée : ses buzzers et ses réponses sont refusés et son téléphone le dit. Si toutes les équipes encore en lice tombent sur la même question, personne n'est éliminé (chacune récupère une vie). Quand il ne reste qu'une équipe, l'écran l'annonce : « Terminer : podium » ou continuer. Cœurs sur le tableau des scores et sur les téléphones ; la télécommande rend ou retire une vie (onglet Équipes) et peut finir la partie (onglet Spéciaux). Annuler une révélation rend les vies perdues.</p>
         <h3>Roue des événements</h3>
         <p>Paramètres › Spéciaux. Entre deux manches (règles, présentation ou fin d'une manche), télécommande › « 🎡 Lancer la roue » ou touche <kbd>R</kbd> : une roue tire un événement. Roue par défaut : ✨ Manche en or (points ×2 à la manche suivante), 💥 Supernova (×3), 🕳️ Trou noir (le leader perd 25 %), 🪐 Taxe cosmique (le leader donne 20 % au dernier), 🔄 Inversion des pôles (le leader et le dernier échangent leurs scores), 💀 Mort subite et 🛟 Rattrapage (à la manche suivante), ☄️ Impact de météorite (−30 à une équipe au hasard), 🌘 Éclipse (la première moitié du classement perd 15 %), 🃏 Jokers rechargés. Les cases impossibles (jokers sans jokers, rattrapage à moins de 3 équipes, mort subite ou rattrapage désactivés) sont retirées. Dans l'éditeur, chaque quiz peut avoir <b>sa propre roue</b> (voir « Éditeur de quiz ») ; la case « Roue des événements » d'une manche la fait tourner avant cette manche.</p>
         <h3>Animations</h3>
@@ -170,6 +178,10 @@
         <ul>
             <li><a href="editor.html">L'éditeur</a> fonctionne dans le navigateur ; votre travail est enregistré automatiquement dans ce navigateur (avec des versions à restaurer).</li>
             <li>Partez d'un modèle, ou collez vos questions depuis un tableur (« Coller des questions »).</li>
+            <li>Dans une manche, les questions viennent en premier : « Réglages de la manche » (introduction, règle, déroulé, spéciaux) se déplie d'un appui, avec un résumé quand il est replié. « + Question » en tête de liste ajoute une question.</li>
+            <li>Sur tablette, l'en-tête tient sur une ligne (« Nouveau » et « Ouvrir un .zip » passent dans le menu ⋯) ; sur téléphone, les actions (Annuler, Refaire, Chercher, Tester, Vérifier, Exporter, Plus) forment une barre en bas de l'écran.</li>
+            <li>Classer : 2 ou 3 catégories et jusqu'à 12 éléments, chacun rangé dans sa catégorie. Dans « Coller des questions », une ligne par catégorie : <code>Planète tellurique : Mars, Vénus</code>.</li>
+            <li>Grille de catégories : un thème par colonne ; « Cases par thème » limite le nombre de lignes, « Qui choisit la première case » donne la main au départ.</li>
             <li>Réponses sur le téléphone : une sélection faite mais pas validée à la fin du temps compte quand même (sans bonus de rapidité). La télécommande la signale par ✎.</li>
             <li>Règles : « Règles du jeu » dans le panneau du quiz, et « Règle de la manche » dans chaque manche (sinon l'explication est automatique). Elles s'affichent sur l'écran des règles ; « Voir l'écran des règles » l'ouvre tel qu'il sera projeté.</li>
             <li>Jokers et spéciaux : nombre de jokers par équipe et grand pari final dans le panneau du quiz ; question « Bonus ×2 », « Pariée » ou « Tout ou rien ×3 » et « Indice » dans « Plus d'options » ; « Manche en duel », « Mort subite » et « Rattrapage » dans chaque manche.</li>

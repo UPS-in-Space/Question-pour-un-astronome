@@ -409,7 +409,7 @@ function csvHeaderMap(row) {
     return hits >= 1 && 'question' in map ? map : null;
 }
 
-const TYPE_ALIASES = { buzzer: 'buzzer', qcm: 'qcm', 'vrai/faux': 'truefalse', 'vrai faux': 'truefalse', vraifaux: 'truefalse', truefalse: 'truefalse', estimation: 'estimate', estimate: 'estimate', ordre: 'order', order: 'order', associer: 'match', association: 'match', match: 'match', libre: 'text', 'reponse libre': 'text', text: 'text', devoilement: 'reveal', reveal: 'reveal', image: 'image', intrus: 'intrus', frise: 'timeline', 'ligne du temps': 'timeline', timeline: 'timeline', date: 'timeline', ciel: 'sky', 'carte du ciel': 'sky', sky: 'sky', 'quel astre': 'skyid', skyid: 'skyid', tracer: 'trace', trace: 'trace', geo: 'geo', geolocalisation: 'geo', 'ou est-ce': 'geo' };
+const TYPE_ALIASES = { buzzer: 'buzzer', qcm: 'qcm', 'vrai/faux': 'truefalse', 'vrai faux': 'truefalse', vraifaux: 'truefalse', truefalse: 'truefalse', estimation: 'estimate', estimate: 'estimate', ordre: 'order', order: 'order', associer: 'match', association: 'match', match: 'match', classer: 'sort', classement: 'sort', trier: 'sort', sort: 'sort', libre: 'text', 'reponse libre': 'text', text: 'text', devoilement: 'reveal', reveal: 'reveal', image: 'image', intrus: 'intrus', frise: 'timeline', 'ligne du temps': 'timeline', timeline: 'timeline', date: 'timeline', ciel: 'sky', 'carte du ciel': 'sky', sky: 'sky', 'quel astre': 'skyid', skyid: 'skyid', tracer: 'trace', trace: 'trace', geo: 'geo', geolocalisation: 'geo', 'ou est-ce': 'geo' };
 
 function parseBool(v) {
     const s = fold(v).trim();
@@ -461,6 +461,18 @@ function rowToQuestion(cells, map, roundType) {
             break;
         }
         case 'order': raw.items = [answer, ...others].filter(Boolean).slice(0, 8); break;
+        case 'sort': {
+            // « Planète : Mars, Vénus » / « Étoile : Sirius, Véga » (une catégorie par ligne)
+            const cats = [], items = [];
+            [answer, ...others].filter(Boolean).forEach(line => {
+                const m = /^\s*([^:=]+?)\s*[:=]\s*(.+)$/.exec(line);
+                if (!m || cats.length >= 3) return;
+                cats.push(m[1]);
+                m[2].split(/\s*[,;·]\s*/).filter(Boolean).forEach(t => items.push({ text: t, cat: cats.length - 1 }));
+            });
+            if (cats.length >= 2) { raw.cats = cats; raw.items = items.slice(0, 12); }
+            break;
+        }
         case 'match': raw.pairs = [answer, ...others].filter(Boolean).map(s => { const [l, r = ''] = s.split(/\s*(?:=|->|→|:)\s*/); return { left: l || '', right: r }; }).slice(0, 6); break;
         case 'text': raw.a = answer; raw.accept = others.slice(0, 30); break;
         case 'intrus': raw.choices = [answer, ...others].filter(Boolean).slice(0, 4).map((t, i) => ({ text: t, correct: i === 0 })); break;
@@ -713,6 +725,7 @@ function convertQuestion(q, fromType, toType, inMixed) {
         else { const m = /(-?[\d\s .,]+)\s*(.*)$/.exec(answer || ''); const v = m ? parseNumber(m[1]) : null; if (v != null && !Number.isNaN(v)) { n.value = v; n.unit = m[2].trim(); } }
     }
     if (toType === 'order' && fromType === 'order') { n.items = q.items.slice(); n.scoring = QF.clone(q.scoring); }
+    if (toType === 'sort' && fromType === 'sort') { n.cats = q.cats.slice(); n.items = QF.clone(q.items); n.scoring = QF.clone(q.scoring); }
     if (toType === 'match' && fromType === 'match') { n.pairs = QF.clone(q.pairs); n.scoring = QF.clone(q.scoring); }
     if (toType === 'image' && fromType === 'image') ['variant', 'grid', 'pin', 'phoneImg', 'scoring'].forEach(k => { n[k] = QF.clone(q[k]); });
     if (toType === 'geo' && fromType === 'geo') ['map', 'mapImg', 'place', 'showNames', 'pin', 'scoring'].forEach(k => { n[k] = QF.clone(q[k]); });
@@ -1054,17 +1067,17 @@ window.imageFieldHtml = function (scope, id, path, emptyLabel) {
 
 // Choix du type d'une manche : mini-schéma de l'écran et du téléphone
 const TYPE_SKETCH = {
-    buzzer: ['Question lue', 'BUZZ'], carte: ['Thèmes au choix', 'Choisir · BUZZ'], progressive: ['Texte lettre à lettre', 'BUZZ'],
+    buzzer: ['Question lue', 'BUZZ'], carte: ['Thèmes au choix', 'Choisir · BUZZ'], grid: ['Grille thèmes × valeurs', 'Choisir une case · BUZZ'], progressive: ['Texte lettre à lettre', 'BUZZ'],
     qcm: ['Question + A B C D', 'A B / C D'], truefalse: ['Affirmation', 'Vrai / Faux'], estimate: ['Question + unité', '123 ▸ Valider'],
-    image: ['Image + grille', 'Case / épingle'], sky: ['Carte du ciel', 'Épingle sur le ciel'], skyid: ['Astre entouré sur le ciel', 'A B / C D'], trace: ['Étoiles sans les traits', 'Relier les étoiles'], geo: ['Photo ou vidéo à situer', 'Carte · épingle'], order: ['Éléments mélangés', '1 · 2 · 3'], match: ['Deux colonnes', 'A ↔ 1'],
+    image: ['Image + grille', 'Case / épingle'], sky: ['Carte du ciel', 'Épingle sur le ciel'], skyid: ['Astre entouré sur le ciel', 'A B / C D'], trace: ['Étoiles sans les traits', 'Relier les étoiles'], geo: ['Photo ou vidéo à situer', 'Carte · épingle'], order: ['Éléments mélangés', '1 · 2 · 3'], match: ['Deux colonnes', 'A ↔ 1'], sort: ['Éléments + catégories', 'Ranger dans 2-3 colonnes'],
     text: ['Question', 'Taper la réponse'], reveal: ['Image floue → nette', 'BUZZ'], mixed: ['Tous les types', 'Selon la question'],
     intrus: ['4 éléments, 1 intrus', 'A B / C D'], timeline: ['Frise + dates', '◀ année ▶'], rafale: ['Affirmations en série', 'Vrai / Faux ×10']
 };
 // Types rangés par famille ; la carte survolée s'affiche en grand à droite (écran + téléphone)
 const TYPE_GROUPS = [
-    { title: 'Au buzzer', sub: "La première équipe qui buzze répond à l'oral", types: ['buzzer', 'progressive', 'reveal', 'carte'] },
+    { title: 'Au buzzer', sub: "La première équipe qui buzze répond à l'oral", types: ['buzzer', 'progressive', 'reveal', 'carte', 'grid'] },
     { title: 'Tout le monde répond', sub: 'Chacun répond sur son téléphone', types: ['qcm', 'truefalse', 'text', 'estimate', 'intrus', 'rafale'] },
-    { title: 'Placer, classer, relier', sub: 'Sur une image, une carte ou une frise', types: ['image', 'geo', 'order', 'match', 'timeline'] },
+    { title: 'Placer, classer, relier', sub: 'Sur une image, une carte ou une frise', types: ['image', 'geo', 'order', 'sort', 'match', 'timeline'] },
     { title: 'Le ciel', sub: "Carte du ciel, oculaire de télescope, ciel d'une date", types: ['sky', 'skyid', 'trace'] },
     { title: 'Mélange', sub: 'Un type différent à chaque question', types: ['mixed'] }
 ];
@@ -1424,10 +1437,43 @@ document.addEventListener('keydown', e => {
         mk('btn-theme', '☀ Thème clair', '', toggleEditorTheme),
         mk('btn-help', 'Raccourcis clavier (?)', '', showShortcuts)
     );
-    menu.querySelectorAll('button').forEach(b => { b.className = 'ed-more-item'; b.addEventListener('click', () => { menu.hidden = true; }); });
+    // Écrans étroits : « Nouveau » et « Ouvrir un .zip » passent dans ce menu
+    const narrow = [['Nouveau', () => newQuizAction()], ['Ouvrir un .zip', () => document.getElementById('open-zip').click()]]
+        .map(([label, fn]) => { const b = mk(null, label, '', fn); b.dataset.narrow = '1'; return b; });
+    menu.prepend(...narrow);
+    menu.querySelectorAll('button').forEach(b => { b.className = 'ed-more-item' + (b.dataset.narrow ? ' narrow-only' : ''); b.addEventListener('click', () => { menu.hidden = true; }); });
+    [...nav.querySelectorAll(':scope > button')].filter(b => /^(Nouveau|Ouvrir un \.zip)$/.test(b.textContent.trim())).forEach(b => b.classList.add('wide-only'));
     const more = mk('btn-more', 'Plus ▾', 'Autres actions', e => { e.stopPropagation(); menu.hidden = !menu.hidden; });
     more.setAttribute('aria-haspopup', 'true');
     nav.append(more, menu);
+    // Icône + libellé (libellé court sur téléphone, où ces boutons forment la barre du bas)
+    const IC = {
+        undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+        redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
+        search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
+        play: '<path d="M8 5.5v13l11-6.5z"/>',
+        check: '<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M8.8 12.2l2.2 2.2 4.4-4.6"/>',
+        export: '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19h14"/>',
+        more: '<circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/>'
+    };
+    const deco = (b, icon, short) => {
+        if (!b) return;
+        const pill = b.querySelector('.count-pill');
+        const label = b.textContent.replace(pill ? pill.textContent : '', '').trim();
+        b.innerHTML = `<svg class="ba-ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[icon]}</svg><span class="lbl">${label}</span>`;
+        b.dataset.short = short;
+        if (pill) b.appendChild(pill);
+    };
+    const byText = re => [...nav.querySelectorAll(':scope > button')].find(b => re.test(b.textContent));
+    deco(document.getElementById('btn-undo'), 'undo', 'Annuler');
+    deco(document.getElementById('btn-redo'), 'redo', 'Refaire');
+    deco(document.getElementById('btn-search'), 'search', 'Chercher');
+    deco(byText(/^Tester le quiz/), 'play', 'Tester');
+    deco(byText(/^Vérifier/), 'check', 'Vérifier');
+    deco(byText(/^Exporter le \.zip/), 'export', 'Exporter');
+    deco(more, 'more', 'Plus');
+    more.querySelector('.lbl').textContent = 'Plus';
+    document.body.classList.add('has-actionbar');
     document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target) && e.target !== more) menu.hidden = true; });
     const header = document.querySelector('.ed-header');
     header.insertBefore(mk('btn-side', '☰ Manches', 'Afficher / masquer les manches', () => document.body.classList.toggle('side-open'), 'btn btn-secondary btn-sm side-toggle'), header.firstChild);
@@ -1498,6 +1544,7 @@ function extraTypeBlockHtml(q, type) {
             <label class="f"><span class="f-label">${sc.mode === 'gradient' ? 'Écart maximal (années)' : 'Marge (années)'}</span>
                 <input class="input" type="number" min="1" max="100000" step="1" ${B('scoring.tolerance', 'num')} value="${sc.tolerance}"></label>` : ''}`;
     }
+    if (type === 'sort') return sortBlockHtml(q);
     if (type === 'rafale') {
         const rows = q.statements.map((st, i) => `
             <div class="seq-row rafale-row">
@@ -1515,6 +1562,48 @@ function extraTypeBlockHtml(q, type) {
     }
     return '';
 }
+
+// Classer : 2 ou 3 catégories, chaque élément rangé dans l'une d'elles
+function sortBlockHtml(q) {
+    const nc = q.cats.length;
+    const cats = q.cats.map((c, k) => `
+        <span class="sort-cat-dot k${k}">${k + 1}</span>
+        <input class="input" ${bind('question', q.id, `cats.${k}`, 'text', 'data-refresh="head"')} value="${valueAttr(c)}" maxlength="40" placeholder="${['ex. Planète', 'ex. Étoile', 'ex. Galaxie'][k]}">`).join('');
+    const rows = q.items.map((it, i) => `
+        <div class="seq-row sort-row">
+            <input class="input" ${bind('question', q.id, `items.${i}.text`, 'text', 'data-refresh="head"')} value="${valueAttr(it.text)}" maxlength="80" placeholder="Élément ${i + 1}">
+            <div class="seg" role="group" aria-label="Catégorie">
+                ${q.cats.map((c, k) => `<button type="button" class="seg-btn ${it.cat === k ? 'on' : ''}" aria-pressed="${it.cat === k}" data-act="sort-cat" data-id="${q.id}" data-i="${i}" data-k="${k}" title="${esc(c.trim() || 'Catégorie ' + (k + 1))}"><span class="sort-cat-dot k${k}">${k + 1}</span></button>`).join('')}
+            </div>
+            <button type="button" class="icon-btn" data-act="sort-del" data-id="${q.id}" data-i="${i}" title="Retirer" ${q.items.length <= 2 ? 'disabled' : ''}>${ICON.x}</button>
+        </div>`).join('');
+    return `
+        <div class="f f-wide"><span class="f-label">Catégories <span class="muted">(2 ou 3 colonnes sur le téléphone)</span></span>
+            <div class="sort-cats">${cats}
+                ${nc < 3 ? `<button type="button" class="btn btn-ghost btn-xs" data-act="sort-cat-add" data-id="${q.id}">${ICON.plus} 3ᵉ catégorie</button>`
+                    : `<button type="button" class="btn btn-ghost btn-xs" data-act="sort-cat-del" data-id="${q.id}">${ICON.x} Retirer la 3ᵉ</button>`}
+            </div></div>
+        <div class="f f-wide"><span class="f-label">Éléments à classer <span class="muted">(touchez 1, 2 ou 3 pour la bonne catégorie ; mélangés pendant le jeu)</span></span>
+            <div class="seq-list">${rows}</div>
+            ${q.items.length < 12 ? `<button type="button" class="btn btn-ghost btn-xs" data-act="sort-add" data-id="${q.id}">${ICON.plus} Ajouter un élément</button>` : ''}
+        </div>
+        ${scoringSegHtml(q)}`;
+}
+ACTIONS['sort-cat'] = el => { const q = findQuestion(el.dataset.id).q; q.items[Number(el.dataset.i)].cat = Number(el.dataset.k); touch(); rerenderCard(q.id); };
+ACTIONS['sort-add'] = el => {
+    const q = findQuestion(el.dataset.id).q;
+    if (q.items.length < 12) q.items.push({ text: '', cat: q.items.length % q.cats.length });
+    touch(); rerenderCard(q.id);
+    const inputs = document.querySelectorAll(`#card-${q.id} .sort-row input`);
+    if (inputs.length) inputs[inputs.length - 1].focus();
+};
+ACTIONS['sort-del'] = el => { const q = findQuestion(el.dataset.id).q; if (q.items.length > 2) q.items.splice(Number(el.dataset.i), 1); touch(); rerenderCard(q.id); };
+ACTIONS['sort-cat-add'] = el => { const q = findQuestion(el.dataset.id).q; if (q.cats.length < 3) q.cats.push(''); touch(); rerenderCard(q.id); };
+ACTIONS['sort-cat-del'] = el => {
+    const q = findQuestion(el.dataset.id).q;
+    if (q.cats.length > 2) { q.cats.pop(); q.items.forEach(x => { if (x.cat >= q.cats.length) x.cat = q.cats.length - 1; }); }
+    touch(); rerenderCard(q.id);
+};
 
 ACTIONS['rafale-toggle'] = el => { const q = findQuestion(el.dataset.id).q; const st = q.statements[Number(el.dataset.i)]; st.answer = !st.answer; touch(); rerenderCard(q.id); };
 ACTIONS['rafale-add'] = el => {
@@ -1545,6 +1634,7 @@ const phoneMockHtmlBase = phoneMockHtml;
 window.phoneMockHtml = function (q, type) {
     if (type === 'intrus') return `<div class="ph-choices">${q.choices.map((c, i) => c.text.trim() ? `<span class="pv-choice c${i}"><span class="choice-letter">${CHOICE_LETTERS[i]}</span>${esc(c.text)}</span>` : '').join('')}</div>`;
     if (type === 'timeline') return `<div class="ph-estimate"><span class="ph-input">Année</span></div><span class="ph-note">◀ frise ▶</span><span class="ph-btn">Valider</span>`;
+    if (type === 'sort') { const first = q.items.find(x => x.text.trim()); return `<div class="ph-choices"><span class="pv-choice c1">${esc(first ? first.text : '…')}</span>${q.cats.map((c, k) => `<span class="pv-choice c${k === 2 ? 2 : k}">${esc(c || '…')}</span>`).join('')}</div><span class="ph-btn">Valider</span>`; }
     if (type === 'rafale') { const first = q.statements.find(x => x.text.trim()); return `<span class="ph-note">1 / ${q.statements.length}</span><div class="ph-choices"><span class="pv-choice c1">${esc(first ? first.text : '…')}</span><span class="pv-choice c2">Vrai</span><span class="pv-choice c3">Faux</span></div>`; }
     return phoneMockHtmlBase(q, type);
 };
@@ -1556,6 +1646,10 @@ function extraPreviewMiddle(q, type, reveal) {
         const lo = q.min != null ? q.min : (q.value != null ? q.value - 100 : 1900), hi = q.max != null ? q.max : (q.value != null ? q.value + 100 : 2030);
         const pos = q.value != null && hi > lo ? Math.min(100, Math.max(0, (q.value - lo) / (hi - lo) * 100)) : 50;
         return `<div class="pv-timeline"><span>${esc(String(lo))}</span><div class="pv-axis">${reveal && q.value != null ? `<b style="left:${pos}%">${esc(String(q.value))}</b>` : ''}</div><span>${esc(String(hi))}</span></div>`;
+    }
+    if (type === 'sort') {
+        if (!reveal) return `<div class="pv-sort"><p>${q.cats.map(c => `<b>${esc(c || '…')}</b>`).join(' · ')}</p><ul class="pv-seq">${q.items.filter(x => x.text.trim()).map(x => `<li>${esc(x.text)}</li>`).join('')}</ul></div>`;
+        return `<div class="pv-sort">${q.cats.map((c, k) => `<p><b>${esc(c || '…')}</b> : ${esc(q.items.filter(x => x.text.trim() && x.cat === k).map(x => x.text).join(', ') || '—')}</p>`).join('')}</div>`;
     }
     if (type === 'rafale') return `<ol class="pv-seq">${q.statements.filter(x => x.text.trim()).map(x => `<li>${esc(x.text)}${reveal ? ` <b>${x.answer ? 'Vrai' : 'Faux'}</b>` : ''}</li>`).join('')}</ol>`;
     return '';
@@ -1679,6 +1773,7 @@ const PEEK_SAMPLES = {
     trace: { q: 'Reliez les étoiles de la constellation : Orion.' },
     geo: { q: 'Où cette photo a-t-elle été prise ?' },
     order: { q: 'Du plus proche au plus loin du Soleil :', items: ['Mercure', 'Vénus', 'Terre'] },
+    sort: { q: 'Planète ou étoile ?', cats: ['Planète', 'Étoile'], sortItems: [['Mars', 0], ['Sirius', 1], ['Vénus', 0], ['Véga', 1]] },
     match: { q: 'Associez chaque planète à sa lune :', pairs: [['Terre', 'Lune'], ['Mars', 'Phobos'], ['Jupiter', 'Io']] },
     text: { q: 'Qui a marché le premier sur la Lune ?' },
     intrus: { q: "Trouvez l'intrus :", choices: ['Io', 'Europe', 'Titan', 'Callisto'] },
@@ -1693,6 +1788,8 @@ function peekSampleQuestion(type) {
     if (s.choices) q.choices = s.choices.map((text, i) => ({ text, correct: type === 'intrus' ? i === 2 : i === 0 }));
     if (s.unit) q.unit = s.unit;
     if (s.items) q.items = s.items.slice();
+    if (s.cats) q.cats = s.cats.slice();
+    if (s.sortItems) q.items = s.sortItems.map(([text, cat]) => ({ text, cat }));
     if (s.pairs) q.pairs = s.pairs.map(([left, right]) => ({ left, right }));
     if (s.statements) q.statements = s.statements.map((text, i) => ({ text, answer: i !== 1 }));
     if (type === 'image') q.variant = 'pin';
@@ -1711,11 +1808,13 @@ function peekScreenExtra(type, q) {
         case 'skyid': return `<span class="peek-art peek-stars"><em>◯</em></span><span class="peek-choices">${q.choices.map((c, i) => `<i class="c${i}">${esc(c.text)}</i>`).join('')}</span>`;
         case 'geo': return '<span class="peek-art peek-photo"><em>📷</em></span>';
         case 'order': return `<span class="peek-list">${q.items.slice().reverse().map(x => `<i>${esc(x)}</i>`).join('')}</span>`;
+        case 'sort': return `<span class="peek-choices two">${q.cats.map((c, k) => `<i class="c${k}">${esc(c)}</i>`).join('')}</span><span class="peek-list">${q.items.map(x => `<i>${esc(x.text)}</i>`).join('')}</span>`;
         case 'match': return `<span class="peek-list">${q.pairs.map(p => `<i>${esc(p.left)} ↔ ?</i>`).join('')}</span>`;
         case 'timeline': return '<span class="peek-axis"><b>1950</b><i></i><b>2000</b></span>';
         case 'rafale': return '<span class="peek-list"><i>10 affirmations à enchaîner</i></span>';
         case 'buzzer': return '<span class="peek-list"><i>La première équipe qui buzze répond</i></span>';
         case 'progressive': return '<span class="peek-list"><i>Le texte apparaît lettre par lettre…</i></span>';
+        case 'grid': return '<span class="peek-grid"><i>Planètes</i><i>Étoiles</i><i>Missions</i><b>10</b><b>10</b><b>10</b><b>20</b><b>20</b><b>20</b><b>30</b><b>30</b><b>30</b></span>';
         case 'carte': return '<span class="peek-choices"><i class="c0">Planètes</i><i class="c1">Étoiles</i><i class="c2">Missions</i><i class="c3">Histoire</i></span>';
         case 'mixed': return '<span class="peek-choices"><i class="c0">Buzzer</i><i class="c1">QCM</i><i class="c2">Estimation</i><i class="c3">Ordre</i></span>';
         default: return '';

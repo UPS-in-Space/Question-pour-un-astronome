@@ -82,6 +82,11 @@ const SETTINGS_SCHEMA = [
             { key: 'streakBonus', label: 'Bonus de série', type: 'choice', def: 5, dependsOn: 'streak',
               options: [[0, 'Aucun'], [5, '+5'], [10, '+10']],
               hint: "Points en plus à chaque bonne réponse tant que l'équipe est en feu (à l'échelle de la manche)." },
+            { key: 'survival', label: 'Mode survie', type: 'toggle', def: 0,
+              hint: "Chaque équipe a des vies ❤ pour toute la partie : une erreur (ou pas de réponse sur le téléphone) coûte une vie. À 0, l'équipe ne joue plus. La dernière équipe en lice gagne." },
+            { key: 'survivalLives', label: 'Vies par équipe', type: 'choice', def: 3, dependsOn: 'survival',
+              options: [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']],
+              hint: "La télécommande peut rendre ou retirer une vie en cours de partie." },
             { key: 'wheel', label: 'Roue des événements', type: 'toggle', def: 1,
               hint: "Entre deux manches : une roue tirée au sort (points doublés, pluie de points, impôt sur le leader…). Lancée par la télécommande, ou prévue dans le quiz." }
         ]

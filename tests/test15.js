@@ -41,7 +41,7 @@ await v.page.evaluate(()=>client.send({type:'master_cmd',action:'moveRound',inde
 check(await h.page.evaluate(()=>customGame.quiz.rounds[0].title==='Buzz'),'viewer commands are ignored');
 
 // Renommer
-await m.page.click('text=Scores');await m.page.click('#score-list .score-row:has-text("Alpha") .score-who');await m.page.click('#score-list .score-row:has-text("Alpha") .rename');
+await m.page.click('#tab-btn-teams');await m.page.click('#score-list .score-row:has-text("Alpha") .score-who');await m.page.click('#score-list .score-row:has-text("Alpha") .rename');
 check(await waitFor(()=>m.page.isVisible('.ui-dialog .ui-dialog-input')),'rename asks inside the page, not with a browser box');
 await m.page.fill('.ui-dialog-input','Nouveau Nom');await m.page.click('.ui-dialog-ok');
 check(await waitFor(()=>h.page.evaluate(()=>!!getTeam('Nouveau Nom')&&!getTeam('Alpha'))),'team renamed from the remote');

@@ -7,16 +7,16 @@
     <title>Télécommande · Questions pour un Astronome</title>
     <link rel="icon" type="image/png" href="assets/logo.png">
     <link rel="manifest" href="manifest.webmanifest">
-    <link href="vendor/fonts/fonts.css?v=2026.12.07-2132" rel="stylesheet">
-    <link rel="stylesheet" href="css/theme.css?v=2026.12.07-2132">
-    <link rel="stylesheet" href="css/master.css?v=2026.12.07-2132">
-    <script src="js/compat.js?v=2026.12.07-2132" data-webrtc="1"></script>
-    <script src="config/asso.js?v=2026.12.07-2132"></script>
-    <script src="js/about.js?v=2026.12.07-2132"></script>
-    <script src="vendor/peerjs.min.js?v=2026.12.07-2132"></script>
-    <script src="config/turn-config.js?v=2026.12.07-2132"></script>
-    <script src="js/common.js?v=2026.12.07-2132"></script>
-    <script src="js/settings-ui.js?v=2026.12.07-2132"></script>
+    <link href="vendor/fonts/fonts.css?v=2026.12.14-2103" rel="stylesheet">
+    <link rel="stylesheet" href="css/theme.css?v=2026.12.14-2103">
+    <link rel="stylesheet" href="css/master.css?v=2026.12.14-2103">
+    <script src="js/compat.js?v=2026.12.14-2103" data-webrtc="1"></script>
+    <script src="config/asso.js?v=2026.12.14-2103"></script>
+    <script src="js/about.js?v=2026.12.14-2103"></script>
+    <script src="vendor/peerjs.min.js?v=2026.12.14-2103"></script>
+    <script src="config/turn-config.js?v=2026.12.14-2103"></script>
+    <script src="js/common.js?v=2026.12.14-2103"></script>
+    <script src="js/settings-ui.js?v=2026.12.14-2103"></script>
 </head>
 <body>
 
@@ -47,22 +47,24 @@
         <button type="button" class="about-link" onclick="QPA.openAbout()">À propos</button>
     </main>
 
-    <!-- Télécommande -->
+    <!-- Télécommande : onglets Jeu / Équipes / Spéciaux / Paramètres (barre en bas) -->
     <div id="master-screen">
         <header class="m-header">
             <div class="m-phase">
                 <span id="conn-status" class="conn-dot" title="Connexion"></span>
-                <span id="ui-phase">En attente…</span>
-                <span id="m-timer" class="m-timer" hidden></span>
+                <div class="m-titles">
+                    <span id="ui-phase">En attente…</span>
+                    <span id="ui-sub" class="m-sub" hidden></span>
+                </div>
             </div>
-            <div class="m-actions">
-                <button class="chip-btn" onclick="openOverlay('score-overlay')">Scores</button>
-                <button class="chip-btn" onclick="openOverlay('settings-overlay')" aria-label="Paramètres">Paramètres</button>
-            </div>
+            <span id="m-timer" class="m-timer" hidden></span>
         </header>
 
-        <section class="content-area">
+        <section class="content-area" id="tab-game">
             <div id="team-strip" class="team-strip" hidden aria-label="Équipes"></div>
+            <!-- Spéciaux en cours (bonus, paris, duel) : toucher pour les gérer -->
+            <button type="button" id="specials-strip" class="specials-strip" onclick="openSpecials()" hidden></button>
+            <div id="paused-banner" class="paused-banner" style="display: none;">⏸ Partie en pause : les téléphones attendent.</div>
             <div id="guide-card" class="card card-guide" hidden>
                 <div class="guide-top">
                     <div class="eyebrow">Guide de l'animateur · <span id="guide-pos"></span></div>
@@ -73,14 +75,26 @@
                 <p class="guide-todo" id="guide-todo"></p>
             </div>
             <button type="button" class="guide-show" id="guide-show" hidden onclick="setGuideHidden(false)">Afficher le guide de l'animateur</button>
-            <div class="card">
+            <div id="grid-card" class="card card-grid" hidden>
+                <div class="eyebrow" id="grid-title">Grille</div>
+                <div id="grid-board" class="m-grid"></div>
+                <button type="button" id="grid-go" class="btn btn-primary btn-block" hidden></button>
+                <details id="grid-hand-fold" class="m-fold">
+                    <summary>Donner la main à une autre équipe</summary>
+                    <div id="grid-hands" class="chip-row"></div>
+                </details>
+            </div>
+            <div class="card card-question" id="q-card">
                 <div class="eyebrow">Question</div>
                 <img id="ui-question-img" class="q-thumb" alt="" hidden>
                 <div class="q-text" id="ui-question">En attente du lancement du jeu…</div>
             </div>
 
-            <div class="card card-answer">
-                <div class="eyebrow">Réponse</div>
+            <div class="card card-answer" id="answer-card">
+                <div class="card-top">
+                    <div class="eyebrow">Réponse</div>
+                    <button type="button" id="answer-eye" class="eye-btn" onclick="toggleAnswerHidden()" aria-pressed="false">Masquer</button>
+                </div>
                 <div class="a-text" id="ui-answer">••••••••</div>
                 <div class="desc-box" id="ui-answer-description">
                     <div class="eyebrow">Infos</div>
@@ -91,9 +105,18 @@
                 <div class="eyebrow">Notes de l'animateur</div>
                 <div class="desc-text" id="host-notes-text"></div>
             </div>
+            <div id="text-review" class="card" hidden>
+                <div class="eyebrow">Réponses libres · touchez pour corriger</div>
+                <div id="text-review-list" class="text-review-list"></div>
+            </div>
             <div id="next-preview" class="card card-next" hidden>
                 <div class="eyebrow">Question suivante</div>
                 <div class="desc-text" id="next-preview-text"></div>
+            </div>
+            <div id="wheel-card" class="card card-wheel" hidden>
+                <div class="eyebrow">Roue des événements</div>
+                <p id="wheel-info" class="wheel-info"></p>
+                <button id="wheel-spin" type="button" class="btn btn-primary">🎡 Lancer la roue</button>
             </div>
             <div id="public-card" class="card card-public" hidden>
                 <div class="eyebrow">Public · <span id="public-count"></span></div>
@@ -130,30 +153,19 @@
                     <div id="game-setup-panel" class="gs-panel"></div>
                 </details>
             </div>
-            <div id="wheel-card" class="card card-wheel" hidden>
-                <div class="eyebrow">Roue des événements</div>
-                <p id="wheel-info" class="wheel-info"></p>
-                <button id="wheel-spin" type="button" class="btn btn-primary">🎡 Lancer la roue</button>
-            </div>
             <div id="round-order" class="card" hidden>
                 <div class="eyebrow">Ordre des manches · modifiable jusqu'au lancement</div>
                 <ol id="round-order-list" class="round-order-list"></ol>
             </div>
-            <div id="text-review" class="card" hidden>
-                <div class="eyebrow">Réponses libres · touchez pour corriger</div>
-                <div id="text-review-list" class="text-review-list"></div>
-            </div>
         </section>
 
-        <div id="paused-banner" class="paused-banner" style="display: none;">Partie en pause : les téléphones attendent.</div>
-        <!-- Spéciaux en cours (bonus, paris, duel) : toucher pour les gérer -->
-        <button type="button" id="specials-strip" class="specials-strip" onclick="openSpecials()" hidden></button>
-
+        <!-- Commandes de l'instant : une action principale, puis les outils -->
         <section class="control-area">
+            <div id="ctrl-hint" class="ctrl-hint" hidden></div>
             <div id="ctrl-standard">
                 <div class="stack">
-                    <button id="btn-reveal" class="btn btn-primary btn-block btn-xl" onclick="sendCmd('reveal')">Révéler la réponse</button>
-                    <button id="btn-skip" class="btn btn-primary btn-block btn-xl" onclick="requestSkip()" disabled hidden>Question suivante</button>
+                    <button id="btn-reveal" class="btn btn-primary btn-block btn-xl" onclick="sendCmd('reveal')"><span class="btn-ico" aria-hidden="true">👁</span>Révéler la réponse</button>
+                    <button id="btn-skip" class="btn btn-primary btn-block btn-xl" onclick="requestSkip()" disabled hidden>Question suivante<span class="btn-ico end" aria-hidden="true">→</span></button>
                 </div>
                 <div class="skip-note" id="skip-note" hidden></div>
             </div>
@@ -161,7 +173,7 @@
             <div id="phase-transition" style="display: none;">
                 <div class="turn-info" id="phase-transition-title">Transition</div>
                 <div class="stack">
-                    <button id="btn-phase-transition" class="btn btn-primary btn-block btn-lg" onclick="requestTransition()">Continuer</button>
+                    <button id="btn-phase-transition" class="btn btn-primary btn-block btn-xl" onclick="requestTransition()">Continuer</button>
                     <button id="btn-phase-alt" class="btn btn-secondary btn-block" onclick="requestTransition(true)" style="display: none;"></button>
                 </div>
             </div>
@@ -169,8 +181,8 @@
             <div id="ctrl-p2" style="display: none;">
                 <div class="turn-info">Réponse de <strong id="p2-team-name"></strong></div>
                 <div class="grid-2">
-                    <button class="btn btn-ok btn-lg" onclick="sendCmd('p2_resolve', true)">Vrai</button>
-                    <button class="btn btn-ko btn-lg" onclick="sendCmd('p2_resolve', false)">Faux</button>
+                    <button class="btn btn-ok btn-xl" onclick="sendCmd('p2_resolve', true)">✓ Vrai</button>
+                    <button class="btn btn-ko btn-xl" onclick="sendCmd('p2_resolve', false)">✗ Faux</button>
                 </div>
                 <div class="skip-note">Faux : les autres équipes peuvent voler les points.</div>
             </div>
@@ -186,17 +198,12 @@
             </div>
 
             <div id="ctrl-extra" class="ctrl-extra" style="display: none;">
-                <button id="btn-open-now" class="btn btn-ghost" onclick="sendCmd('openNow')" style="display: none;">Ouvrir les buzzers</button>
-                <button id="btn-timer" class="btn btn-ghost" onclick="sendCmd('toggleTimer')" style="display: none;">Pause minuteur</button>
+                <button id="btn-open-now" class="pill-btn" onclick="sendCmd('openNow')" style="display: none;">🔓 Ouvrir les buzzers</button>
+                <button id="btn-timer" class="pill-btn" onclick="sendCmd('toggleTimer')" style="display: none;">Pause minuteur</button>
                 <span id="timer-adjust" class="timer-adjust" style="display: none;">
-                    <button class="btn btn-ghost" onclick="sendTimerAdjust(-1)" aria-label="Retirer 10 secondes">−10 s</button>
-                    <button class="btn btn-ghost" onclick="sendTimerAdjust(1)" aria-label="Ajouter 10 secondes">+10 s</button>
+                    <button class="pill-btn" onclick="sendTimerAdjust(-1)" aria-label="Retirer 10 secondes">−10 s</button>
+                    <button class="pill-btn" onclick="sendTimerAdjust(1)" aria-label="Ajouter 10 secondes">+10 s</button>
                 </span>
-            </div>
-            <div id="ctrl-danger" class="ctrl-danger" style="display: none;" aria-label="Attention">
-                <span class="danger-label">Attention</span>
-                <button id="btn-undo" class="btn btn-ghost" onclick="sendCmd('undo')" style="display: none;">Annuler la décision</button>
-                <button id="btn-discard" class="btn btn-ghost" onclick="requestDiscard()" style="display: none;" title="Question ratée ou mal formulée : aucun point">Passer la question</button>
             </div>
 
             <div id="buzz-for" class="buzz-for" style="display: none;">
@@ -208,10 +215,25 @@
                 <button id="tool-pause" class="tool-btn" onclick="sendCmd('pause')" style="display: none;">⏸ Pause</button>
                 <button id="tool-media" class="tool-btn" onclick="sendCmd('media')" style="display: none;">▶ Son / vidéo</button>
                 <button id="tool-sound" class="tool-btn" onclick="sendCmd('sound')">🔊 Son</button>
-                <button id="tool-specials" class="tool-btn tool-specials" onclick="openSpecials()" style="display: none;" title="Bonus ×2, paris, duel, jokers">✦ Spéciaux<span id="specials-count" class="tool-count" hidden></span></button>
+            </div>
+            <div id="ctrl-danger" class="ctrl-danger" style="display: none;" aria-label="Attention">
+                <button id="btn-undo" class="pill-btn danger" onclick="sendCmd('undo')" style="display: none;">↶ Annuler la décision</button>
+                <button id="btn-discard" class="pill-btn danger" onclick="requestDiscard()" style="display: none;" title="Question ratée ou mal formulée : aucun point">Passer la question</button>
+                <button id="btn-end-round" class="pill-btn danger" type="button" style="display: none;" title="Les questions restantes de la manche ne sont pas jouées">⏭ Terminer la manche</button>
             </div>
             <div id="net-stats" class="net-stats" hidden></div>
         </section>
+
+        <nav class="m-tabs" id="m-tabs" aria-label="Sections de la télécommande">
+            <button type="button" class="m-tab current" data-tab="game" id="tab-btn-game" aria-current="page">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg><span>Jeu</span></button>
+            <button type="button" class="m-tab" data-tab="score-overlay" id="tab-btn-teams">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm7.5 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20c0-3.3 3.1-6 7-6s7 2.7 7 6v1H2zm15.5 1v-1c0-2-.8-3.8-2.2-5.1.4-.1.8-.1 1.2-.1 3 0 5.5 2.1 5.5 5v1.2z"/></svg><span>Équipes</span><i id="teams-badge" class="tab-badge" hidden></i></button>
+            <button type="button" class="m-tab" data-tab="specials-overlay" id="tool-specials" title="Bonus ×2, paris, duel, jokers, survie">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.2 6.3L20.5 10l-6.3 2.2L12 18.5l-2.2-6.3L3.5 10l6.3-1.7zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg><span>Spéciaux</span><span id="specials-count" class="tool-count" hidden></span></button>
+            <button type="button" class="m-tab" data-tab="settings-overlay" id="tab-btn-settings">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6c-.6.3-1.2.6-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1l.4 2.6h4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg><span>Paramètres</span></button>
+        </nav>
     </div>
 
     <!-- Une équipe a buzzé -->
@@ -221,32 +243,42 @@
             <div class="overlay-title" id="buzz-team-title">Équipe</div>
             <div class="overlay-timer" id="buzz-overlay-timer" hidden></div>
             <div class="grid-2">
-                <button class="btn btn-ok btn-lg" onclick="sendCmd('resolve', true)">Vrai</button>
-                <button class="btn btn-ko btn-lg" onclick="sendCmd('resolve', false)">Faux</button>
+                <button class="btn btn-ok btn-xl" onclick="sendCmd('resolve', true)">✓ Vrai</button>
+                <button class="btn btn-ko btn-xl" onclick="sendCmd('resolve', false)">✗ Faux</button>
             </div>
             <button id="btn-undo-overlay" class="btn btn-ghost overlay-undo" onclick="sendCmd('undo')" style="display: none;">Annuler la décision précédente</button>
         </div>
     </div>
 
     <!-- Correction des scores -->
-    <div id="score-overlay" class="overlay" onclick="if(event.target === this) closeOverlay('score-overlay')">
+    <div id="score-overlay" class="overlay page">
         <div class="sheet">
             <div class="sheet-head">
-                <div><h2>Scores</h2><small id="score-summary" class="score-summary"></small></div>
-                <button class="btn btn-ghost" onclick="closeOverlay('score-overlay')">Fermer</button>
+                <div><h2>Équipes</h2><small id="score-summary" class="score-summary"></small></div>
+                <button class="btn btn-ghost btn-close" onclick="closeOverlay('score-overlay')">Fermer</button>
             </div>
             <div id="score-list" class="score-list"></div>
-            <p class="sheet-note">Touchez une équipe pour la gérer : ±10 points, faux départ, renommer, buzzer pour elle (sans téléphone), retirer (deux appuis).</p>
+            <form id="add-team-form" class="add-team" onsubmit="submitAddTeam(this); return false;">
+                <input class="field" name="name" maxlength="15" placeholder="Nom d'une équipe sans téléphone" autocomplete="off" enterkeyhint="done">
+                <button class="btn btn-secondary" type="submit">Ajouter</button>
+            </form>
+            <p class="sheet-note">Touchez une équipe pour la gérer : points, vies, faux départ, renommer, buzzer pour elle (sans téléphone), retirer (deux appuis).</p>
         </div>
     </div>
 
     <!-- Spéciaux : bonus ×2, paris, duel, jokers. Les actions qui annulent quelque chose demandent un second appui. -->
-    <div id="specials-overlay" class="overlay" onclick="if(event.target === this) closeOverlay('specials-overlay')">
+    <div id="specials-overlay" class="overlay page">
         <div class="sheet">
             <div class="sheet-head">
                 <h2>Spéciaux</h2>
-                <button class="btn btn-ghost" onclick="closeOverlay('specials-overlay')">Fermer</button>
+                <button class="btn btn-ghost btn-close" onclick="closeOverlay('specials-overlay')">Fermer</button>
             </div>
+            <section id="sp-survival" class="sp-card" hidden>
+                <div class="sp-head"><h3>❤ Mode survie</h3><span id="sp-survival-state" class="sp-state"></span></div>
+                <p id="sp-survival-note" class="sp-note"></p>
+                <ul id="sp-survival-list" class="sp-list"></ul>
+                <button id="sp-survival-end" class="btn btn-secondary btn-block" type="button" hidden>Terminer la partie : podium</button>
+            </section>
             <section id="sp-bonus" class="sp-card">
                 <div class="sp-head"><h3>Question bonus ×2</h3><span id="sp-bonus-state" class="sp-state"></span></div>
                 <p id="sp-bonus-note" class="sp-note"></p>
@@ -291,12 +323,12 @@
     </div>
 
     <!-- Réglages -->
-    <div id="settings-overlay" class="overlay" onclick="if(event.target === this) closeOverlay('settings-overlay')">
+    <div id="settings-overlay" class="overlay page">
         <div class="sheet">
             <div class="settings-sticky">
                 <div class="sheet-head">
                     <h2>Paramètres</h2>
-                    <button class="btn btn-ghost" onclick="closeOverlay('settings-overlay')">Fermer</button>
+                    <button class="btn btn-ghost btn-close" onclick="closeOverlay('settings-overlay')">Fermer</button>
                 </div>
                 <div id="master-settings-nav"></div>
             </div>
@@ -304,7 +336,7 @@
         </div>
     </div>
 
-    <script src="js/game-setup.js?v=2026.12.07-2132"></script>
-    <script src="js/master.js?v=2026.12.07-2132"></script>
+    <script src="js/game-setup.js?v=2026.12.14-2103"></script>
+    <script src="js/master.js?v=2026.12.14-2103"></script>
 </body>
 </html>

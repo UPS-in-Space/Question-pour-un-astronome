@@ -45,14 +45,14 @@ await m.click('#rules-car-btn');
 check(await waitFor(()=>h.evaluate(()=>document.querySelector('.rules-grid').classList.contains('rules-carousel'))),'remote switches to one at a time');
 
 // ---------- 2. Scores de la télécommande
-await m.click('text=Scores');
+await m.click('#tab-btn-teams');
 check(await waitFor(()=>m.isVisible('#score-list .score-row')),'score sheet open');
 check(await m.evaluate(()=>{const rows=[...document.querySelectorAll('#score-list .score-row')];return rows.length===3&&/Beta/.test(rows[0].textContent)&&rows[0].querySelector('.score-rank').textContent==='🥇'&&/en tête/.test(rows[0].textContent)&&/à 4 pts de la tête/.test(rows[1].textContent);}),'ranking with medals and gap to the leader');
 check(await m.evaluate(()=>/3 équipes · \d connectée/.test(document.getElementById('score-summary').textContent)),'summary: teams and connected');
 check(await m.evaluate(()=>[...document.querySelectorAll('.score-more')].every(x=>x.hidden)),'team management folded');
 await m.click('#score-list .score-row:has-text("Gamma") .score-who');
 check(await waitFor(()=>m.isVisible('#score-list .score-row:has-text("Gamma") .score-more')),'tap a team: its management unfolds');
-await m.click('#score-list .score-row:has-text("Gamma") .btn-tiny.plus.wide');
+await m.click('#score-list .score-row:has-text("Gamma") .btn-tiny.plus.wide >> text=+10');
 check(await waitFor(()=>h.evaluate(()=>getTeam('Gamma').score===13)),'+10 from the remote');
 check(await waitFor(()=>m.evaluate(()=>/Gamma/.test(document.querySelector('#score-list .score-row').textContent))),'list re-sorted, Gamma now first');
 check(await m.isVisible('#score-list .score-row:has-text("Gamma") .score-more'),'unfolded team stays open after the update');

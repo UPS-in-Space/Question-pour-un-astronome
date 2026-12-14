@@ -48,6 +48,11 @@
             desc: "Des thèmes choisis à tour de rôle. Les questions du thème sont réservées à celui qui l'a choisi, les autres peuvent voler les points.",
             hasAnswerText: true, buzzer: true, themes: true
         },
+        grid: {
+            label: 'Grille de catégories', short: 'Grille',
+            desc: "Une grille thèmes × valeurs : l'équipe qui a la main choisit une case, tout le monde buzze, et celle qui trouve choisit la suivante.",
+            hasAnswerText: true, buzzer: true, themes: true
+        },
         progressive: {
             label: 'Texte progressif', short: 'Progressif',
             desc: "La question s'écrit lettre par lettre : plus on buzze tôt, plus c'est risqué.",
@@ -103,6 +108,11 @@
             desc: 'Relier chaque élément de gauche à son partenaire de droite, sur le téléphone.',
             perQuestionTime: true
         },
+        sort: {
+            label: 'Classer', short: 'Classer',
+            desc: "Des éléments à ranger dans 2 ou 3 catégories (planète / étoile, gazeuse / rocheuse…), sur le téléphone.",
+            perQuestionTime: true
+        },
         text: {
             label: 'Réponse libre', short: 'Réponse libre',
             desc: "Chacun tape sa réponse. Les petites fautes de frappe sont acceptées ; le maître du jeu peut corriger avant de révéler.",
@@ -135,7 +145,7 @@
         }
     };
     // Types de question possibles dans une manche mixte (pas « À la carte » ni « Texte progressif »)
-    const MIX_TYPES = ['buzzer', 'reveal', 'qcm', 'truefalse', 'estimate', 'image', 'sky', 'skyid', 'trace', 'geo', 'order', 'match', 'text', 'intrus', 'timeline', 'rafale'];
+    const MIX_TYPES = ['buzzer', 'reveal', 'qcm', 'truefalse', 'estimate', 'image', 'sky', 'skyid', 'trace', 'geo', 'order', 'match', 'sort', 'text', 'intrus', 'timeline', 'rafale'];
     // Carte du ciel : vue libre (le joueur se déplace et zoome) ou champ fixe ; ce qui est dessiné ; points
     // Oculaire : petit champ rond d'un télescope, le joueur pointe (glisser) puis valide le centre du champ
     const SKY_VIEWS = { free: 'Carte libre', fixed: 'Champ fixe', eyepiece: 'Oculaire (télescope)' };
@@ -154,6 +164,8 @@
     const TYPE_KEYS = Object.keys(TYPES);
 
     // Ordre de choix des thèmes (manche À la carte)
+    // Grille de catégories : qui choisit la première case
+    const GRID_FIRST = { lowest: 'Le moins de points', highest: 'Le plus de points', random: 'Au hasard' };
     const ORDER_MODES = {
         lowestFirst: "Moins de points d'abord",
         highestFirst: "Meilleur score d'abord",
@@ -329,6 +341,7 @@
     function defaultRoundSettings(type) {
         switch (type) {
             case 'carte': return { perTheme: 5, maxTotal: 30, steal: true, order: 'lowestFirst' };
+            case 'grid': return { perTheme: 5, first: 'lowest' };
             case 'qcm': return { duration: 20, speedBonus: true, shuffleChoices: false };
             case 'truefalse': return { duration: 10, speedBonus: false };
             case 'estimate': return { duration: 30 };
@@ -342,6 +355,7 @@
             case 'geo': return { duration: 45 };
             case 'order': return { duration: 30 };
             case 'match': return { duration: 40 };
+            case 'sort': return { duration: 40 };
             case 'text': return { duration: 30 };
             case 'reveal': return { duration: 30, revealMode: 'blur' };
             case 'mixed': return { speedBonus: true, shuffleChoices: false, revealMode: 'blur' };
@@ -483,6 +497,13 @@
                 q.scoring = { mode: 'partial' };
                 q.duration = null;
                 break;
+            case 'sort':
+                // Classer : chaque élément appartient à une des 2 ou 3 catégories (indice dans q.cats)
+                q.cats = ['', ''];
+                q.items = [{ text: '', cat: 0 }, { text: '', cat: 1 }, { text: '', cat: 0 }, { text: '', cat: 1 }];
+                q.scoring = { mode: 'partial' };
+                q.duration = null;
+                break;
             case 'text':
                 q.accept = [];
                 q.duration = null;
@@ -615,6 +636,7 @@
         if ('shuffleChoices' in r.settings) r.settings.shuffleChoices = !!r.settings.shuffleChoices;
         if ('steal' in r.settings) r.settings.steal = r.settings.steal !== false;
         if ('order' in r.settings) r.settings.order = ORDER_MODES[r.settings.order] ? r.settings.order : 'lowestFirst';
+        if ('first' in r.settings) r.settings.first = GRID_FIRST[r.settings.first] ? r.settings.first : 'lowest';
         if ('revealMode' in r.settings) r.settings.revealMode = REVEAL_MODES[r.settings.revealMode] ? r.settings.revealMode : 'blur';
 
         if (TYPES[type].themes) {
@@ -800,6 +822,16 @@
                 while (q.pairs.length < 2) q.pairs.push({ left: '', right: '' });
                 q.scoring = { mode: isPlainObject(raw.scoring) && raw.scoring.mode === 'exact' ? 'exact' : 'partial' };
                 break;
+            case 'sort': {
+                q.cats = (Array.isArray(raw.cats) ? raw.cats : base.cats).map(x => str(x).slice(0, 40)).slice(0, 3);
+                while (q.cats.length < 2) q.cats.push('');
+                const nc = q.cats.length;
+                q.items = (Array.isArray(raw.items) ? raw.items : base.items).filter(isPlainObject)
+                    .map(x => ({ text: str(x.text).slice(0, 80), cat: Math.min(nc - 1, Math.max(0, Math.round(Number(x.cat)) || 0)) })).slice(0, 12);
+                while (q.items.length < 2) q.items.push({ text: '', cat: q.items.length % nc });
+                q.scoring = { mode: isPlainObject(raw.scoring) && raw.scoring.mode === 'exact' ? 'exact' : 'partial' };
+                break;
+            }
             case 'text':
                 q.accept = (Array.isArray(raw.accept) ? raw.accept : []).map(str).map(s => s.trim()).filter(Boolean).slice(0, 30);
                 break;
@@ -886,6 +918,8 @@
     // Tirage au sort : nombre tiré × valeur moyenne. À la carte : questions de son thème (dépend du nombre d'équipes).
     function roundMaxPoints(round, nTeams) {
         const sum = list => list.reduce((t, q) => t + questionPoints(q), 0);
+        // Grille : les cases jouées, partagées entre les équipes (chaque case ne rapporte qu'à une équipe)
+        if (round.type === 'grid') return sum(gridQuestions(round)) / Math.max(1, nTeams || 1);
         if (round.themes) {
             const themes = round.themes.filter(t => t.questions.length);
             const all = themes.flatMap(t => t.questions);
@@ -939,8 +973,21 @@
         return { percent, total: sc.total, rows, setSum, normalized: playable.length > 0 && Math.abs(sumW - 100) > 0.01 };
     }
 
+    // Grille : questions jouées (au plus « perTheme » par thème, les premières dans l'ordre de la manche)
+    function gridQuestions(round) {
+        const per = round.settings && round.settings.perTheme > 0 ? round.settings.perTheme : Infinity;
+        return (round.themes || []).flatMap(t => t.questions.slice(0, per));
+    }
+    // Cases d'un thème : valeur croissante (points de la question), ordre de la liste à égalité
+    function gridColumn(questions, round) {
+        const per = round.settings && round.settings.perTheme > 0 ? round.settings.perTheme : Infinity;
+        return orderQuestions(questions, round).slice(0, per)
+            .map((q, i) => ({ q, i })).sort((a, b) => questionPoints(a.q) - questionPoints(b.q) || a.i - b.i).map(x => x.q);
+    }
+
     // Nombre de questions jouées dans une manche
     function playedCount(round) {
+        if (round.type === 'grid') return gridQuestions(round).length;
         const all = roundQuestions(round).length;
         if (round.themes) return all;
         if (round.draw.mode === 'random' && round.draw.types) return Object.keys(round.draw.types).reduce((t, k) => t + Math.min(round.draw.types[k], round.questions.filter(q => questionType(q, round) === k).length), 0);
@@ -1165,6 +1212,10 @@
             case 'rafale': { const n = (q.statements || []).filter(x => x.text.trim()).length; return n ? `${n} affirmation${n > 1 ? 's' : ''}` : ''; }
             case 'order': return (q.items || []).filter(s => s.trim()).join(' → ');
             case 'match': return (q.pairs || []).filter(p => p.left.trim() && p.right.trim()).map(p => p.left + ' → ' + p.right).join(' · ');
+            case 'sort': return (q.cats || []).map((c, k) => {
+                const list = (q.items || []).filter(x => x.text.trim() && x.cat === k).map(x => x.text.trim());
+                return list.length ? (c.trim() || 'Catégorie ' + (k + 1)) + ' : ' + list.join(', ') : '';
+            }).filter(Boolean).join(' · ');
             case 'sky': return [q.target && q.target.name, q.a].filter(Boolean).join(' · ');
             case 'skyid': return q.answerMode === 'text' ? (q.a || (q.target && q.target.name) || '') : q.choices.filter(c => c.correct).map(c => c.text).join(' / ');
             case 'trace': return q.conName || q.a || '';
@@ -1261,6 +1312,11 @@
                         add('warning', `${name} : « ${tname} » n'a que ${theme.questions.length} question(s) pour ${round.settings.perTheme} prévue(s) par thème.`, tw);
                     }
                 });
+                if (round.type === 'grid') {
+                    if (round.themes.length > 6) add('warning', `${name} : ${round.themes.length} thèmes ; au-delà de 6 colonnes, la grille devient serrée sur l'écran.`, where);
+                    const rows = Math.max(0, ...round.themes.map(t => Math.min(t.questions.length, round.settings.perTheme > 0 ? round.settings.perTheme : Infinity)));
+                    if (rows > 6) add('warning', `${name} : ${rows} questions par thème ; au-delà de 6 lignes, la grille devient serrée (réglez « Questions par thème »).`, where);
+                }
                 const names = round.themes.map(t => t.name.trim().toLowerCase()).filter(Boolean);
                 if (new Set(names).size !== names.length) add('warning', `${name} : deux thèmes portent le même nom.`, where);
             } else {
@@ -1388,6 +1444,16 @@
                 if (filled.length < 2) err('il faut au moins 2 éléments à remettre dans l\'ordre.', 'items');
                 if (filled.length !== q.items.length) warn('des éléments vides seront ignorés.');
                 if (new Set(filled.map(s => s.trim().toLowerCase())).size !== filled.length) warn('deux éléments sont identiques.');
+                break;
+            }
+            case 'sort': {
+                const filled = q.items.filter(x => x.text.trim());
+                if (q.cats.some(c => !c.trim())) err('chaque catégorie doit avoir un nom.', 'cats');
+                if (new Set(q.cats.map(c => c.trim().toLowerCase())).size !== q.cats.length) warn('deux catégories ont le même nom.', 'cats');
+                if (filled.length < 2) err('il faut au moins 2 éléments à classer.', 'items');
+                if (filled.length !== q.items.length) warn('des éléments vides seront ignorés.', 'items');
+                if (q.cats.some((_, k) => !filled.some(x => x.cat === k))) warn('une catégorie est vide : est-ce voulu ?', 'items');
+                if (new Set(filled.map(x => x.text.trim().toLowerCase())).size !== filled.length) warn('deux éléments sont identiques.', 'items');
                 break;
             }
             case 'match': {
@@ -1596,9 +1662,9 @@
     }
 
     window.QuizFormat = {
-        statKey, WHEEL_EVENTS, WHEEL_EFFECTS, WHEEL_TARGETS, WHEEL_ONE, WHEEL_SWAP, WHEEL_MAX, normalizeWheelEvent, defaultWheel, wheelEventsOf, wheelEventDesc, wheelSvg, FORMAT, VERSION, POINT_SCALE, SCORING_MODES, SCORING_TOTAL, TYPES, TYPE_KEYS, MIX_TYPES, DIFFICULTY_LABELS, ORDER_MODES, PHONE_QUALITY, IMAGE_TYPES, MEDIA_TYPES, REVEAL_MODES, QUESTION_SPECIALS, DUEL_MODES, QUIZ_JOKERS,
+        statKey, WHEEL_EVENTS, WHEEL_EFFECTS, WHEEL_TARGETS, WHEEL_ONE, WHEEL_SWAP, WHEEL_MAX, normalizeWheelEvent, defaultWheel, wheelEventsOf, wheelEventDesc, wheelSvg, FORMAT, VERSION, POINT_SCALE, SCORING_MODES, SCORING_TOTAL, TYPES, TYPE_KEYS, MIX_TYPES, DIFFICULTY_LABELS, ORDER_MODES, GRID_FIRST, PHONE_QUALITY, IMAGE_TYPES, MEDIA_TYPES, REVEAL_MODES, QUESTION_SPECIALS, DUEL_MODES, QUIZ_JOKERS,
         uid, clone, extOf, cleanPath, cleanMediaPath, isMediaPath,
-        normalizeAnswer, textAnswerMatches, sequenceScore,
+        normalizeAnswer, textAnswerMatches, sequenceScore, gridQuestions, gridColumn,
         newQuiz, newRound, newTheme, newQuestion,
         normalizeQuiz, normalizeRound, normalizeQuestion,
         forEachQuestion, roundQuestions, countQuestions, collectImagePaths,

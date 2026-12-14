@@ -217,6 +217,7 @@ function resumeSavedGame() {
         case 'p1': renderGeneralPhase(customRoundTitle('Qualifications'), QUESTIONS.phase1, 'startPhase2Categories'); break;
         case 'c_intro': currentScreen = 'resume'; startCustomRound(customGame.roundIndex); break;
         case 'c_end': roundEndScreen(); break;
+        case 'c_grid': if (typeof renderGrid === 'function' && typeof gridActive === 'function' && gridActive()) renderGrid(); else roundEndScreen(); break;
         case 'sim_q': renderSimQuestion(s.sim); break;
         case 'tiebreak_intro':
         case 'tiebreak_q':
@@ -2441,6 +2442,13 @@ function handleMasterCommand(data) {
         const delta = Number(data.delta);
         if ([1, -1, 5, -5, 10, -10].includes(delta)) addPoints(data.teamName, delta);
     }
+    // Équipe sans téléphone ajoutée depuis la télécommande (nom saisi par l'animateur)
+    else if (data.action === 'addTeam' && typeof data.name === 'string') {
+        const t = addTeam(data.name);
+        if (t && typeof showToast === 'function') showToast(`${t.emoji} ${t.name} ajoutée`);
+        Object.keys(connections).forEach(sendStateTo);
+    }
+    else if (data.action === 'endRound') endRoundNow();
     else if (data.action === 'updateSettings') {
         // Les réglages qui fixent la partie ne changent plus une fois la partie lancée
         const values = Object.assign({}, data);
@@ -2449,6 +2457,35 @@ function handleMasterCommand(data) {
         saveGameState();
     }
     syncMaster();
+}
+
+// Terminer la manche en cours (télécommande) : les questions restantes ne sont pas jouées
+function canEndRound() {
+    return !!customGame && ['p1', 'sim', 'p3_q', 'c_grid'].includes(currentPhase) && !currentBuzzedTeam && !pendingTransition;
+}
+function endRoundNow() {
+    if (!canEndRound()) return;
+    if (qTimer.running) stopQuestionTimer();
+    if (typeof stopAnswerTimer === 'function') stopAnswerTimer();
+    if (typeof stopP3Reveal === 'function') stopP3Reveal();
+    isQuestionActive = false;
+    if (typeof gameStats === 'object' && gameStats.grid) gameStats.grid = null;
+    if (customGame.segments) customGame.segIndex = customGame.segments.length - 1;
+    roundEndScreen();
+    saveGameState();
+}
+
+// Où en est la partie : manche k / n et question k / n (télécommande)
+function masterProgress() {
+    const out = {};
+    if (customGame && customGame.roundIndex >= 0) out.round = { i: customGame.roundIndex + 1, n: customGame.quiz.rounds.length };
+    let list = null;
+    if (currentPhase === 'sim' && customGame) list = customGame.simList;
+    else if (currentPhase === 'p1' && QUESTIONS && !(typeof gridActive === 'function' && gridActive())) list = QUESTIONS.phase1;
+    else if (currentPhase === 'p3_q' && QUESTIONS) list = QUESTIONS.phase3;
+    else if (currentPhase === 'p2_q' && QUESTIONS && activeCategory && typeof p2Questions === 'function') list = p2Questions();
+    if (list && list.length && currentQuestionIndex < list.length) out.q = { i: currentQuestionIndex + 1, n: list.length };
+    return out;
 }
 
 // Simulation de la barre Espace (Phase 3) depuis la télécommande
@@ -2545,6 +2582,11 @@ function syncMasterNow() {
         rounds: canReorderRounds() ? customGame.quiz.rounds.map(r => r.title || QF_().TYPES[r.type].label) : null,
         gameSetup: typeof gameSetupModel === 'function' ? gameSetupModel() : null,
         wheel: typeof wheelModel === 'function' ? wheelModel() : null,
+        survival: typeof survivalModel === 'function' ? survivalModel() : null,
+        grid: typeof gridModel === 'function' ? gridModel() : null,
+        progress: masterProgress(),
+        canEndRound: canEndRound(),
+        screen: currentScreen,
         extras: typeof extrasMasterInfo === 'function' ? extrasMasterInfo() : null
     };
     // Message identique au précédent : inutile de le renvoyer

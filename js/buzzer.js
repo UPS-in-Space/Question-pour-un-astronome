@@ -424,7 +424,7 @@ function handleData(data) {
     if (!data || typeof data !== 'object') return;
 
     // Bouton « deuxième chance » : seulement tant que l'écran le propose
-    if (['lock', 'unlock', 'listen', 'ask', 'ask_result', 'choose_theme', 'podium_result'].includes(data.type)) setSecondChance(data.type === 'lock' && data.joker === 'second');
+    if (['lock', 'unlock', 'listen', 'ask', 'ask_result', 'choose_theme', 'grid_pick', 'podium_result'].includes(data.type)) setSecondChance(data.type === 'lock' && data.joker === 'second');
 
     if (data.type === 'joined') {
         joined = true;
@@ -450,7 +450,11 @@ function handleData(data) {
         resetToLogin(messages[data.reason] || "Connexion refusée.");
     }
     else if (data.type === 'choose_theme') {
+        gridChoice = null;
         renderThemeChoice(data);
+    }
+    else if (data.type === 'grid_pick') {
+        renderGridChoice(data);
     }
     else if (data.type === 'features') {
         features = { reactions: !!data.reactions, jokers: !!data.jokers, reactionDelay: Number.isFinite(data.reactionDelay) ? data.reactionDelay : 0 };
@@ -548,6 +552,20 @@ function handleData(data) {
             fire.title = streak + " bonnes réponses d'affilée";
             el.appendChild(fire);
         }
+        // Mode survie : les vies restantes (cœurs), et la secousse quand une vie est perdue
+        if (Number.isFinite(data.lives)) {
+            const lives = Math.max(0, data.lives), max = Math.max(lives, Number(data.livesMax) || lives);
+            const box = document.createElement('span');
+            box.className = 'bz-lives' + (lives ? '' : ' out');
+            box.title = lives ? lives + ' vie' + (lives > 1 ? 's' : '') : 'Plus de vies';
+            box.textContent = lives ? '❤'.repeat(lives) + '♡'.repeat(Math.min(5, max - lives)) : '💔';
+            el.appendChild(box);
+            if (typeof window.lastLivesSeen === 'number' && lives < window.lastLivesSeen) {
+                el.classList.remove('bz-life-lost'); void el.offsetWidth; el.classList.add('bz-life-lost');
+                if (navigator.vibrate) { try { navigator.vibrate([80, 60, 80]); } catch (e) { } }
+            }
+            window.lastLivesSeen = lives;
+        } else window.lastLivesSeen = undefined;
         // Passage en feu : petite secousse et vibration
         if (streak >= 3 && (window.lastStreakSeen || 0) < 3) {
             el.classList.remove('bz-fire-pop'); void el.offsetWidth; el.classList.add('bz-fire-pop');
@@ -666,6 +684,8 @@ function renderThemeChoice(data) {
     }
     showMainScreen('theme');
     themeSending = false;
+    document.getElementById('theme-kind').textContent = 'À la carte';
+    document.getElementById('theme-screen').classList.remove('grid-mode');
     document.getElementById('theme-team-name').textContent = myTeamName;
     const list = document.getElementById('theme-list');
     const chosenEl = document.getElementById('theme-chosen');
@@ -711,13 +731,81 @@ function renderThemeChoice(data) {
 
 function updateThemeValidate() {
     const btn = document.getElementById('btn-theme-validate');
+    if (document.getElementById('theme-screen').classList.contains('grid-mode')) {
+        btn.disabled = !gridChoice || themeSending;
+        btn.textContent = themeSending ? 'Envoi…' : 'Jouer cette case';
+        document.getElementById('theme-note').textContent = gridChoice ? 'Sélectionné : ' + gridChoice.label : 'Touchez une case, puis validez.';
+        return;
+    }
     btn.disabled = !selectedTheme || themeSending;
     btn.textContent = themeSending ? 'Envoi…' : 'Valider ce thème';
     document.getElementById('theme-note').textContent = selectedTheme ? 'Sélectionné : ' + selectedTheme : 'Touchez un thème, puis validez.';
 }
 
+// Grille de catégories : la grille sur le téléphone (colonnes = thèmes), on touche une case puis on valide
+let gridChoice = null;   // { c, r } sélectionnée
+function renderGridChoice(data) {
+    const cols = Array.isArray(data.cols) ? data.cols : [];
+    const cells = Array.isArray(data.cells) ? data.cells : [];
+    const screen = document.getElementById('theme-screen');
+    if (screen.style.display !== 'flex' || !screen.classList.contains('grid-mode')) { gridChoice = null; feel([60, 60, 60]); }
+    showMainScreen('theme');
+    themeSending = false;
+    screen.classList.add('grid-mode');
+    document.getElementById('theme-kind').textContent = 'Grille';
+    document.getElementById('theme-team-name').textContent = myTeamName;
+    document.getElementById('theme-title').textContent = 'Vous avez la main : choisissez une case';
+    const list = document.getElementById('theme-list');
+    document.getElementById('theme-chosen').hidden = true;
+    document.getElementById('btn-theme-validate').hidden = false;
+    list.hidden = false;
+    list.innerHTML = '';
+    const board = document.createElement('div');
+    board.className = 'grid-phone';
+    board.style.setProperty('--cols', String(Math.max(1, cols.length)));
+    cols.forEach(name => {
+        const h = document.createElement('div');
+        h.className = 'grid-phone-theme';
+        h.textContent = String(name);
+        board.appendChild(h);
+    });
+    const rows = Math.max(0, ...cells.map(c => Array.isArray(c) ? c.length : 0));
+    if (gridChoice && !(cells[gridChoice.c] && cells[gridChoice.c][gridChoice.r] != null)) gridChoice = null;
+    for (let r = 0; r < rows; r++) {
+        cols.forEach((_, c) => {
+            const v = Array.isArray(cells[c]) ? cells[c][r] : undefined;
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'grid-phone-cell' + (v == null ? ' used' : '') + (gridChoice && gridChoice.c === c && gridChoice.r === r ? ' selected' : '');
+            b.textContent = v == null ? '' : String(v);
+            b.disabled = v == null;
+            if (v === undefined) b.style.visibility = 'hidden';
+            b.addEventListener('click', () => {
+                if (themeSending) return;
+                gridChoice = { c, r, label: cols[c] + ' · ' + v };
+                board.querySelectorAll('.grid-phone-cell').forEach(x => x.classList.toggle('selected', x === b));
+                updateThemeValidate();
+                feel(15);
+            });
+            board.appendChild(b);
+        });
+    }
+    list.appendChild(board);
+    updateThemeValidate();
+}
+
 // Le thème n'est envoyé qu'au bouton « Valider » (évite les erreurs de doigt)
 function validateTheme() {
+    if (gridChoice && document.getElementById('theme-screen').classList.contains('grid-mode')) {
+        if (!client || themeSending) return;
+        if (client.send({ type: 'grid_pick', c: gridChoice.c, r: gridChoice.r })) {
+            themeSending = true;
+            updateThemeValidate();
+            feel(40);
+            setTimeout(() => { if (themeSending) { themeSending = false; updateThemeValidate(); } }, 5000);
+        }
+        return;
+    }
     if (!selectedTheme || !client || themeSending) return;
     if (client.send({ type: 'choose_theme', cat: selectedTheme })) {
         themeSending = true;
@@ -761,7 +849,7 @@ btnBuzz.addEventListener('mousedown', triggerBuzz);
 // ---------------------------------------------------------------------------
 // Quiz personnalisé : questions où chacun répond sur son téléphone
 // ---------------------------------------------------------------------------
-const ASK_KINDS = { qcm: 'QCM', truefalse: 'Vrai ou faux', estimate: 'Estimation', image: "Placer sur l'image", sky: 'Carte du ciel', trace: 'Constellation', order: "Remettre dans l'ordre", match: 'Associer', text: 'Réponse libre', rafale: 'Vrai/faux en rafale' };
+const ASK_KINDS = { qcm: 'QCM', truefalse: 'Vrai ou faux', estimate: 'Estimation', image: "Placer sur l'image", sky: 'Carte du ciel', trace: 'Constellation', order: "Remettre dans l'ordre", match: 'Associer', sort: 'Classer', text: 'Réponse libre', rafale: 'Vrai/faux en rafale' };
 
 function askEl(tag, cls, text) {
     const el = document.createElement(tag);
@@ -925,6 +1013,8 @@ function renderAsk(data) {
         renderAskRafale(body, data);
     } else if (data.kind === 'order' && Array.isArray(data.items)) {
         renderAskOrder(body, data.items);
+    } else if (data.kind === 'sort' && Array.isArray(data.cats) && Array.isArray(data.items)) {
+        renderAskSort(body, data.cats, data.items);
     } else if (data.kind === 'match' && Array.isArray(data.left) && Array.isArray(data.right)) {
         renderAskMatch(body, data.left, data.right);
     } else if (data.kind === 'text') {
@@ -1092,6 +1182,68 @@ function renderAskOrder(body, items) {
     btn.addEventListener('click', () => { if (askState.value.length === items.length) confirmThen(btn, () => sendAskAnswer(askState.value.slice(), btn)); });
     reset.addEventListener('click', () => { askState.value = []; draw(); });
     body.append(askEl('p', 'ask-note', 'Touchez les éléments du premier au dernier.'), placed, pool, btn, reset);
+    draw();
+}
+
+// Classer : un élément à la fois, on touche sa catégorie ; les éléments rangés restent visibles dans
+// leur colonne (les toucher les remet de côté pour les reclasser)
+function renderAskSort(body, cats, items) {
+    const n = items.length;
+    const maxI = Math.max(-1, ...items.map(it => it.i));
+    if (!Array.isArray(askState.value) || askState.value.length !== maxI + 1) askState.value = new Array(maxI + 1).fill(null);
+    const v = askState.value;
+    let cur = null;
+    const card = askEl('div', 'sort-current');
+    const bins = askEl('div', 'sort-bins c' + cats.length);
+    const btn = askEl('button', 'btn btn-primary btn-block btn-lg', 'Valider');
+    btn.type = 'button';
+    const binEls = cats.map((c, k) => {
+        const bin = askEl('div', 'sort-bin k' + k);
+        const head = askEl('button', 'sort-target', String(c));
+        head.type = 'button';
+        head.addEventListener('click', () => {
+            if (cur == null) return;
+            v[cur] = k;
+            cur = null;
+            feel(10);
+            draw();
+            const last = bin.querySelector('.sort-chip:last-child');
+            if (last) last.classList.add('in');
+        });
+        const list = askEl('div', 'sort-in');
+        bin.append(head, list);
+        bins.appendChild(bin);
+        return { head, list };
+    });
+    const draw = () => {
+        const left = items.filter(it => v[it.i] == null);
+        if (cur == null || v[cur] != null) cur = left.length ? left[0].i : null;
+        card.innerHTML = '';
+        if (cur != null) {
+            const it = items.find(x => x.i === cur);
+            card.append(askEl('span', 'sort-count', `${n - left.length + 1} / ${n}`), askEl('strong', 'sort-item', it ? it.text : '?'), askEl('small', 'ask-note', 'Touchez sa catégorie'));
+            card.classList.remove('done');
+        } else {
+            card.append(askEl('strong', 'sort-item', 'Tout est rangé ✓'), askEl('small', 'ask-note', 'Touchez un élément pour le déplacer, ou validez.'));
+            card.classList.add('done');
+        }
+        binEls.forEach((b, k) => {
+            b.head.disabled = cur == null;
+            b.list.innerHTML = '';
+            items.filter(it => v[it.i] === k).forEach(it => {
+                const chip = askEl('button', 'sort-chip', it.text);
+                chip.type = 'button';
+                chip.title = 'Reclasser';
+                chip.addEventListener('click', () => { v[it.i] = null; cur = it.i; draw(); });
+                b.list.appendChild(chip);
+            });
+        });
+        const done = items.every(it => v[it.i] != null);
+        btn.disabled = !done;
+        askDraft(done ? v.slice() : null);
+    };
+    btn.addEventListener('click', () => { if (items.every(it => v[it.i] != null)) confirmThen(btn, () => sendAskAnswer(v.slice(), btn)); });
+    body.append(card, bins, btn);
     draw();
 }
 

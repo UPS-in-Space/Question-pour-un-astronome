@@ -638,6 +638,7 @@ function extrasMasterInfo() {
         jokers: Object.fromEntries(teams.map(t => [t.name, Object.fromEntries(Object.keys(JOKERS).filter(jokerAllowed).map(k => [k, jokerLeft(t, k)]))])),
         duelPick, duelFromRound,
         answered: currentPhase === 'sim' && typeof sim !== 'undefined' && sim && !sim.closed ? teams.map(t => t.name).filter(n => simAnswerDone(n)) : [],
+        simClosed: currentPhase === 'sim' && typeof sim !== 'undefined' && !!sim && !!sim.closed && !sim.results,
         // Sélection faite sur le téléphone mais pas validée (elle comptera à la fin du temps)
         drafting: currentPhase === 'sim' && typeof sim !== 'undefined' && sim && !sim.closed && sim.drafts ? Object.keys(sim.drafts).filter(n => !sim.answers[n]) : [],
         duel

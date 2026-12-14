@@ -227,6 +227,10 @@ function handleNetworkData(conn, data) {
             // Pari : mise envoyée depuis le téléphone
             if (conn._teamName && connections[conn._teamName] === conn && typeof onTeamBet === 'function') onTeamBet(conn._teamName, data.amount);
             break;
+        case 'grid_pick':
+            // Grille de catégories : l'équipe qui a la main choisit une case depuis son téléphone
+            if (conn._teamName && connections[conn._teamName] === conn && typeof onGridPickRequest === 'function') onGridPickRequest(conn._teamName, data);
+            break;
         case 'choose_theme':
             // Manche 2 : l'équipe valide son thème depuis son téléphone
             if (conn._teamName && connections[conn._teamName] === conn && typeof onTeamChoosesTheme === 'function') onTeamChoosesTheme(conn._teamName, data.cat);

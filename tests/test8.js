@@ -17,7 +17,7 @@ check(await a.page.locator('#podium-screen .medal').count()===0,'no star on podi
 
 // 2. Faux départ par équipe (réglage général désactivé)
 check(await h.page.evaluate(()=>readSettings().falseStart===0),'global false start disabled');
-await m.page.click('text=Scores');
+await m.page.click('#tab-btn-teams');
 await m.page.locator('#score-list .score-row',{hasText:'Beta'}).locator('.score-who').click();
 const fd=()=>m.page.locator('#score-list .score-row',{hasText:'Beta'}).locator('.fd-btn');
 check(/général \(désactivé\)/.test(await fd().textContent()),'master shows general mode for Beta');

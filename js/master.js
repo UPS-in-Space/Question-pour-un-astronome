@@ -37,11 +37,65 @@ function showMasterScreen(show){
     document.getElementById('master-screen').classList.toggle('is-visible', show);
 }
 
-function openOverlay(id){
-    document.getElementById(id).style.display = 'flex';
-    if (id === 'settings-overlay') { settingsRendered = null; renderMasterSettings(); }
+// Onglets : Jeu (commandes de l'instant), Équipes, Spéciaux, Paramètres. Les trois derniers sont des pages
+// (#score-overlay, #specials-overlay, #settings-overlay) : openOverlay / closeOverlay passent d'un onglet à l'autre.
+const TAB_PAGES = ['score-overlay', 'specials-overlay', 'settings-overlay'];
+let currentTab = 'game';
+function setTab(tab){
+    if (tab !== 'game' && !TAB_PAGES.includes(tab)) tab = 'game';
+    currentTab = tab;
+    TAB_PAGES.forEach(id => { document.getElementById(id).style.display = id === tab ? 'flex' : 'none'; });
+    document.querySelectorAll('.m-tab').forEach(b => {
+        const on = b.dataset.tab === tab;
+        b.classList.toggle('current', on);
+        if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    document.body.dataset.tab = tab;
+    if (tab === 'settings-overlay') { settingsRendered = null; renderMasterSettings(); }
+    if (lastSync && tab === 'specials-overlay') renderSpecials(lastSync, true);
+    if (lastSync && tab === 'score-overlay') renderScoreList(lastSync.teamsList);
+    const page = TAB_PAGES.includes(tab) ? document.querySelector('#' + tab + ' .sheet') : document.getElementById('tab-game');
+    if (page) page.scrollTop = 0;
 }
-function closeOverlay(id){ document.getElementById(id).style.display = 'none'; }
+function openOverlay(id){
+    if (TAB_PAGES.includes(id)) { setTab(id); return; }
+    document.getElementById(id).style.display = 'flex';
+}
+function closeOverlay(id){
+    if (TAB_PAGES.includes(id)) { if (currentTab === id) setTab('game'); else document.getElementById(id).style.display = 'none'; return; }
+    document.getElementById(id).style.display = 'none';
+}
+document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('.m-tab');
+    if (!b) return;
+    setTab(b.dataset.tab === currentTab && b.dataset.tab !== 'game' ? 'game' : b.dataset.tab);
+    if (navigator.vibrate) navigator.vibrate(10);
+});
+
+// Réponse masquée (télécommande posée à la vue des joueurs) : choix gardé sur ce téléphone
+let answerHidden = (() => { try { return localStorage.getItem('qpa_answer_hidden') === '1'; } catch (e) { return false; } })();
+function toggleAnswerHidden(){
+    answerHidden = !answerHidden;
+    try { localStorage.setItem('qpa_answer_hidden', answerHidden ? '1' : '0'); } catch (e) { }
+    applyAnswerHidden();
+}
+function applyAnswerHidden(){
+    const card = document.getElementById('answer-card');
+    card.classList.toggle('answer-hidden', answerHidden);
+    const b = document.getElementById('answer-eye');
+    b.textContent = answerHidden ? 'Afficher' : 'Masquer';
+    b.setAttribute('aria-pressed', String(answerHidden));
+}
+// Une réponse masquée se dévoile tant qu'on appuie dessus
+document.addEventListener('pointerdown', e => { if (answerHidden && e.target.closest && e.target.closest('#answer-card .a-text, #answer-card .desc-box')) document.getElementById('answer-card').classList.add('peek'); });
+['pointerup', 'pointercancel', 'pointerleave'].forEach(t => document.addEventListener(t, () => { const c = document.getElementById('answer-card'); if (c) c.classList.remove('peek'); }));
+
+// Équipe sans téléphone ajoutée depuis la télécommande
+function submitAddTeam(form){
+    const name = form.elements.name.value.trim();
+    if (!name) { form.elements.name.focus(); return; }
+    if (masterSend({ type: 'master_cmd', action: 'addTeam', name })) { form.reset(); if (navigator.vibrate) navigator.vibrate(30); }
+}
 
 function startMaster(code, pin){
     if (client) client.stop();
@@ -88,7 +142,7 @@ function startMaster(code, pin){
 function logoutMaster(){
     if (client) { client.stop(); client = null; }
     storageRemove(MASTER_SESSION_KEY);
-    closeOverlay('settings-overlay');
+    setTab('game');
     showMasterScreen(false);
     setStatusMsg('');
 }
@@ -268,6 +322,7 @@ function renderScoreList(teamsList){
         if (prev === null || t.score < prev) rank = i + 1;
         prev = t.score;
         const open = scoreOpen.has(t.name);
+        const sv = lastSync && lastSync.survival ? lastSync.survival.lives.find(x => x.name === t.name) : null;
         const confirming = pendingRemoval && pendingRemoval.name === t.name && Date.now() < pendingRemoval.until;
         // Construit avec le DOM (et pas innerHTML) : un nom comme « L'Étoile » ne casse rien
         const row = el('div', 'score-row' + (open ? ' open' : '') + (rank <= 3 && t.score > 0 ? ' r' + rank : ''));
@@ -280,6 +335,7 @@ function renderScoreList(teamsList){
         who.append(el('span', 'score-rank', rank <= 3 && t.score > 0 ? ['🥇', '🥈', '🥉'][rank - 1] : String(rank)));
         const main = el('span', 'score-main');
         const name = el('span', 'score-name' + (t.online === false ? ' offline' : ''), (t.emoji ? t.emoji + ' ' : '') + t.name);
+        if (sv) name.append(el('span', 'score-hearts' + (sv.lives ? '' : ' out'), sv.lives ? ' ❤' + sv.lives : ' 💔'));
         const gap = sorted[0].score - t.score;
         const sub = el('span', 'score-sub', t.online === false ? 'hors ligne' : i === 0 ? (sorted.length > 1 && sorted[1].score === t.score ? 'ex æquo en tête' : 'en tête') : (gap ? `à ${gap} pt${gap > 1 ? 's' : ''} de la tête` : 'ex æquo en tête'));
         const bar = el('span', 'score-bar');
@@ -301,12 +357,25 @@ function renderScoreList(teamsList){
         const more = el('div', 'score-more');
         more.hidden = !open;
         const five = el('div', 'score-five');
-        [[-10, 'minus', '−10'], [10, 'plus', '+10']].forEach(([delta, cls, label]) => {
+        [[-10, 'minus', '−10'], [-5, 'minus', '−5'], [5, 'plus', '+5'], [10, 'plus', '+10']].forEach(([delta, cls, label]) => {
             const b = el('button', 'btn-tiny wide ' + cls, label);
-            b.setAttribute('aria-label', (delta > 0 ? 'Ajouter 10 points à ' : 'Retirer 10 points à ') + t.name);
+            b.setAttribute('aria-label', (delta > 0 ? `Ajouter ${delta} points à ` : `Retirer ${-delta} points à `) + t.name);
             b.addEventListener('click', () => sendScoreCmd(t.name, delta));
             five.appendChild(b);
         });
+        // Mode survie : vies de l'équipe, à rendre ou retirer
+        let livesRow = null;
+        if (sv) {
+            livesRow = el('div', 'score-lives');
+            const minus = el('button', 'btn-tiny minus', '−');
+            minus.setAttribute('aria-label', 'Retirer une vie à ' + t.name);
+            minus.disabled = sv.lives <= 0;
+            minus.addEventListener('click', () => { if (masterSend({ type: 'master_cmd', action: 'survivalLife', teamName: t.name, delta: -1 }) && navigator.vibrate) navigator.vibrate(30); });
+            const plus = el('button', 'btn-tiny plus', '+');
+            plus.setAttribute('aria-label', 'Rendre une vie à ' + t.name);
+            plus.addEventListener('click', () => { if (masterSend({ type: 'master_cmd', action: 'survivalLife', teamName: t.name, delta: 1 }) && navigator.vibrate) navigator.vibrate(30); });
+            livesRow.append(el('span', 'lives-label', 'Vies'), minus, el('span', 'lives-hearts', sv.lives ? '❤'.repeat(sv.lives) : '💔 éliminée'), plus);
+        }
         // Faux départ propre à l'équipe : un appui passe au mode suivant (général → désactivé → doux → strict)
         const fd = el('button', 'fd-btn' + (t.falseStartMode != null ? ' own' : ''));
         const general = lastSync && lastSync.settings ? lastSync.settings.falseStart : 0;
@@ -331,7 +400,9 @@ function renderScoreList(teamsList){
         del.setAttribute('aria-label', confirming ? 'Confirmer le retrait de ' + t.name : "Retirer l'équipe " + t.name);
         del.addEventListener('click', () => requestRemoveTeam(t.name));
         acts.appendChild(del);
-        more.append(five, fd, acts);
+        more.append(five);
+        if (livesRow) more.append(livesRow);
+        more.append(fd, acts);
         row.appendChild(more);
         sList.appendChild(row);
     });
@@ -342,8 +413,15 @@ function updateMasterUI(data){
     updateAnswerTimer(data.answerTimer);
     const names={p1:'Qualifications', p2_q:'À la carte', p3_q:'Jeu décisif', p2_cat:'Choix du thème', tiebreak:'Départage', pre_podium:'Fin de partie', podium:'Classement final', sim:'Question', c_intro:'Nouvelle manche', c_end:'Manche terminée'};
     // Quiz personnalisé : nom de la manche en cours
-    const phaseName = (data.phaseLabel && ['p1','p2_q','p3_q','sim','c_intro'].includes(data.phase)) ? data.phaseLabel : (names[data.phase]||'Préparation');
+    const phaseName = (data.phaseLabel && ['p1','p2_q','p3_q','sim','c_intro','c_grid'].includes(data.phase)) ? data.phaseLabel : (names[data.phase]||'Préparation');
     document.getElementById('ui-phase').innerText=(data.practice ? 'Entraînement · ' : '') + phaseName;
+    // Où en est la partie : manche k / n · question k / n
+    const pr = data.progress || {};
+    const sub = [pr.round ? `Manche ${pr.round.i} / ${pr.round.n}` : '', pr.q ? `Question ${pr.q.i} / ${pr.q.n}` : ''].filter(Boolean).join(' · ');
+    const subEl = document.getElementById('ui-sub');
+    subEl.hidden = !sub;
+    subEl.textContent = sub;
+    applyAnswerHidden();
     updateTimer(data.timer);
     updateReading(data.reading);
     document.getElementById('ui-question').innerHTML=data.question||'En attente…';
@@ -398,7 +476,17 @@ function updateMasterUI(data){
     document.getElementById('btn-discard').style.display = showDiscard ? 'inline-flex' : 'none';
     document.getElementById('timer-adjust').style.display = showTimerBtn ? 'inline-flex' : 'none';
     document.getElementById('ctrl-extra').style.display = (showTimerBtn || showOpenNow) && !transitionAction ? 'flex' : 'none';
-    document.getElementById('ctrl-danger').style.display = (data.canUndo || showDiscard) && !transitionAction ? 'flex' : 'none';
+    const endBtn = document.getElementById('btn-end-round');
+    endBtn.style.display = data.canEndRound ? 'inline-flex' : 'none';
+    endBtn.onclick = () => armConfirm(endBtn, '⏭ Terminer la manche', 'Confirmer : terminer la manche ?', () => sendCmd('endRound'));
+    document.getElementById('ctrl-danger').style.display = (data.canUndo || showDiscard || data.canEndRound) && !transitionAction ? 'flex' : 'none';
+    renderGridCard(data.grid);
+    renderCtrlHint(data);
+    const offline = (data.teamsList || []).filter(t => t.online === false).length;
+    const badge = document.getElementById('teams-badge');
+    badge.hidden = !offline;
+    badge.textContent = offline ? String(offline) : '';
+    badge.title = offline ? `${offline} hors ligne` : '';
     renderTeamStrip(data);
     renderRulesNav(data.extras && data.extras.rules);
     renderLobbyCard(data.extras && data.extras.lobby);
@@ -441,6 +529,7 @@ function updateMasterUI(data){
         document.getElementById('ctrl-p2').style.display='block';
         document.getElementById('p2-team-name').innerText=data.activeTeamName||'';
     }
+    else if (data.grid && data.grid.picking) { /* la case se choisit dans la carte « Grille » */ }
     else if (data.phase==='p3_q') {
         document.getElementById('ctrl-p3').style.display='block';
         document.getElementById('ctrl-standard').style.display='block';
@@ -448,6 +537,84 @@ function updateMasterUI(data){
     else { document.getElementById('ctrl-standard').style.display='block'; }
 
     updateSkipButton();
+}
+
+// Ce qu'il se passe, en une ligne, au-dessus de l'action principale
+function renderCtrlHint(data) {
+    const el = document.getElementById('ctrl-hint');
+    const list = data.teamsList || [];
+    const x = data.extras || {};
+    let text = '', tone = '';
+    if (data.paused) { text = '⏸ Partie en pause'; tone = 'warn'; }
+    else if (data.buzzedTeam) text = '';
+    else if (data.transitionAction) text = '';
+    else if (data.grid && data.grid.picking) text = data.grid.control ? `${data.grid.control.emoji} ${data.grid.control.name} choisit une case` : 'Choisissez une case';
+    else if (data.phase === 'sim' && !data.answerRevealed && x.simClosed) { text = '⏹ Réponses closes : révélez la réponse'; tone = 'ok'; }
+    else if (data.phase === 'sim' && !data.answerRevealed) {
+        const n = (x.answered || []).length;
+        text = `✎ ${n} / ${list.length} ${n > 1 ? 'ont' : 'a'} répondu`;
+        tone = n && n >= list.length ? 'ok' : '';
+    }
+    else if (data.reading) text = '📖 Lecture de la question… buzzers bientôt ouverts';
+    else if (data.answerRevealed) { text = data.canSkip ? '✓ Réponse révélée : passez à la suite' : '✓ Réponse révélée'; tone = 'ok'; }
+    else if (data.isQuestionActive && ['p1', 'p3_q', 'tiebreak', 'p2_q'].includes(data.phase)) text = '🔔 Buzzers ouverts';
+    el.hidden = !text;
+    el.textContent = text;
+    el.dataset.tone = tone;
+}
+
+// Grille de catégories : choisir la case (sélection puis confirmation), donner la main
+let gridSel = null;
+function renderGridCard(g) {
+    const card = document.getElementById('grid-card');
+    card.hidden = !g;
+    if (!g) { gridSel = null; return; }
+    const title = document.getElementById('grid-title');
+    const go = document.getElementById('grid-go');
+    const board = document.getElementById('grid-board');
+    const sig = JSON.stringify(g) + '|' + JSON.stringify(gridSel);
+    if (card._sig === sig) return;
+    card._sig = sig;
+    if (!g.picking) {
+        gridSel = null;
+        const cur = g.cur && g.cols[g.cur.c] ? `${g.cols[g.cur.c].name} · ${g.cols[g.cur.c].cells[g.cur.r].pts} pts` : '';
+        title.textContent = cur ? 'Grille · case en jeu : ' + cur : 'Grille';
+    } else title.textContent = g.control ? `Grille · ${g.control.emoji} ${g.control.name} a la main` : 'Grille · choisissez une case';
+    board.style.setProperty('--cols', String(g.cols.length));
+    board.innerHTML = '';
+    g.cols.forEach(col => { const h = document.createElement('div'); h.className = 'm-grid-theme'; h.textContent = col.name; board.appendChild(h); });
+    const rows = Math.max(0, ...g.cols.map(c => c.cells.length));
+    if (gridSel && !(g.cols[gridSel.c] && g.cols[gridSel.c].cells[gridSel.r] && !g.cols[gridSel.c].cells[gridSel.r].used)) gridSel = null;
+    for (let r = 0; r < rows; r++) g.cols.forEach((col, c) => {
+        const cell = col.cells[r];
+        const b = document.createElement('button');
+        b.type = 'button';
+        if (!cell) { b.className = 'm-grid-cell empty'; b.disabled = true; board.appendChild(b); return; }
+        const isCur = g.cur && g.cur.c === c && g.cur.r === r;
+        b.className = 'm-grid-cell' + (cell.used ? ' used' : '') + (isCur ? ' cur' : '') + (gridSel && gridSel.c === c && gridSel.r === r ? ' selected' : '');
+        b.textContent = cell.used ? (cell.by ? '✓' : '—') : String(cell.pts);
+        if (cell.used && cell.by) b.title = cell.by;
+        b.disabled = cell.used || !g.picking;
+        b.addEventListener('click', () => { gridSel = { c, r }; renderGridCard(g); if (navigator.vibrate) navigator.vibrate(15); });
+        board.appendChild(b);
+    });
+    go.hidden = !g.picking || !gridSel;
+    if (gridSel) {
+        go.textContent = `Jouer : ${g.cols[gridSel.c].name} · ${g.cols[gridSel.c].cells[gridSel.r].pts}`;
+        go.onclick = () => { const s = gridSel; gridSel = null; masterSend({ type: 'master_cmd', action: 'gridPick', c: s.c, r: s.r }); if (navigator.vibrate) navigator.vibrate(30); };
+    }
+    const fold = document.getElementById('grid-hand-fold');
+    fold.hidden = !g.picking;
+    const hands = document.getElementById('grid-hands');
+    hands.innerHTML = '';
+    ((lastSync && lastSync.teamsList) || []).forEach(t => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'chip' + (g.control && g.control.name === t.name ? ' on' : '');
+        b.textContent = `${t.emoji || ''} ${t.name}`;
+        b.addEventListener('click', () => masterSend({ type: 'master_cmd', action: 'gridHand', teamName: t.name }));
+        hands.appendChild(b);
+    });
 }
 
 // Réglages : même panneau que sur l'écran de jeu (les nombres de questions se figent une fois la partie lancée)
@@ -803,7 +970,7 @@ function renderSpecials(data, playing) {
     const jokers = x.jokerKinds || [];
     const anyOn = sp.bonus || sp.bets || sp.duel || sp.allin || sp.sudden || sp.catchup || jokers.length;
     const tool = document.getElementById('tool-specials');
-    tool.style.display = (playing && anyOn) || x.bets || x.duel || data.bonus || x.sudden || x.catchup ? 'inline-flex' : 'none';
+    tool.classList.toggle('dim', !((playing && anyOn) || x.bets || x.duel || data.bonus || x.sudden || x.catchup || data.survival));
     const active = (data.bonus ? 1 : 0) + (x.allin ? 1 : 0) + (x.bets ? 1 : 0) + (x.duel ? 1 : 0) + (x.sudden ? 1 : 0) + (x.catchup ? 1 : 0);
     const count = document.getElementById('specials-count');
     count.hidden = !active && !x.duelPick;
@@ -826,9 +993,28 @@ function renderSpecials(data, playing) {
     strip.hidden = !pills.length;
     strip.innerHTML = pills.join('');
 
+    if (data.survival) {
+        const alive = data.survival.lives.filter(l => l.lives > 0);
+        pills.push(`<span class="sp-pill${data.survival.last ? ' alert' : ''}">❤ Survie · ${data.survival.last ? escapeHtml(data.survival.last) + ' seule en lice' : alive.length + ' en lice'}</span>`);
+        strip.hidden = false;
+        strip.innerHTML = pills.join('');
+    }
     if (document.getElementById('specials-overlay').style.display !== 'flex') return;
     const $ = id => document.getElementById(id);
-    $('sp-off').hidden = !!anyOn;
+    $('sp-off').hidden = !!anyOn || !!data.survival;
+    // Mode survie : vies de chaque équipe, fin de partie quand une seule reste en lice
+    const sv = data.survival;
+    $('sp-survival').hidden = !sv;
+    if (sv) {
+        const alive = sv.lives.filter(l => l.lives > 0);
+        $('sp-survival-state').textContent = `${sv.max} vie${sv.max > 1 ? 's' : ''} au départ`;
+        $('sp-survival-note').textContent = sv.last ? `${sv.last} est la dernière équipe en lice : terminez la partie, ou continuez.`
+            : `${alive.length} équipe${alive.length > 1 ? 's' : ''} en lice. Une erreur (ou pas de réponse sur le téléphone) coûte une vie. Vies à rendre ou retirer : onglet Équipes.`;
+        $('sp-survival-list').innerHTML = sv.lives.map(l => `<li><span>${escapeHtml((l.emoji || '') + ' ' + l.name)}</span><b>${l.lives ? '❤'.repeat(l.lives) : '💔 éliminée'}</b></li>`).join('');
+        const end = $('sp-survival-end');
+        end.hidden = !sv.last;
+        end.onclick = () => armConfirm(end, 'Terminer la partie : podium', 'Confirmer : terminer la partie ?', () => sendCmd('survivalEnd'));
+    }
 
     // Bonus ×2
     $('sp-bonus').hidden = !sp.bonus && !data.bonus;

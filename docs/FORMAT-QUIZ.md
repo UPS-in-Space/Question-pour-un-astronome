@@ -121,7 +121,7 @@ une liste d'identifiants (`["gold", "rain", …]`). Une manche avec `"wheel": tr
 ```jsonc
 {
   "id": "r8f2k1x",
-  "type": "buzzer",          // buzzer | carte | progressive | reveal | qcm | truefalse | estimate | image | sky | skyid | trace | geo | order | match | text | intrus | timeline | rafale | mixed
+  "type": "buzzer",          // buzzer | carte | grid | progressive | reveal | qcm | truefalse | estimate | image | sky | skyid | trace | geo | order | sort | match | text | intrus | timeline | rafale | mixed
   "title": "Qualifications",
   "intro": "Texte affiché avant la manche",
   "rules": "",               // règle de la manche (400 caractères au plus) ; vide = explication automatique selon le type
@@ -143,6 +143,7 @@ une liste d'identifiants (`["gold", "rain", …]`). Une manche avec `"wheel": tr
 | `buzzer`      | `{}`                                                | `questions`    |
 | `progressive` | `{}`                                                | `questions`    |
 | `carte`       | `perTheme` (0 = toutes), `maxTotal`, `steal`, `order` (`lowestFirst` par défaut, `highestFirst`, `random`) | `themes: [{ id, name, questions }]` (`draw` ignoré) |
+| `grid`        | `perTheme` (cases par thème, 0 = toutes), `first` (qui a la main au départ : `lowest` par défaut, `highest`, `random`) | `themes: [{ id, name, questions }]` |
 | `qcm`         | `duration` (s), `speedBonus`, `shuffleChoices` (mélanger les propositions) | `questions`    |
 | `truefalse`   | `duration` (s), `speedBonus`                        | `questions`    |
 | `estimate`    | `duration` (s)                                      | `questions`    |
@@ -152,6 +153,7 @@ une liste d'identifiants (`["gold", "rain", …]`). Une manche avec `"wheel": tr
 | `trace`       | `duration` (s)                                      | `questions`    |
 | `geo`         | `duration` (s)                                      | `questions`    |
 | `order`       | `duration` (s)                                      | `questions`    |
+| `sort`        | `duration` (s)                                      | `questions`    |
 | `match`       | `duration` (s)                                      | `questions`    |
 | `text`        | `duration` (s)                                      | `questions`    |
 | `reveal`      | `duration` (s, durée du dévoilement), `revealMode` (`blur` par défaut, `zoom`) | `questions` |
@@ -166,7 +168,7 @@ une liste d'identifiants (`["gold", "rain", …]`). Une manche avec `"wheel": tr
 `reveal` (image qui se dévoile) se joue au buzzer comme `buzzer` ; `img` est obligatoire. L'image est nette à la fin de `duration`.
 
 **Manche mixte (`mixed`)** : chaque question porte en plus un champ `"type"` parmi `buzzer`, `reveal`, `qcm`, `truefalse`,
-`estimate`, `image`, `sky`, `skyid`, `trace`, `geo`, `order`, `match`, `text`, `intrus`, `timeline`, `rafale` (`carte` et `progressive` sont exclus ; type absent ou inconnu = `buzzer`).
+`estimate`, `image`, `sky`, `skyid`, `trace`, `geo`, `order`, `sort`, `match`, `text`, `intrus`, `timeline`, `rafale` (`carte`, `grid` et `progressive` sont exclus ; type absent ou inconnu = `buzzer`).
 Les champs de la question sont ceux de son type. Pendant la partie, les questions consécutives d'un même type forment
 un « segment » joué comme une manche de ce type, sans écran « Manche terminée » entre deux segments.
 `QuizFormat.questionType(question, manche)` donne le type effectif d'une question, et
@@ -360,6 +362,21 @@ question normale).
 "scoring": { "mode": "partial" },           // "partial" : points × part d'éléments bien placés ; "exact" : tout ou rien
 "duration": null
 ```
+
+**`sort`** (classer dans des catégories)
+```jsonc
+"cats": ["Planète tellurique", "Géante gazeuse"],     // 2 ou 3 catégories (40 caractères au plus)
+"items": [ { "text": "Mars", "cat": 0 }, { "text": "Jupiter", "cat": 1 } ],  // 2 à 12 éléments, `cat` = indice de la catégorie
+"scoring": { "mode": "partial" },                    // "partial" : points × part d'éléments bien rangés ; "exact" : tout ou rien
+"duration": null
+```
+- Les éléments sont présentés un par un, dans un ordre mélangé. Réponse d'un joueur : pour chaque élément (ordre de `items`), l'indice de la catégorie choisie.
+- Une catégorie sans nom est une erreur ; moins de 2 éléments aussi.
+
+**`grid`** (grille de catégories) : manche à thèmes comme `carte` (`themes`), questions de type buzzer (`q`, `a`, `difficulty`, `points`).
+- Chaque thème est une colonne ; `QuizFormat.gridColumn(questions, manche)` en donne les cases (ordre de `draw.order`, limite `perTheme`, puis rangées par points croissants). `QuizFormat.gridQuestions(manche)` : toutes les cases.
+- Une case vaut les points de sa question. L'équipe qui a la main choisit une case, la question se joue au buzzer, l'équipe qui trouve prend la main (personne ne trouve : la main reste).
+- Plus de 6 colonnes ou de 6 lignes : avertissement (la grille devient difficile à lire).
 
 **`match`** (associer)
 ```jsonc

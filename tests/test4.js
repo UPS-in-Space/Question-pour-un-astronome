@@ -63,7 +63,7 @@ check(await c.page.getAttribute('#big-buzzer','class').then(c=>c!=='buzzer-ready
 check(await waitFor(async()=>(await a.page.getAttribute('#big-buzzer','class'))==='buzzer-ready'),'others open');
 
 // --- Retrait d'équipe (double appui)
-await m.page.click('text=Scores');
+await m.page.click('#tab-btn-teams');
 await m.page.locator('.score-row',{hasText:'Gamma'}).locator('.score-who').click();
 const rm=()=>m.page.locator('.score-row',{hasText:'Gamma'}).locator('.btn-tiny.remove');
 await rm().click();
