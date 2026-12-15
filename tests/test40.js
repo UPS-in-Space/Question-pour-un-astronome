@@ -25,7 +25,7 @@ await waitFor(()=>h.page.evaluate(()=>!!customGame));await h.page.click('text=DÃ
 await waitFor(()=>h.page.evaluate(()=>peer&&peer.open));const code=await h.page.evaluate(()=>roomCode);
 const join=async(l,t,w=390,hh=800)=>{const p=await mk(l);await p.page.setViewportSize({width:w,height:hh});await p.page.goto(`${B}/buzzer.html?code=${code}`);await p.page.fill('#team-input',t);await p.page.click('#btn-connect');await waitFor(()=>p.page.isVisible('#buzzer-screen'));return p};
 const c=await join('C','Gamma'),d=await join('D','Delta',320,568);
-await h.page.evaluate(()=>{applySettings({timer:0,wheel:0,streak:0});addPoints('Gamma',5);goToRules();startPhase1();});
+await h.page.evaluate(()=>{applySettings({timer:0,wheel:0,streak:0,falseStart:0});addPoints('Gamma',5);goToRules();startPhase1();});
 await waitFor(()=>h.page.evaluate(()=>currentScreen==='c_intro'));
 await h.page.evaluate(()=>beginCustomRound());
 check(await waitFor(()=>h.page.evaluate(()=>currentScreen==='c_grid')),'grid screen');

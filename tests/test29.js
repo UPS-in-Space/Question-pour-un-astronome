@@ -91,7 +91,7 @@ const g=await mk('host2');await g.goto(B+'/index.html');
 await g.click('text=Démarrer');
 check(await waitFor(()=>g.evaluate(()=>peer&&peer.open),40000),'second room open');
 const code2=await g.evaluate(()=>roomCode),pin2=await g.evaluate(()=>masterPin);
-await g.evaluate(()=>{addTeam('Alpha');addTeam('Beta');addTeam('Gamma');applySettings({timer:0,negative:0});goToRules();startPhase1();if(readingPhase)endReadingPhase();});
+await g.evaluate(()=>{addTeam('Alpha');addTeam('Beta');addTeam('Gamma');applySettings({timer:0,negative:0,falseStart:0});goToRules();startPhase1();if(readingPhase)endReadingPhase();});
 await g.evaluate(()=>{handleIncomingBuzz('Alpha',null);});
 await waitFor(()=>g.isVisible('#buzz-popup'));
 await g.evaluate(()=>resolveBuzz(true));

@@ -86,7 +86,7 @@ check(await h.page.evaluate(()=>p2PerTheme===Math.min(5,Math.floor(30/2))),'p2Pe
 const pr=await mk('practice');await pr.page.goto(B+'/index.html');await pr.page.click('text=Mode entraînement');
 check(await waitFor(()=>pr.page.evaluate(()=>teams.length===4&&practiceMode)),'practice: 4 fictive teams');
 check(await pr.page.isVisible('#practice-banner'),'practice banner visible');
-await pr.page.evaluate(()=>{goToRules();startPhase1();});
+await pr.page.evaluate(()=>{applySettings({falseStart:0});goToRules();startPhase1();});
 await pr.page.keyboard.press('2');
 check(await waitFor(()=>pr.page.evaluate(()=>currentBuzzedTeam===teams[1].name)),'practice: key 2 buzzes team 2');
 check(await pr.page.evaluate(()=>localStorage.getItem('qpa_saved_game')===null),'practice: nothing saved');

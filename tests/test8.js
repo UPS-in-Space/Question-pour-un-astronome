@@ -16,11 +16,13 @@ const m=await mk('master');await m.page.goto(B+'/master.html');await m.page.fill
 check(await a.page.locator('#podium-screen .medal').count()===0,'no star on podium screen');
 
 // 2. Faux départ par équipe (réglage général désactivé)
-check(await h.page.evaluate(()=>readSettings().falseStart===0),'global false start disabled');
+await h.page.evaluate(()=>applySettings({falseStart:0}));   // « Verrouillé » par défaut : on teste ici le réglage par équipe
+check(await waitFor(()=>h.page.evaluate(()=>readSettings().falseStart===0)),'global false start disabled');
+await sleep(300);
 await m.page.click('#tab-btn-teams');
 await m.page.locator('#score-list .score-row',{hasText:'Beta'}).locator('.score-who').click();
 const fd=()=>m.page.locator('#score-list .score-row',{hasText:'Beta'}).locator('.fd-btn');
-check(/général \(désactivé\)/.test(await fd().textContent()),'master shows general mode for Beta');
+check(await waitFor(async()=>/général \(désactivé\)/.test(await fd().textContent())),'master shows general mode for Beta');
 for(let i=0;i<3;i++){const before=await fd().textContent();await fd().click();await waitFor(async()=>(await fd().textContent())!==before);}
 check(await h.page.evaluate(()=>getTeam('Beta').falseStartMode===2),'Beta set to strict from master');
 check(/strict/.test(await fd().textContent()),'master button shows strict');

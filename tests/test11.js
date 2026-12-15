@@ -45,7 +45,7 @@ const join=async(l,t)=>{const p=await mk(l);await p.page.setViewportSize({width:
 const c=await join('C','Gamma'),d=await join('D','Delta');
 const m=await mk('master');await m.page.goto(B+'/master.html');await m.page.fill('#code-input',code);await m.page.fill('#pin-input',pin);await m.page.click('text=Connecter');
 await waitFor(()=>m.page.isVisible('#master-screen'));
-await h.page.evaluate(()=>{applySettings({timer:0});goToRules();startPhase1();});
+await h.page.evaluate(()=>{applySettings({timer:0,falseStart:0});goToRules();startPhase1();});
 await waitFor(()=>h.page.evaluate(()=>currentScreen==='c_intro'));
 
 // ---------- Image qui se dévoile

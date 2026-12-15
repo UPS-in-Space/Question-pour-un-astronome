@@ -97,7 +97,7 @@ check(await waitFor(()=>h.page.evaluate(p=>getTeam('Alpha').score===2*p,basePts)
 await m.page.click('#tool-pause');
 check(await waitFor(()=>h.page.isVisible('#pause-overlay .pz-ranking')),'pause screen with ranking');
 check(await waitFor(async()=>(await b.page.textContent('#status-text')).includes('Pause')),'phones show pause');
-check(await waitFor(()=>m.page.isVisible('#paused-banner')),'master shows paused banner');
+check(await waitFor(()=>m.page.isVisible('#ctrl-paused')&&m.page.isVisible('#btn-resume')),'master shows the pause card with "Reprendre"');
 await h.page.screenshot({path:'shots10/pause.png'});
 await h.page.keyboard.press('KeyE');
 check(await waitFor(()=>h.page.evaluate(()=>!pauseState&&document.getElementById('pause-overlay').style.display==='none')),'E resumes the game');
