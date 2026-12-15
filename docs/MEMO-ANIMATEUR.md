@@ -9,6 +9,7 @@
 - [ ] Un téléphone **en 4G (Wi-Fi coupé)** rejoint la partie : si ça marche, tout le monde pourra jouer.
 - [ ] Son de l'ordinateur allumé (touche **M** pour tester), volume réglé.
 - [ ] Quiz personnalisé : le fichier `.quiz.zip` est sur l'ordinateur (et une copie sur clé USB).
+  Astuce : ouvrez d'avance tous les quiz de la soirée (plusieurs .zip, ou un pack) : ils restent dans « Vos quiz » sur l'accueil, à un appui. Pour jouer deux quiz à la suite : « Fusionner / choisir… ».
 - [ ] Télécommande : `master.html` ouvert sur votre téléphone, code télécommande avec la touche **P**.
 
 ## Accueil du public

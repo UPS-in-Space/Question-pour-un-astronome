@@ -937,3 +937,9 @@ html.ed-light .seg-btn.on { background: #191631; color: #FAF0C9; }
     .list-head { flex-wrap: wrap; gap: 0.5rem; }
     .list-head .tools { display: flex; flex-wrap: wrap; gap: 0.3rem; }
 }
+
+/* Pack de quiz : liste des quiz contenus */
+.pack-list { list-style: none; margin: 12px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow: auto; }
+.pack-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: 10px; }
+.pack-list li span { display: flex; flex-direction: column; min-width: 0; }
+.pack-list li small { opacity: .7; }

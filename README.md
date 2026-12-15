@@ -126,7 +126,7 @@ Ouvrir l'**éditeur** (`editor.html`, ou le lien **Éditeur de quiz** sur l'accu
 4. **Vérifier** : la liste des problèmes (réponse manquante, image introuvable…). Un clic sur une ligne y emmène.
 5. **Exporter le .zip** : c'est **ce fichier** qu'il faut garder et partager. Le brouillon n'est enregistré que dans ce navigateur, sur cet ordinateur.
 
-Pour jouer le quiz : sur l'accueil du jeu, **Ouvrir un quiz (.zip)**, puis choisir le fichier.
+Pour jouer le quiz : sur l'accueil du jeu, **Ouvrir des quiz (.zip)**, puis choisir le ou les fichiers (ou un pack de quiz). Ils restent ensuite dans « Vos quiz » sur l'accueil, à un appui, et peuvent être fusionnés pour être joués à la suite.
 
 **Types de manches disponibles**
 
@@ -252,7 +252,8 @@ sw.js, manifest.webmanifest            Copie hors ligne, installation comme une 
 
 js/                                    Scripts du site
   index.js, buzzer.js, master.js, editor.js   un par page
-  custom-game.js, quiz-format.js       quiz personnalisés : déroulement ; lecture et vérification des .quiz.zip
+  custom-game.js, quiz-format.js       quiz personnalisés : déroulement ; lecture et vérification des .quiz.zip, packs, fusion
+  quiz-library.js                      « Vos quiz » : bibliothèque locale de l'écran de jeu, packs, fusion, export
   network.js, common.js, teams.js      connexions entre appareils, équipes
   settings-ui.js, sounds.js, extras.js paramètres, effets sonores, options de jeu
   host-tools.js, game-extras.js        outils de l'animateur ; paris, duel, historique, souvenirs, veille…

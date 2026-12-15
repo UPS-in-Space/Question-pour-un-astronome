@@ -1468,3 +1468,30 @@ body.no-anim .wheel-gold-chip { animation: none; }
 .pr-bar.right { color: var(--ok); font-weight: 700; }
 .pr-bar.right .pr-track i { background: var(--ok); }
 .pr-bar.right b { color: var(--ok); }
+
+/* ---------- Bibliothèque de cet ordinateur (accueil) ---------- */
+.lib-quiz { position: relative; padding: 0; flex-direction: row; align-items: stretch; cursor: default; }
+.lib-quiz:hover { background: var(--surface); }
+.lib-main {
+    flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.2rem; align-items: flex-start; text-align: left;
+    padding: 0.8rem 1.1rem; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; cursor: pointer;
+}
+.lib-main:hover { background: var(--surface-2); }
+.lib-main strong { font-size: 1.05rem; color: var(--cream); }
+.lib-main span { color: var(--muted); }
+.lib-del { flex: none; width: 2.6rem; border: 0; background: none; color: var(--muted); font-size: 0.95rem; cursor: pointer; border-radius: 0 var(--radius) var(--radius) 0; opacity: 0.5; }
+.lib-quiz:hover .lib-del, .lib-del:focus-visible { opacity: 1; }
+.lib-del:hover { color: var(--ko); background: rgba(242, 163, 154, 0.1); }
+.lib-quiz.is-loaded { box-shadow: inset 0 0 0 2px var(--sun); }
+.lib-badge { position: absolute; top: 0.55rem; right: 2.8rem; font-style: normal; font-size: 0.72rem; font-weight: 700; padding: 0.1em 0.55em; border-radius: 999px; background: var(--sun); color: var(--navy); }
+.lib-check { position: absolute; top: 0.6rem; right: 0.7rem; width: 1.6rem; height: 1.6rem; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 0.85rem; box-shadow: inset 0 0 0 2px var(--line); color: var(--navy); }
+.lib-quiz.is-checked { box-shadow: inset 0 0 0 2px var(--cream); }
+.lib-quiz.is-checked .lib-check { background: var(--cream); box-shadow: none; }
+.lib-bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.5rem; }
+.lib-hint { color: var(--muted); font-size: 0.9rem; width: 100%; text-align: center; }
+.lib-clear { color: var(--ko); }
+body.lib-dropping::after {
+    content: 'Déposez vos quiz (.zip) ou un pack de quiz'; position: fixed; inset: 2vmin; z-index: 500; display: grid; place-items: center;
+    border: 3px dashed var(--sun); border-radius: 24px; background: rgba(15, 13, 29, 0.85); color: var(--cream);
+    font: 400 clamp(1.4rem, 4vmin, 2.6rem) var(--font-title); pointer-events: none;
+}

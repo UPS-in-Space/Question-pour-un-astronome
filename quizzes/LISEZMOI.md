@@ -13,6 +13,9 @@ Un clic suffit pour les charger, sans passer par un fichier.
 
 Pour retirer un quiz, supprimez son fichier puis relancez `node outils/liste-quiz.js`.
 
+Depuis l'écran de jeu, « Vos quiz » › « Exporter en pack » fournit un zip avec les `.quiz.zip` **et** leur `index.json` :
+le décompresser ici suffit (relancer quand même `node outils/liste-quiz.js` s'il y avait déjà d'autres quiz).
+
 ## Quiz prêts à jouer
 
 `systeme-solaire`, `missions-spatiales`, `constellations`, `sons-espace` et `banc-essai` sont fabriqués par `node outils/quiz-prets.js`

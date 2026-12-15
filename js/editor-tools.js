@@ -1892,3 +1892,103 @@ window.cardHeadInner = function (q, i, round) {
     const tip = `${st.mode === 'all' ? 'Bonnes réponses' : 'Trouvée'} : ${pct} % (posée ${st.asked} fois sur cet ordinateur)${st.rate >= 0.9 ? ' : peut-être trop facile' : st.rate <= 0.15 ? ' : peut-être trop dure' : ''}`;
     return html.replace('<span class="q-badges">', `<span class="q-badges"><span class="badge badge-stat${cls}" title="${esc(tip)}">✓ ${pct} %</span>`);
 };
+
+// =====================================================================
+// FUSION DE QUIZ ET PACKS (plusieurs .quiz.zip dans un seul zip)
+// =====================================================================
+// Lit des fichiers choisis : quiz ou packs → [{ quiz, images, name }]
+async function readQuizFiles(files) {
+    const out = [], failed = [];
+    for (const f of files) {
+        const bytes = new Uint8Array(await f.arrayBuffer());
+        let pack = null;
+        try { pack = QF.readQuizPack(bytes); } catch (e) { failed.push(f.name); continue; }
+        for (const it of pack || [{ name: f.name, bytes }]) {
+            try { const r = await QF.readQuizZip(it.bytes); out.push(Object.assign(r, { name: it.name })); }
+            catch (e) { failed.push(it.name); }
+        }
+    }
+    if (failed.length) showToast('Ignoré (pas un quiz) : ' + failed.join(', '), 'error');
+    return out;
+}
+
+// « Fusionner des quiz » : les manches des quiz choisis s'ajoutent à la suite du quiz ouvert
+function pickMergeFiles() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.zip,application/zip';
+    input.multiple = true;
+    input.addEventListener('change', () => { const f = [...input.files]; if (f.length) mergeQuizFiles(f); });
+    input.click();
+}
+async function mergeQuizFiles(files) {
+    const list = await readQuizFiles(files);
+    if (!list.length) return;
+    mergeIntoCurrent(list);
+}
+function mergeIntoCurrent(list) {
+    const hasCurrent = !isEmptyQuiz();
+    const cur = { quiz: state.quiz, images: new Map([...state.images].map(([p, im]) => [p, im.blob])) };
+    const merged = QF.mergeQuizzes(hasCurrent ? [cur].concat(list) : list,
+        hasCurrent ? { title: state.quiz.meta.title || '', keepDescription: true } : {});
+    if (hasCurrent && !state.quiz.meta.title) merged.quiz.meta.title = list.map(x => x.quiz.meta.title).filter(Boolean).join(' + ');
+    QF.forEachQuestion(merged.quiz, q => { if ('phoneImg' in q) q.phoneImg = null; });
+    const before = hasCurrent ? state.quiz.rounds.length : 0;
+    state.dirty = true;
+    loadQuiz(merged.quiz, merged.images);
+    showToast(`${plural(merged.quiz.rounds.length - before, 'manche')} ajoutée${merged.quiz.rounds.length - before > 1 ? 's' : ''} : ${plural(QF.countQuestions(merged.quiz), 'question')} au total.`, 'ok');
+}
+
+// Ouvrir un pack dans l'éditeur : choisir le quiz à ouvrir, ou tout fusionner
+const openZipFileBase = openZipFile;
+window.openZipFile = async function (file) {
+    let pack = null;
+    try { pack = QF.readQuizPack(new Uint8Array(await file.arrayBuffer())); } catch (e) { }
+    if (!pack) return openZipFileBase(file);
+    const list = [];
+    for (const it of pack) { try { list.push(Object.assign(await QF.readQuizZip(it.bytes), { name: it.name, bytes: it.bytes })); } catch (e) { } }
+    if (!list.length) { showToast('Ce pack ne contient aucun quiz lisible.', 'error'); return; }
+    openModal(`
+        <h2>Pack de ${list.length} quiz</h2>
+        <p class="hint">« ${esc(file.name)} » contient plusieurs quiz : ouvrez-en un, ou réunissez-les en un seul quiz (les manches à la suite).</p>
+        <ul class="pack-list">${list.map((x, i) => `<li><span><b>${esc(x.quiz.meta.title || x.name)}</b><small>${plural(x.quiz.rounds.length, 'manche')} · ${plural(QF.countQuestions(x.quiz), 'question')}</small></span>
+            <button type="button" class="btn btn-secondary btn-xs" data-pack-open="${i}">Ouvrir</button></li>`).join('')}</ul>
+        <div class="modal-actions">
+            <button type="button" class="btn btn-ghost" data-act="modal-close">Annuler</button>
+            ${!isEmptyQuiz() ? '<button type="button" class="btn btn-secondary" data-pack-add>Ajouter tout au quiz ouvert</button>' : ''}
+            <button type="button" class="btn btn-primary" data-pack-all>Tout réunir dans un nouveau quiz</button>
+        </div>`, { wide: true });
+    const root = $('#modal-root');
+    root.querySelectorAll('[data-pack-open]').forEach(b => b.addEventListener('click', () => {
+        const x = list[Number(b.dataset.packOpen)];
+        closeModal();
+        openZipFileBase(new File([x.bytes], x.name, { type: 'application/zip' }));
+    }));
+    const all = root.querySelector('[data-pack-all]');
+    all.addEventListener('click', async () => {
+        closeModal();
+        if (!(await confirmReplace('Le quiz réuni'))) return;
+        const merged = QF.mergeQuizzes(list);
+        QF.forEachQuestion(merged.quiz, q => { if ('phoneImg' in q) q.phoneImg = null; });
+        state.dirty = true;
+        loadQuiz(merged.quiz, merged.images);
+        showToast(`Quiz réuni : ${plural(merged.quiz.rounds.length, 'manche')}, ${plural(QF.countQuestions(merged.quiz), 'question')}.`, 'ok');
+    });
+    const add = root.querySelector('[data-pack-add]');
+    if (add) add.addEventListener('click', () => { closeModal(); mergeIntoCurrent(list); });
+};
+
+// Menu « Plus » : fusionner
+(function () {
+    const menu = document.getElementById('ed-more');
+    if (!menu) return;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'ed-more-item';
+    b.id = 'btn-merge';
+    b.textContent = 'Fusionner des quiz (.zip, packs)…';
+    b.title = 'Ajouter à la suite les manches d\'autres quiz';
+    b.addEventListener('click', () => { menu.hidden = true; pickMergeFiles(); });
+    const ref = document.getElementById('btn-templates');
+    if (ref && ref.nextSibling) menu.insertBefore(b, ref.nextSibling); else menu.appendChild(b);
+})();

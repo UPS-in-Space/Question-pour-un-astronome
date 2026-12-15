@@ -6,8 +6,8 @@
     <title>Aide - Questions pour un Astronome</title>
     <link rel="icon" type="image/png" href="assets/logo.png">
     <link rel="manifest" href="manifest.webmanifest">
-    <link href="vendor/fonts/fonts.css?v=2026.12.14-2206" rel="stylesheet">
-    <link rel="stylesheet" href="css/theme.css?v=2026.12.14-2206">
+    <link href="vendor/fonts/fonts.css?v=2026.12.15-1303" rel="stylesheet">
+    <link rel="stylesheet" href="css/theme.css?v=2026.12.15-1303">
     <style>
         body { margin: 0; background: var(--navy, #191631); color: var(--white, #fff); font-family: var(--font-body, "Josefin Sans", sans-serif); line-height: 1.55; }
         .wrap { max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
@@ -62,7 +62,10 @@
     <div class="card">
         <p>Le jeu est un simple site : il fonctionne depuis n'importe quel hébergement de pages (GitHub Pages, site de l'association…), sans base de données ni compte.</p>
         <ul>
-            <li>Un quiz est un fichier <b>.quiz.zip</b> (questions et images) : glissez-le sur l'écran de jeu ou ouvrez-le avec « Ouvrir un quiz ».</li>
+            <li>Un quiz est un fichier <b>.quiz.zip</b> (questions et images) : glissez-le sur l'écran de jeu ou ouvrez-le avec « Ouvrir des quiz (.zip) ».</li>
+            <li><b>Plusieurs quiz d'un coup</b> : choisissez ou glissez plusieurs .zip à la fois. Ils sont gardés dans le navigateur de cet ordinateur et apparaissent sur l'accueil, dans « Vos quiz », comme les quiz de l'association : un appui en charge un, ✕ le retire (le fichier n'est pas touché). Un seul .zip est aussi chargé tout de suite.</li>
+            <li><b>Pack de quiz</b> : un .zip qui contient plusieurs .quiz.zip. Ouvert sur l'accueil, il ajoute tous ses quiz à « Vos quiz ». « Exporter en pack » fabrique ce fichier avec tous vos quiz (ou ceux cochés) : pratique pour passer d'un ordinateur à l'autre, ou pour le décompresser dans <code>quizzes/</code> sur le serveur (l'<code>index.json</code> est fourni).</li>
+            <li><b>Fusionner</b> : « Vos quiz » › « Fusionner / choisir… », touchez les quiz dans l'ordre où les jouer, puis « Jouer ces quiz ensemble ». Le quiz réuni (manches à la suite, réglages du premier) est gardé lui aussi.</li>
             <li>Les quiz déposés dans le dossier <code>quizzes/</code> du site apparaissent dans la liste (voir <code>quizzes/LISEZMOI.md</code>).</li>
             <li>L'historique, le tournoi et les questions déjà jouées restent sur l'ordinateur de l'écran de jeu.</li>
             <li>Les téléphones se connectent directement à l'écran (WebRTC). Seule la mise en relation passe par Internet ; un relais TURN aide sur les réseaux difficiles (4G, Wi-Fi public).</li>
@@ -194,6 +197,7 @@
             <li>La réussite de chaque question déjà jouée s'affiche sur sa fiche (✓ 72 %) ; le détail est dans l'accueil › Historique › « Statistiques des questions » (trop facile, trop dure, export CSV).</li>
             <li>Pour tester le jeu à la main : le quiz « Banc d'essai (test du jeu) » de l'accueil joue une manche de chaque type, réponses écrites dans les questions.</li>
             <li>« Exporter » crée le fichier <b>.quiz.zip</b> à ouvrir sur l'écran de jeu.</li>
+            <li>Réunir des quiz : menu « Plus » › « Fusionner des quiz (.zip, packs)… » ajoute les manches des quiz choisis à la suite du quiz ouvert (titre et réglages gardés, images renommées si besoin). « Ouvrir un .zip » sur un pack propose d'ouvrir l'un de ses quiz, de tous les réunir dans un nouveau quiz ou de les ajouter au quiz ouvert.</li>
             <li>Question selon la date : <kbd>Ctrl</kbd>+<kbd>K</kbd> › « phase de la Lune » crée une question « Quelle était la phase de la Lune le … ? » avec la réponse calculée (soirée d'observation, date historique, anniversaire du club).</li>
             <li>Banque de quiz du club (si elle est installée) : menu « Plus » › « Ouvrir depuis la banque » / « Envoyer dans la banque ».</li>
             <li>Raccourcis : <kbd>Ctrl</kbd>+<kbd>K</kbd> commandes, <kbd>Ctrl</kbd>+<kbd>Z</kbd> annuler, <kbd>Ctrl</kbd>+<kbd>S</kbd> enregistrer une version, <kbd>?</kbd> toutes les touches.</li>

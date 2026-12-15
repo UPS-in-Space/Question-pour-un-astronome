@@ -432,6 +432,24 @@ Les `.quiz.zip` déposés dans `quizzes/` sont proposés sur l'accueil du jeu. `
 `quizzes/index.json` : `[{ "file", "title", "author", "description", "playMode", "rounds", "questions" }]`.
 Les noms de fichiers sont limités à lettres, chiffres, espaces, `.`, `-` et `_`.
 
+## Pack de quiz
+
+Un pack est un zip **sans** `quiz.json` à la racine, qui contient des `.quiz.zip` (rangés n'importe où dans le zip ;
+100 quiz et 600 Mo au plus). Il peut contenir un `index.json` au format ci-dessus : il est fourni par
+« Exporter en pack » pour pouvoir décompresser le pack tel quel dans `quizzes/`, mais n'est pas nécessaire à la lecture.
+Le jeu (accueil) ajoute chaque quiz du pack à sa bibliothèque locale ; l'éditeur propose d'en ouvrir un ou de les réunir.
+
+## Fusion de quiz
+
+`QuizFormat.mergeQuizzes([{ quiz, images }, …], { title, keepDescription })` réunit plusieurs quiz en un seul :
+
+- les manches sont mises à la suite, dans l'ordre de la liste ;
+- le premier quiz donne les réglages, le barème, la roue, les compositions et la couverture ;
+- titre par défaut : les titres joints par « + » ; description « Réunit : … » (sauf `keepDescription`) ;
+- les id de manches, thèmes et questions déjà pris sont renouvelés ;
+- un fichier (image, son, vidéo) dont le chemin est déjà pris par un autre contenu est renommé `dossier/q{n}-nom`,
+  et les champs qui le citent (`img`, `imgAnswer`, `phoneImg`, `media`, `mapImg`) sont mis à jour.
+
 Banque de quiz (facultative) : le même `.quiz.zip`, stocké par un connecteur qui respecte
 [serveur/BANQUE-INTERFACE.md](../serveur/BANQUE-INTERFACE.md). Le connecteur refuse tout zip contenant autre chose que
 `quiz.json`, des images (`.jpg .jpeg .png .webp .gif`), des sons et des vidéos (`.mp3 .ogg .m4a .wav .mp4 .webm`).

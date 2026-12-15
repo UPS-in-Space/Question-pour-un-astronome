@@ -246,6 +246,19 @@ révélation, points.
 - [ ] ⭐ Téléphone : barre d'actions en bas (Annuler, Refaire, Chercher, Tester, Vérifier, Exporter, Plus), le clavier ne la fait pas passer par-dessus les champs.
 - [ ] ⭐ Classer (catégories, éléments, coller « Catégorie : a, b ») et Grille (cases par thème, qui choisit la première case).
 - [ ] « Ajouter une manche » : fonds des familles de types sans couleur parasite.
+- [ ] ⭐ Plus › « Fusionner des quiz » : choisir 2 .zip, leurs manches arrivent à la suite, images correctes, titre gardé.
+- [ ] ⭐ « Ouvrir un .zip » sur un pack : liste des quiz ; « Ouvrir » l'un ; « Tout réunir » ; « Ajouter tout au quiz ouvert ».
+
+### 11 bis. ⭐ Bibliothèque de quiz (accueil)
+
+- [ ] « Ouvrir des quiz (.zip) » : choisir 3 fichiers d'un coup → « Vos quiz (3) » sur l'accueil, rien de chargé.
+- [ ] Glisser 2 .zip sur l'accueil → ajoutés (cadre de dépôt visible pendant le glisser).
+- [ ] Un appui sur un quiz le charge (« Chargé ») ; ✕ le retire après confirmation.
+- [ ] Fermer et rouvrir le navigateur : la liste est toujours là ; les quiz se chargent sans le fichier.
+- [ ] Ouvrir un pack (zip de .quiz.zip) → tous ses quiz ajoutés, sans doublon si on le rouvre.
+- [ ] « Fusionner / choisir… » : numéros dans l'ordre des appuis ; « Jouer ces quiz ensemble » → une seule partie, manches à la suite, images correctes.
+- [ ] « Exporter en pack » : le fichier s'ouvre sur un autre ordinateur ; décompressé dans `quizzes/`, les quiz apparaissent dans la liste de l'association.
+- [ ] Grosse bibliothèque (10 quiz avec images) : l'accueil reste fluide.
 
 ---
 

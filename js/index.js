@@ -537,6 +537,7 @@ function showHome() {
                 <button class="btn ${resumeHtml ? 'btn-secondary' : 'btn-primary'} btn-lg home-start" onclick="startGame()">${resumeHtml ? 'Nouvelle partie' : 'Démarrer'}</button>
             </section>
             ${customGame && customGame.source === 'file' ? '' : sharedQuizzesHtml()}
+            ${typeof quizLibraryHtml === 'function' ? quizLibraryHtml() : ''}
             <nav class="home-links" aria-label="Outils de l'animateur">
                 <span class="home-tool-group">
                     ${tool('edit', 'Éditeur de quiz', 'href="editor.html" target="_blank" rel="noopener"')}

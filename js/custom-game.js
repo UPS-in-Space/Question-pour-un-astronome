@@ -260,7 +260,7 @@ function customHomeHtml() {
             <span class="home-ico" aria-hidden="true">${HOME_ICONS.star}</span>
             <span class="home-quiz-text"><span class="eyebrow">Quiz joué</span><strong>Quiz de base</strong>
                 <span>Qualifications, à la carte et jeu décisif</span></span>
-            <span class="home-quiz-actions"><button class="btn btn-ghost" onclick="pickCustomQuizFile()" title="Fichier .quiz.zip créé avec l'éditeur, ou à glisser sur cette page">Ouvrir un quiz (.zip)</button></span>
+            <span class="home-quiz-actions"><button class="btn btn-ghost" onclick="pickCustomQuizFile()" title="Un ou plusieurs .quiz.zip créés avec l'éditeur, ou un pack de quiz ; on peut aussi les glisser sur cette page">Ouvrir des quiz (.zip)</button></span>
         </div>`;
     }
     const quiz = customGame.quiz;

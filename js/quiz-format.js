@@ -1588,6 +1588,118 @@
         return fflate.zipSync(entries, { mtime: new Date() });
     }
 
+    // ------------------------------------------------------------- fusion et packs
+    // Fiche d'un quiz pour une liste (même forme que quizzes/index.json, voir outils/liste-quiz.js)
+    function quizInfo(quiz, file) {
+        const m = quiz.meta || {};
+        return {
+            file: file || '',
+            title: String(m.title || (file || '').replace(/\.quiz\.zip$|\.zip$/i, '') || 'Sans titre').slice(0, 120),
+            author: String(m.author || '').slice(0, 80),
+            description: String(m.description || '').slice(0, 300),
+            playMode: m.playMode === 'solo' ? 'solo' : 'teams',
+            rounds: quiz.rounds.length,
+            questions: countQuestions(quiz)
+        };
+    }
+
+    // Plusieurs quiz → un seul : les manches s'enchaînent dans l'ordre de la liste.
+    // list : [{ quiz, images: Map }]. Le premier quiz donne les réglages, le barème, la roue et les compositions
+    // (qui désignent ses manches) ; les identifiants en double sont renouvelés, les fichiers de même nom renommés.
+    // Renvoie { quiz, images }.
+    const FILE_FIELDS = ['img', 'imgAnswer', 'phoneImg', 'media', 'mapImg'];
+    function mergeQuizzes(list, opts) {
+        const o = opts || {};
+        if (!Array.isArray(list) || !list.length) throw new Error('Aucun quiz à fusionner.');
+        const first = list[0].quiz;
+        const out = clone(first);
+        out.rounds = [];
+        const images = new Map();
+        const ids = new Set();
+        const freshId = (id, prefix) => { let v = id; while (!v || ids.has(v)) v = uid(prefix); ids.add(v); return v; };
+        list.forEach((src, si) => {
+            const imgs = src.images || new Map();
+            const rename = new Map();   // ancien chemin → chemin dans le quiz fusionné
+            const mapPath = p => {
+                if (!p) return p;
+                if (rename.has(p)) return rename.get(p);
+                let np = p;
+                const blob = imgs.get(p);
+                if (images.has(np) && images.get(np) !== blob) {
+                    const slash = p.lastIndexOf('/');
+                    const dir = p.slice(0, slash + 1), base = p.slice(slash + 1);
+                    let k = si + 1;
+                    do { np = `${dir}q${k}-${base}`; k++; } while (images.has(np));
+                }
+                if (blob) images.set(np, blob);
+                rename.set(p, np);
+                return np;
+            };
+            const quiz = clone(src.quiz);
+            if (si === 0 && quiz.meta.cover) out.meta.cover = mapPath(quiz.meta.cover);
+            quiz.rounds.forEach(round => {
+                round.id = freshId(round.id, 'r');
+                (round.themes || []).forEach(t => { t.id = freshId(t.id, 't'); });
+                roundQuestions(round).forEach(q => {
+                    q.id = freshId(q.id, 'q');
+                    FILE_FIELDS.forEach(f => { if (typeof q[f] === 'string' && q[f]) q[f] = mapPath(q[f]); });
+                });
+                // Manches des quiz suivants : le titre du quiz d'origine en introduction si elle est vide (repère à l'écran)
+                if (si > 0 && o.tagRounds && !round.intro && quiz.meta.title) round.intro = 'Quiz « ' + quiz.meta.title + ' »';
+                out.rounds.push(round);
+            });
+        });
+        const titles = list.map(x => x.quiz.meta.title).filter(Boolean);
+        out.meta.title = String(o.title || (titles.length > 1 ? titles.join(' + ') : titles[0] || 'Quiz fusionné')).slice(0, 120);
+        if (titles.length > 1 && !o.keepDescription) out.meta.description = ('Réunit : ' + titles.join(', ') + '.').slice(0, 500);
+        out.meta.created = nowIso();
+        out.meta.updated = out.meta.created;
+        return { quiz: normalizeQuiz(out), images };
+    }
+
+    // Pack : un zip qui contient plusieurs .quiz.zip (et un index.json, comme le dossier quizzes/ du serveur).
+    // Renvoie null si ce n'est pas un pack (c'est alors un quiz : quiz.json), sinon [{ name, bytes }].
+    const MAX_PACK_QUIZZES = 100, MAX_PACK_BYTES = 600 * 1024 * 1024;
+    function readQuizPack(input) {
+        requireZipLib();
+        const buf = input instanceof Uint8Array ? input : new Uint8Array(input);
+        let hasJson = false, count = 0, total = 0;
+        const files = fflate.unzipSync(buf, {
+            filter(file) {
+                const name = file.name.replace(/\\/g, '/');
+                if (name.endsWith('/') || /(^|\/)(__MACOSX|\.DS_Store)/.test(name)) return false;
+                if (/(^|\/)quiz\.json$/i.test(name)) { hasJson = true; return false; }
+                if (!/\.zip$/i.test(name)) return false;
+                if (++count > MAX_PACK_QUIZZES) throw new Error(`Le pack contient trop de quiz (${MAX_PACK_QUIZZES} au plus).`);
+                total += file.originalSize || 0;
+                if (total > MAX_PACK_BYTES) throw new Error('Le pack est trop volumineux.');
+                return true;
+            }
+        });
+        if (hasJson) return null;
+        const list = Object.keys(files).sort().map(name => ({ name: name.replace(/\\/g, '/').split('/').pop(), bytes: files[name] }));
+        return list.length ? list : null;
+    }
+
+    // Écrit un pack : list [{ name, bytes, info }] → Uint8Array (les quiz + index.json, prêt pour le dossier quizzes/)
+    function writeQuizPack(list) {
+        requireZipLib();
+        const entries = {};
+        const index = [];
+        const used = new Set();
+        list.forEach((x, i) => {
+            let name = String(x.name || `quiz-${i + 1}.quiz.zip`).replace(/[^\w .-]+/g, '-').replace(/^[^\w]+/, '') || `quiz-${i + 1}.quiz.zip`;
+            if (!/\.zip$/i.test(name)) name += '.quiz.zip';
+            let n = name, k = 2;
+            while (used.has(n.toLowerCase())) n = name.replace(/(\.quiz)?\.zip$/i, `-${k++}$&`);
+            used.add(n.toLowerCase());
+            entries[n] = [x.bytes, { level: 0 }];
+            index.push(Object.assign({}, x.info || {}, { file: n }));
+        });
+        entries['index.json'] = [fflate.strToU8(JSON.stringify(index, null, 2)), { level: 6 }];
+        return fflate.zipSync(entries, { mtime: new Date() });
+    }
+
     // ------------------------------------------------------------- images (navigateur)
     function loadBitmap(blob) {
         // createImageBitmap ne sait pas décoder les SVG : on passe alors par <img>
@@ -1673,7 +1785,7 @@
         escapeHtml, formatText, plainText, hasMarkup, answerText, formatNumber, formatBytes,
         validateQuiz, validateQuestion,
         fromQuestionBank,
-        readQuizZip, writeQuizZip,
+        readQuizZip, writeQuizZip, quizInfo, mergeQuizzes, readQuizPack, writeQuizPack,
         prepareImage, makePhoneImage
     };
 })();
