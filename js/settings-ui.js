@@ -15,7 +15,9 @@ const SETTINGS_SCHEMA = [
             { key: 'p2', label: 'À la carte, par thème', type: 'stepper', min: 1, max: 100, def: 5, unit: 'questions' },
             { key: 'p2max', label: 'À la carte, au total', type: 'stepper', min: 1, max: 300, def: 30, step: 5, unit: 'questions',
               hint: "Avec beaucoup d'équipes, chaque thème a moins de questions pour garder une partie courte." },
-            { key: 'p3', label: 'Jeu décisif', type: 'stepper', min: 1, max: 100, def: 5, unit: 'questions' }
+            { key: 'p3', label: 'Jeu décisif', type: 'stepper', min: 1, max: 100, def: 5, unit: 'questions' },
+            { key: 'baseScoring', label: 'Barème', type: 'choice', def: 0, options: [[0, 'Points des questions'], [1, 'Sur 1000 (30 / 40 / 30 %)']],
+              hint: "Sur 1000 : les qualifications comptent pour 30 % de la partie, À la carte 40 %, le jeu décisif 30 %, quel que soit le nombre de questions." }
         ]
     },
     {

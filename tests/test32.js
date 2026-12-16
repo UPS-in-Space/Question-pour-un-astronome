@@ -16,7 +16,7 @@ check(await h.evaluate(()=>SkyAstro.moonPhaseName('2024-04-23T23:49:00Z')==='Ple
 check(await h.evaluate(()=>{const o=SkyAstro.observer('2026-06-21T12:00:00Z',43.6,1.44);const s=SkyAstro.body('sun','2026-06-21T12:00:00Z');const hz=o.toHor(s.ra,s.dec);return hz.alt>65&&hz.alt<71&&Math.abs(hz.az-180)<15;}),'Toulouse, summer solstice noon: Sun high in the south');
 
 // ---------- 2. Éditeur
-const e=await mk('editor');await e.goto(B+'/editor.html');
+const e=await mk('editor');await e.goto(B+'/editor.html');await e.evaluate(()=>localStorage.setItem('qpa_ed_alltypes','1'));
 await e.fill('[data-path="meta.title"]','Quiz ciel');
 await e.click('.ed-sidebar >> text=Ajouter une manche');
 check(await waitFor(()=>e.isVisible('.type-card[data-type="skyid"]')),'type picker: "Quel astre ?" in the sky family');

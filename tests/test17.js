@@ -82,7 +82,7 @@ await next();
 check(await waitFor(()=>c.page.evaluate(()=>document.querySelectorAll('.ask-choice').length===3&&/^Intrus/.test(document.getElementById('ask-kind').textContent))),'mixed round plays an intrus question');
 
 // ---------- Éditeur
-const e=await mk('editor');await e.page.setViewportSize({width:1300,height:900});await e.page.goto(B+'/editor.html');
+const e=await mk('editor');await e.page.setViewportSize({width:1300,height:900});await e.page.goto(B+'/editor.html');await e.page.evaluate(()=>localStorage.setItem('qpa_ed_alltypes','1'));
 await e.page.evaluate(()=>indexedDB.deleteDatabase('qpa-editor'));await e.page.reload();
 await e.page.click('.ed-sidebar >> text=Ajouter une manche');
 check(await e.page.isVisible('.type-card[data-type="timeline"] .type-sketch'),'type picker shows the new types with a sketch');

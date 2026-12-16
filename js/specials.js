@@ -16,6 +16,8 @@ Object.assign(JOKERS, {
 const PHONE_JOKERS = ['time', 'hint', 'steal', 'shield'];   // Proposés dans la barre de jokers du téléphone
 const JOKER_TIME_MS = 10000;
 const HINT_COST = 10;
+// Coût de l'indice dans la manche en cours : 10 points, multipliés par le coefficient de la manche (barème en pourcentage)
+function hintCost() { return typeof gameFixedPoints === 'function' ? gameFixedPoints(HINT_COST) : HINT_COST; }
 
 let allinKey = null;                               // Question en « tout ou rien » (clé de questionKey)
 let hintUsed = { key: null, teams: [] };           // Équipes qui ont vu l'indice de la question
@@ -279,7 +281,7 @@ function jokerOffersFor(teamName) {
     const team = getTeam(teamName);
     const msg = {
         type: 'jokers',
-        offers: PHONE_JOKERS.filter(jokerAllowed).map(k => ({ kind: k, icon: JOKERS[k].icon, label: JOKERS[k].label, left: team ? jokerLeft(team, k) : 0, ready: plusJokerReady(team, k) }))
+        offers: PHONE_JOKERS.filter(jokerAllowed).map(k => ({ kind: k, icon: JOKERS[k].icon, label: JOKERS[k].label, left: team ? jokerLeft(team, k) : 0, ready: plusJokerReady(team, k), cost: k === 'hint' ? hintCost() : undefined }))
     };
     const so = shieldOffer[teamName];
     if (so && so.key === outcomeKey()) msg.shieldPts = so.pts;
@@ -368,8 +370,9 @@ window.onJokerRequest = function (teamName, data) {
         case 'hint':
             if (hintUsed.key !== questionKey()) hintUsed = { key: questionKey(), teams: [] };
             hintUsed.teams.push(teamName);
-            addPoints(teamName, -HINT_COST);
-            useJokerOnce(team, 'hint', `💡 Indice pour ${who} (−${HINT_COST} pts)`);
+            const cost = hintCost();
+            addPoints(teamName, -cost);
+            useJokerOnce(team, 'hint', `💡 Indice pour ${who} (−${cost} pt${cost > 1 ? 's' : ''})`);
             updateScoreboard();
             notifyPhonesScores();
             break;

@@ -297,7 +297,8 @@ function renderJokerBar(data) {
             b.dataset.kind = o.kind;
             // Carte : icône, nom, ce que ça fait (ou « plus tard » quand le joker ne peut pas servir), nombre restant
             const [name, what] = JOKER_CARD[o.kind] || [o.label, ''];
-            const sub = o.kind === 'shield' && o.ready && data.shieldPts ? `+${data.shieldPts} pt${data.shieldPts > 1 ? 's' : ''}` : o.ready ? what : 'plus tard';
+            const sub = o.kind === 'shield' && o.ready && data.shieldPts ? `+${data.shieldPts} pt${data.shieldPts > 1 ? 's' : ''}`
+                : o.kind === 'hint' && o.ready && o.cost ? `−${o.cost} pt${o.cost > 1 ? 's' : ''}` : o.ready ? what : 'plus tard';
             const ico = askEl('span', 'jk-ico', o.icon);
             const txt = askEl('span', 'jk-txt');
             txt.append(askEl('b', '', name), askEl('small', '', sub));

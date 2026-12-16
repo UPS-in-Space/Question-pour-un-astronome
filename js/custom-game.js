@@ -70,7 +70,8 @@ function gamePoints(q, r) {
 
 // Valeur fixe (pénalité « −10 points ») à l'échelle de la manche en cours
 function gameFixedPoints(n) {
-    return customGame ? QF_().scaledPoints(n, roundCoef()) : n;
+    if (customGame) return QF_().scaledPoints(n, roundCoef());
+    return typeof baseCoef === 'function' ? QF_().scaledPoints(n, baseCoef()) : n;
 }
 
 function customWords() {
@@ -651,7 +652,7 @@ function simScreenHtml() {
     const { q, round, type } = sim;
     const QF = QF_();
     return `
-        ${questionMetaHtml(customRoundTitle(''), currentQuestionIndex, customGame.simList.length, QF.questionPoints(q), `<span class="q-team">${SIM_LABELS[sim.kind] || SIM_LABELS[type]}</span>`)}
+        ${questionMetaHtml(customRoundTitle(''), currentQuestionIndex, customGame.simList.length, gamePoints(q), `<span class="q-team">${SIM_LABELS[sim.kind] || SIM_LABELS[type]}</span>`)}
         ${timerHtml()}
         <div class="question-box sim-box ${sim.kind === 'geo' ? 'geo-box' : ''}">
             ${type !== 'image' ? imageHtml(q.img) : imageHtml(q.clueImg, 'q-img geo-clue')}
@@ -1067,9 +1068,10 @@ function computeSimResults() {
     const P = base * bonusFactor();
     const res = {};
     const entries = Object.entries(sim.answers);
-    // Bonus de rapidité : de 100 % (réponse immédiate) à 50 % (dernière seconde) des points
+    // Bonus de rapidité : de 100 % (réponse immédiate) au plancher de la manche (50 % par défaut) à la dernière seconde
+    const floor = Math.max(0, Math.min(100, sim.round.settings.speedFloor == null ? 50 : sim.round.settings.speedFloor)) / 100;
     const timed = elapsed => sim.round.settings.speedBonus
-        ? Math.max(1, Math.round(P * (1 - Math.min(1, elapsed / sim.durationMs) / 2)))
+        ? Math.max(1, Math.round(P * (1 - Math.min(1, elapsed / sim.durationMs) * (1 - floor))))
         : P;
     const closestWins = dists => {
         const min = Math.min(...dists.map(d => d[1]));
@@ -1094,6 +1096,9 @@ function computeSimResults() {
             // Ligne du temps : tous les points pour la bonne année, puis de moins en moins jusqu'à l'écart maximal
             const tol = Math.max(1, q.scoring.tolerance);
             dists.forEach(([t, d]) => { const pts = Math.round(P * Math.max(0, 1 - d / tol)); res[t] = { correct: d < 0.5, points: pts }; });
+        } else if (sim.kind !== 'timeline' && q.scoring.mode === 'log') {
+            // Estimation : dégradé selon l'ordre de grandeur (×1,5 : tous les points ; ×10 : plus rien)
+            entries.forEach(([t, a]) => { const s = QF.estimateLogScore(q, a.value, P); res[t] = { correct: s.ratio <= q.scoring.full + 1e-9, points: s.points }; });
         } else if (q.scoring.mode === 'zone') {
             const tol = q.scoring.toleranceType === 'pct' ? Math.abs(q.value) * q.scoring.tolerance / 100 : q.scoring.tolerance;
             dists.forEach(([t, d]) => { const ok = d <= tol + 1e-9; res[t] = { correct: ok, points: ok ? P : 0 }; });

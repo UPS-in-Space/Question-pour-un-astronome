@@ -120,7 +120,7 @@ Dans une **manche mixte**, les types de questions se suivent sans écran interm�
 Ouvrir l'**éditeur** (`editor.html`, ou le lien **Éditeur de quiz** sur l'accueil).
 
 1. **Commencer** : partir de zéro, ouvrir un quiz existant (`.quiz.zip`), ou importer le quiz de base pour le modifier.
-2. **Ajouter des manches**, puis des questions dans chaque manche. Chaque question peut avoir une image, un son ou une vidéo, une anecdote affichée avec la réponse, une difficulté ou des points libres,
+2. **Ajouter des manches**, puis des questions dans chaque manche (en fiches, ou en **tableau** pour les saisir à la chaîne). Chaque question peut avoir une image, un son ou une vidéo, une anecdote affichée avec la réponse, une difficulté ou des points libres,
    et des **notes de l'animateur** (réponses acceptées, prononciation…) visibles seulement sur la télécommande.
 3. **Tester** : le bouton ▶ ouvre un aperçu avec des équipes fictives, pour tout le quiz, une manche ou une seule question.
 4. **Vérifier** : la liste des problèmes (réponse manquante, image introuvable…). Un clic sur une ligne y emmène.
@@ -265,6 +265,7 @@ js/                                    Scripts du site
   rehearsal.js                         répétition automatique (quiz joué seul, rapport de fin)
   editor-tools.js                      éditeur : annuler, versions, recherche, CSV, modèles…
   editor-sky.js                        éditeur : date et lieu, quel astre ?, tracer, le ciel de ce soir
+  editor-flow.js                       éditeur : mode tableau, collage Q / R, types courants, modèles, aperçu à côté
   phone-prefs.js, bank.js              réglages des téléphones ; banque de quiz (facultative)
   about.js, compat.js, questions.js    « À propos », vérification du navigateur, quiz de base
 css/                                   Feuilles de style (theme.css : charte commune)

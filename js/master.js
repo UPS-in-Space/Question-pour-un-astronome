@@ -363,6 +363,14 @@ function renderScoreList(teamsList){
             b.addEventListener('click', () => sendScoreCmd(t.name, delta));
             five.appendChild(b);
         });
+        // « ± la question » : utile quand les questions valent beaucoup de points (barème en pourcentage)
+        const qv = lastSync && lastSync.questionValue > 10 ? lastSync.questionValue : 0;
+        if (qv) [[-1, 'minus', `− la question (${qv})`], [1, 'plus', `+ la question (${qv})`]].forEach(([sign, cls, label]) => {
+            const b = el('button', 'btn-tiny wide q-value ' + cls, label);
+            b.setAttribute('aria-label', (sign > 0 ? `Ajouter les ${qv} points de la question à ` : `Retirer les ${qv} points de la question à `) + t.name);
+            b.addEventListener('click', () => { if (masterSend({ type: 'master_cmd', action: 'scoreQuestion', teamName: t.name, sign }) && navigator.vibrate) navigator.vibrate(30); });
+            five.appendChild(b);
+        });
         // Mode survie : vies de l'équipe, à rendre ou retirer
         let livesRow = null;
         if (sv) {

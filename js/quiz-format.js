@@ -296,6 +296,8 @@
     // « percent » = chaque manche pèse un pourcentage de la partie, notée sur `total` points
     const SCORING_MODES = { points: 'Points des questions', percent: 'Pourcentage par manche' };
     const SCORING_TOTAL = 1000;
+    // Manche en duel ou en rattrapage : part de la partie conseillée au plus (seules certaines équipes la jouent)
+    const PARTIAL_ROUND_MAX_SHARE = 15;
 
     // Qualité des images envoyées aux téléphones (variante « épingle »)
     const PHONE_QUALITY = {
@@ -338,7 +340,13 @@
         };
     }
 
+    // Réglages par défaut d'une manche ; avec le bonus de rapidité, son plancher (50 % des points à la dernière seconde)
     function defaultRoundSettings(type) {
+        const s = defaultRoundSettingsBase(type);
+        if ('speedBonus' in s) s.speedFloor = 50;
+        return s;
+    }
+    function defaultRoundSettingsBase(type) {
         switch (type) {
             case 'carte': return { perTheme: 5, maxTotal: 30, steal: true, order: 'lowestFirst' };
             case 'grid': return { perTheme: 5, first: 'lowest' };
@@ -632,7 +640,11 @@
         if ('duration' in r.settings) r.settings.duration = clampInt(r.settings.duration, 3, 300, base.settings.duration);
         if ('perTheme' in r.settings) r.settings.perTheme = clampInt(r.settings.perTheme, 0, 50, 5);
         if ('maxTotal' in r.settings) r.settings.maxTotal = clampInt(r.settings.maxTotal, 1, 300, 30);
-        if ('speedBonus' in r.settings) r.settings.speedBonus = !!r.settings.speedBonus;
+        if ('speedBonus' in r.settings) {
+            r.settings.speedBonus = !!r.settings.speedBonus;
+            // Bonus de rapidité : part des points gagnée à la dernière seconde (100 % = pas d'effet de la vitesse)
+            r.settings.speedFloor = clampInt(r.settings.speedFloor, 0, 100, 50);
+        }
         if ('shuffleChoices' in r.settings) r.settings.shuffleChoices = !!r.settings.shuffleChoices;
         if ('steal' in r.settings) r.settings.steal = r.settings.steal !== false;
         if ('order' in r.settings) r.settings.order = ORDER_MODES[r.settings.order] ? r.settings.order : 'lowestFirst';
@@ -723,10 +735,14 @@
                 q.value = (raw.value === null || raw.value === '' || !Number.isFinite(v)) ? null : v;
                 q.unit = str(raw.unit);
                 q.scoring = Object.assign(base.scoring, isPlainObject(raw.scoring) ? raw.scoring : {});
-                q.scoring.mode = q.scoring.mode === 'zone' ? 'zone' : 'closest';
+                q.scoring.mode = ['zone', 'log'].includes(q.scoring.mode) ? q.scoring.mode : 'closest';
                 q.scoring.toleranceType = q.scoring.toleranceType === 'abs' ? 'abs' : 'pct';
                 const tol = Number(q.scoring.tolerance);
                 q.scoring.tolerance = Number.isFinite(tol) && tol >= 0 ? tol : 10;
+                // Dégradé selon l'ordre de grandeur : tous les points jusqu'à ×full, plus rien à partir de ×zero
+                const full = Number(q.scoring.full), zero = Number(q.scoring.zero);
+                q.scoring.full = Number.isFinite(full) && full >= 1 ? Math.min(1000, Math.round(full * 100) / 100) : 1.5;
+                q.scoring.zero = Number.isFinite(zero) && zero > q.scoring.full ? Math.min(1e6, Math.round(zero * 100) / 100) : Math.max(10, q.scoring.full * 2);
                 break;
             }
             case 'image': {
@@ -1034,7 +1050,7 @@
     // avec le type de la question et ses réglages par défaut (bonus, mélange, effet repris de la manche).
     function subRound(round, type) {
         const settings = defaultRoundSettings(type);
-        ['speedBonus', 'shuffleChoices', 'revealMode'].forEach(k => {
+        ['speedBonus', 'speedFloor', 'shuffleChoices', 'revealMode'].forEach(k => {
             if (k in settings && round.settings && k in round.settings) settings[k] = round.settings[k];
         });
         // Réglages valables pour tous les types de la manche (points négatifs au buzzer)
@@ -1055,6 +1071,20 @@
 
     // Placer sur l'image (épingle) : distance à la bonne position, en fraction de la largeur de l'image,
     // et points gagnés selon le mode (« closest » : à départager entre joueurs, donc points = null ici)
+    // Estimation, dégradé par ordre de grandeur : rapport r = max(réponse / valeur, valeur / réponse).
+    // Tous les points si r ≤ full, rien si r ≥ zero, entre les deux de moins en moins (échelle logarithmique).
+    function estimateLogScore(q, guess, points) {
+        if (points == null) points = questionPoints(q);
+        const v = Number(q.value), g = Number(guess);
+        if (!(v > 0) || !(g > 0)) return { ratio: Infinity, points: g === v ? points : 0 };
+        const r = Math.max(g / v, v / g);
+        const { full, zero } = q.scoring;
+        let share = 0;
+        if (r <= full + 1e-9) share = 1;
+        else if (r < zero) share = (Math.log(zero) - Math.log(r)) / (Math.log(zero) - Math.log(full));
+        return { ratio: r, points: share > 0 ? Math.max(1, Math.round(points * share)) : 0 };
+    }
+
     // `full` : points de la question pendant la partie (coefficient de la manche, bonus), par défaut ses points
     function pinScore(q, guess, full) {
         const p = q.pin;
@@ -1288,6 +1318,13 @@
         if (quiz.scoring && quiz.scoring.mode === 'percent' && quiz.rounds.length) {
             const plan = scoringPlan(quiz, 6);
             if (plan.normalized) add('warning', `Barème : les poids des manches font ${plan.setSum} % ; ils sont ramenés à 100 %.`);
+            // Duel ou rattrapage : seule une partie des équipes peut gagner les points de la manche
+            quiz.rounds.forEach((r, i) => {
+                const row = plan.rows[i];
+                if (!row || row.share <= PARTIAL_ROUND_MAX_SHARE) return;
+                if (r.duel) add('warning', `Manche ${i + 1} : en duel, elle pèse ${Math.round(row.share)} % de la partie alors que seules 2 équipes la jouent ; ${PARTIAL_ROUND_MAX_SHARE} % au plus est conseillé.`, { roundId: r.id });
+                else if (r.catchup) add('warning', `Manche ${i + 1} : en rattrapage, elle pèse ${Math.round(row.share)} % de la partie alors que seule la moitié des équipes la joue ; ${PARTIAL_ROUND_MAX_SHARE} % au plus est conseillé.`, { roundId: r.id });
+            });
         }
 
         quiz.rounds.forEach((round, ri) => {
@@ -1387,6 +1424,7 @@
             case 'estimate':
                 if (q.value == null || !Number.isFinite(q.value)) err('la valeur exacte est manquante.', 'value');
                 if (q.scoring.mode === 'zone' && !(q.scoring.tolerance > 0)) err('la marge doit être supérieure à 0.');
+                if (q.scoring.mode === 'log' && q.value != null && !(q.value > 0)) err("le dégradé par ordre de grandeur demande une valeur exacte positive.", 'value');
                 break;
             case 'image':
                 if (!q.img) err("il faut une image sur laquelle placer la réponse.", 'img');
@@ -1774,13 +1812,13 @@
     }
 
     window.QuizFormat = {
-        statKey, WHEEL_EVENTS, WHEEL_EFFECTS, WHEEL_TARGETS, WHEEL_ONE, WHEEL_SWAP, WHEEL_MAX, normalizeWheelEvent, defaultWheel, wheelEventsOf, wheelEventDesc, wheelSvg, FORMAT, VERSION, POINT_SCALE, SCORING_MODES, SCORING_TOTAL, TYPES, TYPE_KEYS, MIX_TYPES, DIFFICULTY_LABELS, ORDER_MODES, GRID_FIRST, PHONE_QUALITY, IMAGE_TYPES, MEDIA_TYPES, REVEAL_MODES, QUESTION_SPECIALS, DUEL_MODES, QUIZ_JOKERS,
+        statKey, WHEEL_EVENTS, WHEEL_EFFECTS, WHEEL_TARGETS, WHEEL_ONE, WHEEL_SWAP, WHEEL_MAX, normalizeWheelEvent, defaultWheel, wheelEventsOf, wheelEventDesc, wheelSvg, FORMAT, VERSION, POINT_SCALE, SCORING_MODES, SCORING_TOTAL, PARTIAL_ROUND_MAX_SHARE, TYPES, TYPE_KEYS, MIX_TYPES, DIFFICULTY_LABELS, ORDER_MODES, GRID_FIRST, PHONE_QUALITY, IMAGE_TYPES, MEDIA_TYPES, REVEAL_MODES, QUESTION_SPECIALS, DUEL_MODES, QUIZ_JOKERS,
         uid, clone, extOf, cleanPath, cleanMediaPath, isMediaPath,
         normalizeAnswer, textAnswerMatches, sequenceScore, gridQuestions, gridColumn,
         newQuiz, newRound, newTheme, newQuestion,
         normalizeQuiz, normalizeRound, normalizeQuestion,
         forEachQuestion, roundQuestions, countQuestions, collectImagePaths,
-        questionPoints, scaledPoints, roundMaxPoints, scoringPlan, playedCount, drawQuestions, diffQuotas, diffCounts, drawDifficulty, isMultiChoice, multiChoiceScore, orderQuestions, choiceOrder, pinScore, skyScore, skyDistance, traceScore, newSite, normalizeSite, SKY_VIEWS, SKY_SHOW, SKY_MAGS, SKY_BODIES, GEO_MAP_KEYS,
+        questionPoints, scaledPoints, estimateLogScore, roundMaxPoints, scoringPlan, playedCount, drawQuestions, diffQuotas, diffCounts, drawDifficulty, isMultiChoice, multiChoiceScore, orderQuestions, choiceOrder, pinScore, skyScore, skyDistance, traceScore, newSite, normalizeSite, SKY_VIEWS, SKY_SHOW, SKY_MAGS, SKY_BODIES, GEO_MAP_KEYS,
         questionType, subRound, effectiveRound,
         escapeHtml, formatText, plainText, hasMarkup, answerText, formatNumber, formatBytes,
         validateQuiz, validateQuestion,

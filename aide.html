@@ -6,8 +6,8 @@
     <title>Aide - Questions pour un Astronome</title>
     <link rel="icon" type="image/png" href="assets/logo.png">
     <link rel="manifest" href="manifest.webmanifest">
-    <link href="vendor/fonts/fonts.css?v=2026.12.15-1303" rel="stylesheet">
-    <link rel="stylesheet" href="css/theme.css?v=2026.12.15-1303">
+    <link href="vendor/fonts/fonts.css?v=2026.12.16-2210" rel="stylesheet">
+    <link rel="stylesheet" href="css/theme.css?v=2026.12.16-2210">
     <style>
         body { margin: 0; background: var(--navy, #191631); color: var(--white, #fff); font-family: var(--font-body, "Josefin Sans", sans-serif); line-height: 1.55; }
         .wrap { max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
@@ -93,7 +93,7 @@
             <li>Sur téléphone, les commandes ne montrent que l'essentiel : la consigne, le grand bouton et, si besoin, « 🔔 Buzzer pour » une équipe sans téléphone. Le reste (minuteur ±10 s, son / vidéo, annuler, passer la question, terminer la manche) est replié sous <b>Plus</b>, qui liste ce qu'il contient (un point rouge quand « Annuler » est possible). Sur tablette, tout est visible.</li>
             <li><b>Pause</b> (en haut à droite) : pendant la pause, la télécommande n'affiche plus que « Reprendre la partie » et l'écran de jeu refuse les commandes qui font avancer le jeu (révéler, passer, valider…). Scores, équipes, réglages, questions du public et « Annuler » restent possibles. Toucher le minuteur de l'en-tête met en pause / relance le minuteur seul.</li>
             <li><b>Terminer la manche</b> (dans « Plus », deux appuis) : les questions restantes ne sont pas jouées, on passe à la fin de manche.</li>
-            <li>Onglet Équipes : classement, ±1 sur chaque ligne ; toucher une équipe pour ±5 / ±10, ses vies (mode survie), faux départ, renommer, buzzer pour elle, retirer. « Ajouter » en bas crée une équipe sans téléphone (l'animateur buzze pour elle). Un badge rouge sur l'onglet compte les équipes hors ligne.</li>
+            <li>Onglet Équipes : classement, ±1 sur chaque ligne ; toucher une équipe pour ±5 / ±10 ou ± la valeur de la question en cours, ses vies (mode survie), faux départ, renommer, buzzer pour elle, retirer. « Ajouter » en bas crée une équipe sans téléphone (l'animateur buzze pour elle). Un badge rouge sur l'onglet compte les équipes hors ligne.</li>
             <li>Grille de catégories : la grille s'affiche sur la télécommande ; toucher une case puis « Jouer » la lance (à la place de l'équipe qui a la main), « Donner la main à une autre équipe » change qui choisit.</li>
             <li>Écran des règles : « Toutes » ou « Une par une » (cartes qui défilent, ‹ ›), aussi depuis l'écran de jeu (flèches ← →).</li>
             <li><b>✦ Spéciaux</b> : bonus ×2, tout ou rien ×3, paris, duel, manche spéciale en cours et jokers restants, dans un panneau à part. Annuler un pari ou finir un duel demande un second appui ; une bande au-dessus des commandes montre ce qui est en cours.</li>
@@ -110,7 +110,7 @@
             <tr><td><b>Buzzer</b></td><td>La première équipe qui buzze répond à l'oral.</td></tr>
             <tr><td><b>QCM</b> / <b>Vrai ou faux</b></td><td>Tout le monde répond sur le téléphone ; points en plus pour les plus rapides (option). QCM à plusieurs bonnes réponses (il suffit de cocher plusieurs choix justes dans l'éditeur) : on coche puis on valide ; points au prorata (bonnes cochées − fausses cochées), tous les points seulement si tout est juste.</td></tr>
             <tr><td><b>Intrus</b></td><td>Trouver l'élément qui n'a rien à faire dans la liste.</td></tr>
-            <tr><td><b>Estimation</b></td><td>Une valeur à deviner : la plus proche gagne (ou points selon l'écart).</td></tr>
+            <tr><td><b>Estimation</b></td><td>Une valeur à deviner : la plus proche gagne, tous ceux dans la marge, ou un dégradé selon l'ordre de grandeur (pour les grands nombres : tout jusqu'à ×1,5, rien à partir de ×10).</td></tr>
             <tr><td><b>Ligne du temps</b></td><td>Placer une date sur une frise : plus on est près, plus on gagne.</td></tr>
             <tr><td><b>Vrai/faux en rafale</b></td><td>Une série d'affirmations à enchaîner avant la fin du temps : les points de la question au prorata des bonnes réponses.</td></tr>
             <tr><td><b>Placer sur l'image</b></td><td>Toucher le bon endroit sur l'image.</td></tr>
@@ -182,7 +182,10 @@
     <div class="card">
         <ul>
             <li><a href="editor.html">L'éditeur</a> fonctionne dans le navigateur ; votre travail est enregistré automatiquement dans ce navigateur (avec des versions à restaurer).</li>
-            <li>Partez d'un modèle, ou collez vos questions depuis un tableur (« Coller des questions »).</li>
+            <li>Partez d'un modèle (« Soirée 1 h », « Scolaire 30 min », « Nuit des étoiles »… : manches, barème et réglages déjà posés), ou collez vos questions depuis un tableur ou un document (« Coller des questions » : lignes « question ; réponse », ou texte avec <code>Q :</code> et <code>R :</code>).</li>
+            <li>Mode tableau (« Fiches / Tableau » au-dessus des questions) : une ligne par question, Tab d'une case à l'autre, Entrée pour la ligne suivante ; taper dans la dernière ligne crée la question. Les types à image, carte ou éléments se complètent dans la fiche.</li>
+            <li>« À compléter » (en gris) : question pas encore écrite, manche vide, titre manquant. Les vraies erreurs restent en rouge.</li>
+            <li>Page « Le quiz » : les manches d'abord ; barème, jokers, compositions et roue sont dans « Réglages de la partie », replié. Nouvelle manche : les 6 types les plus utilisés, puis « Voir les 21 types ». « Aperçu à côté » (fil d'Ariane, écran moyen) montre la question en cours de saisie.</li>
             <li>Dans une manche, les questions viennent en premier : « Réglages de la manche » (introduction, règle, déroulé, spéciaux) se déplie d'un appui, avec un résumé quand il est replié. « + Question » en tête de liste ajoute une question.</li>
             <li>Sur tablette, l'en-tête tient sur une ligne (« Nouveau » et « Ouvrir un .zip » passent dans le menu ⋯) ; sur téléphone, les actions (Annuler, Refaire, Chercher, Tester, Vérifier, Exporter, Plus) forment une barre en bas de l'écran.</li>
             <li>Classer : 2 ou 3 catégories et jusqu'à 12 éléments, chacun rangé dans sa catégorie. Dans « Coller des questions », une ligne par catégorie : <code>Planète tellurique : Mars, Vénus</code>.</li>
@@ -193,7 +196,7 @@
             <li>Compositions : panneau du quiz › « Compositions » › « Nouvelle composition » enregistre un réglage complet (nombre de questions, durée, mots-clés, difficultés), par exemple « Soirée courte » ou « Scolaires ». Elles se choisissent d'un appui au début de la partie.</li>
             <li>Roue des événements : panneau du quiz › « Roue des événements » › « Personnaliser la roue de ce quiz » : modifier, ajouter (16 cases au plus), supprimer ou déplacer des cases. Chaque case a un emoji, un nom, un effet (gagner / perdre des points ou un % du score, prendre des points à une équipe pour les donner à une autre, échanger deux scores, points ×2 ou ×3 à la manche suivante, mort subite, rattrapage, jokers rechargés, rien) et un texte affiché (automatique si vide). L'aperçu montre la roue telle qu'elle sera projetée ; « Faire tourner » la teste. « Revenir à la roue par défaut » annule. La case « Roue des événements » d'une manche fait tourner la roue avant elle.</li>
             <li>Le ciel : « Ajouter une manche » › famille « Le ciel » (carte du ciel, quel astre ?, tracer la constellation). « Étoiles jusqu'à la magnitude » (de 2 à 6, par demi-magnitude) règle le nombre d'étoiles visibles, sur la carte de l'éditeur comme sur les téléphones. Constellations : figures habituelles (celles de Stellarium) ; pour « Tracer la constellation », « Tracé › Détaillé » propose la version avec plus d'étoiles. « Date et lieu » place le Soleil, la Lune et les planètes au jour choisi, avec une vue horizon ; <b>✨ Le ciel de ce soir</b> fabrique toute une manche pour une date et un lieu (phase de la Lune, planètes visibles, étoile brillante, constellation à tracer).</li>
-            <li>Barème (Le quiz › Barème) : une question vaut 10, 20 ou 30 points selon sa difficulté. « Pourcentage par manche » : chaque manche compte pour une part de la partie, notée sur 1000 points par défaut ; le tableau montre le maximum, la part et la valeur d'une question de chaque manche.</li>
+            <li>Barème (Le quiz › Barème) : une question vaut 10, 20 ou 30 points selon sa difficulté. « Pourcentage par manche » : chaque manche compte pour une part de la partie, notée sur 1000 points par défaut ; le tableau montre le maximum, la part et la valeur d'une question de chaque manche, et la part « Réel » d'après les parties jouées. « Ajuster les difficultés d'après les parties jouées » propose les nouveaux niveaux (facile à 70 % de réussite et plus, difficile sous 35 %). Bonus de rapidité : « Au plus lent » règle la part des points à la dernière seconde. Quiz de base : Paramètres › Barème « Sur 1000 (30 / 40 / 30 %) ».</li>
             <li>La réussite de chaque question déjà jouée s'affiche sur sa fiche (✓ 72 %) ; le détail est dans l'accueil › Historique › « Statistiques des questions » (trop facile, trop dure, export CSV).</li>
             <li>Pour tester le jeu à la main : le quiz « Banc d'essai (test du jeu) » de l'accueil joue une manche de chaque type, réponses écrites dans les questions.</li>
             <li>« Exporter » crée le fichier <b>.quiz.zip</b> à ouvrir sur l'écran de jeu.</li>

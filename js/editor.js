@@ -249,21 +249,41 @@ function scheduleValidation() {
     validationTimer = setTimeout(refreshValidation, 250);
 }
 
+// « À compléter » : ce qui n'est pas encore écrit (question vide, manche sans question).
+// Ce sont des erreurs pour le jeu, mais pas des fautes : on les compte à part, sans rouge.
+const TODO_MSGS = [/: aucune question\.$/, /: aucun thème\.$/, /: le thème « .* » est vide\.$/, /^Le quiz ne contient aucune manche\.$/];
+function isBlankQuestion(q) { return !QF.plainText(q.q || '').trim(); }
+function markTodo(issues) {
+    issues.forEach(i => {
+        // Titre pas encore écrit : à compléter aussi
+        if (i.level === 'warning') { i.todo = /pas de titre\.$/.test(i.msg); return; }
+        if (i.level !== 'error') return;
+        if (i.questionId) { const f = findQuestion(i.questionId); i.todo = !!f && isBlankQuestion(f.q); }
+        else i.todo = TODO_MSGS.some(re => re.test(i.msg));
+    });
+    return issues;
+}
+function issueCounts(list) {
+    return {
+        errors: list.filter(i => i.level === 'error' && !i.todo).length,
+        warnings: list.filter(i => i.level === 'warning' && !i.todo).length,
+        todo: list.filter(i => i.todo).length
+    };
+}
+
 function refreshValidation() {
-    state.issues = QF.validateQuiz(state.quiz, hasImage);
-    const errors = state.issues.filter(i => i.level === 'error').length;
-    const warnings = state.issues.length - errors;
+    state.issues = markTodo(QF.validateQuiz(state.quiz, hasImage));
+    const { errors, warnings, todo } = issueCounts(state.issues);
     const pill = $('#check-count');
-    pill.textContent = errors ? errors : (warnings ? warnings : '✓');
-    pill.className = 'count-pill ' + (errors ? 'error' : warnings ? 'warning' : 'ok');
-    pill.title = `${plural(errors, 'erreur')}, ${plural(warnings, 'avertissement')}`;
+    pill.textContent = errors ? errors : warnings ? warnings : todo ? '✎ ' + todo : '✓';
+    pill.className = 'count-pill ' + (errors ? 'error' : warnings ? 'warning' : todo ? 'todo' : 'ok');
+    pill.title = `${plural(errors, 'erreur')}, ${plural(warnings, 'remarque')}, ${todo} à compléter`;
     renderSidebar();
     document.querySelectorAll('.q-card').forEach(card => refreshCardHead(card.dataset.qid));
 }
 
 function issuesFor(filter) {
-    const list = state.issues.filter(filter);
-    return { errors: list.filter(i => i.level === 'error').length, warnings: list.filter(i => i.level === 'warning').length };
+    return issueCounts(state.issues.filter(filter));
 }
 
 // =====================================================================
@@ -314,7 +334,8 @@ function setHtml(el, html) {
 
 function dotHtml(iss) {
     if (iss.errors) return `<span class="issue-dot error" title="${plural(iss.errors, 'erreur')}">${iss.errors}</span>`;
-    if (iss.warnings) return `<span class="issue-dot warning" title="${plural(iss.warnings, 'avertissement')}">${iss.warnings}</span>`;
+    if (iss.warnings) return `<span class="issue-dot warning" title="${plural(iss.warnings, 'remarque')}">${iss.warnings}</span>`;
+    if (iss.todo) return `<span class="issue-dot todo" title="À compléter (questions pas encore écrites)">✎</span>`;
     return '';
 }
 
@@ -405,6 +426,15 @@ function quizViewHtml() {
             </div>
         </section>
 
+        ${empty ? '' : `
+        <section class="panel">
+            <div class="panel-head"><span class="eyebrow">Déroulé</span><h2>${plural(quiz.rounds.length, 'manche')}</h2></div>
+            <ol class="summary-list">${roundsSummary}</ol>
+            <button class="btn btn-secondary btn-sm" data-act="add-round">${ICON.plus} Ajouter une manche</button>
+        </section>`}
+        <!--dashboard-->
+        <details class="adv-group" id="adv-settings" ${advSettingsOpen() ? 'open' : ''}>
+            <summary class="adv-summary"><span class="adv-title">Réglages de la partie</span><span class="adv-sub">${esc(advSettingsSummary(quiz))}</span></summary>
         <section class="panel">
             <div class="panel-head"><span class="eyebrow">Réglages par défaut</span><h2>Manches à buzzer</h2></div>
             <p class="hint">Utilisés par les manches Buzzer classique, À la carte et Texte progressif. Le maître du jeu peut toujours les changer pendant la partie.</p>
@@ -417,7 +447,7 @@ function quizViewHtml() {
                     <input class="input" type="number" min="3" max="30" ${bind('quiz', '', 'settings.answerTime', 'int')} value="${s.answerTime}"><small class="hint">après un buzz</small></label>
                 <label class="f"><span class="f-label">Faux départ</span>
                     <select class="input" ${bind('quiz', '', 'settings.falseStart', 'int')}>
-                        ${[[0, 'Désactivé'], [1, 'Doux (2 s de pénalité)'], [2, 'Strict (bloqué)'], [3, 'Verrouillé pendant la lecture']].map(([v, l]) => `<option value="${v}" ${s.falseStart === v ? 'selected' : ''}>${l}</option>`).join('')}
+                        ${[[0, 'Désactivé'], [1, 'Doux (2 s de pénalité)'], [2, 'Strict (bloqué)'], [3, 'Verrouillé à la lecture']].map(([v, l]) => `<option value="${v}" ${s.falseStart === v ? 'selected' : ''}>${l}</option>`).join('')}
                     </select></label>
             </div>
         </section>
@@ -442,14 +472,29 @@ function quizViewHtml() {
         </section>
 
         ${empty ? '' : compositionsPanelHtml(quiz) + wheelPanelHtml(quiz)}
-
-        ${empty ? '' : `
-        <section class="panel">
-            <div class="panel-head"><span class="eyebrow">Déroulé</span><h2>${plural(quiz.rounds.length, 'manche')}</h2></div>
-            <ol class="summary-list">${roundsSummary}</ol>
-            <button class="btn btn-secondary btn-sm" data-act="add-round">${ICON.plus} Ajouter une manche</button>
-        </section>`}
+        </details>
     `;
+}
+
+// Réglages de la partie (barème, jokers, compositions, roue) : repliés par défaut, l'auteur choisit
+const ADV_KEY = 'qpa_ed_adv';
+function advSettingsOpen() {
+    const d = document.getElementById('adv-settings');
+    if (d) return d.open;          // vue redessinée : on garde l'état affiché
+    try { return localStorage.getItem(ADV_KEY) === '1'; } catch (e) { return false; }
+}
+document.addEventListener('toggle', e => {
+    if (e.target && e.target.id === 'adv-settings') { try { localStorage.setItem(ADV_KEY, e.target.open ? '1' : '0'); } catch (err) { /* stockage plein */ } }
+}, true);
+function advSettingsSummary(quiz) {
+    const s = quiz.settings;
+    const parts = [quiz.scoring && quiz.scoring.mode === 'percent' ? `barème sur ${quiz.scoring.total}` : 'points des questions'];
+    const jokers = ['jokerFifty', 'jokerSecond', 'jokerTime', 'jokerHint', 'jokerSteal', 'jokerShield'].filter(k => s[k] > 0).length;
+    parts.push(jokers ? `${plural(jokers, 'joker')} prévu${jokers > 1 ? 's' : ''}` : "jokers de l'animateur");
+    const comps = (quiz.compositions || []).length;
+    if (comps) parts.push(plural(comps, 'composition'));
+    if (quiz.wheel && quiz.wheel.events && quiz.wheel.events.length) parts.push('roue personnalisée');
+    return 'Temps du buzzer · ' + parts.join(' · ');
 }
 
 // --- Compositions de partie : versions toutes faites du quiz, choisies d'un clic le soir (js/game-setup.js)
@@ -601,14 +646,16 @@ function scoringPanelHtml(quiz) {
     const sc = quiz.scoring;
     const percent = sc.mode === 'percent';
     const plan = QF.scoringPlan(quiz, planTeams);
+    const real = typeof realRoundShares === 'function' ? realRoundShares(quiz, plan, planTeams) : null;
     const rows = quiz.rounds.map((r, i) => {
         const p = plan.rows[i];
         return `<tr>
-            <td><span class="plan-round"><span class="round-num">${i + 1}</span><span class="plan-title">${esc(r.title) || 'Sans titre'}</span><span class="type-chip type-${r.type}">${TYPES[r.type].short}</span></span></td>
+            <td><span class="plan-round"><span class="round-num">${i + 1}</span><span class="plan-title">${esc(r.title) || 'Sans titre'}</span><span class="type-chip type-${r.type}">${TYPES[r.type].short}</span>${r.duel ? '<span class="plan-flag" title="Seules 2 équipes jouent cette manche">⚔ duel</span>' : r.catchup ? '<span class="plan-flag" title="Seule la moitié la moins bien classée joue">🛟 rattrapage</span>' : ''}</span></td>
             <td class="num" data-plan="max-${r.id}">${p.max ? fmtPts(p.max) : '-'}</td>
             ${percent ? `<td class="num"><input class="input plan-weight" type="number" min="0" max="100" placeholder="auto" aria-label="Poids de la manche ${i + 1} (%)" ${bind('round', r.id, 'weight', 'intnull', 'data-refresh="scoring"')} value="${valueAttr(r.weight)}"></td>` : ''}
             <td><span class="plan-share"><span class="plan-bar"><i data-plan="bar-${r.id}" style="width:${p.share.toFixed(1)}%"></i></span><b data-plan="share-${r.id}">${Math.round(p.share)} %</b></span></td>
             ${percent ? `<td class="num" data-plan="q-${r.id}">${planQuestionValue(r, p)}</td>` : ''}
+            ${real ? `<td class="num" data-plan="real-${r.id}">${realCell(real, r.id, p.share)}</td>` : ''}
         </tr>`;
     }).join('');
     return `
@@ -629,11 +676,21 @@ function scoringPanelHtml(quiz) {
             </div>
             ${quiz.rounds.length ? `
             <table class="plan-table">
-                <thead><tr><th>Manche</th><th class="num" title="Ce qu'un${words().one === 'joueur' ? '' : 'e'} ${words().one} gagne en répondant juste à tout (sans bonus ni vol), en points des questions">Maximum</th>${percent ? '<th class="num">Poids (%)</th>' : ''}<th>Part de la partie</th>${percent ? '<th class="num" title="Valeur moyenne d\'une question de la manche pendant la partie">Une question</th>' : ''}</tr></thead>
+                <thead><tr><th>Manche</th><th class="num" title="Ce qu'un${words().one === 'joueur' ? '' : 'e'} ${words().one} gagne en répondant juste à tout (sans bonus ni vol), en points des questions">Maximum</th>${percent ? '<th class="num">Poids (%)</th>' : ''}<th>Part de la partie</th>${percent ? '<th class="num" title="Valeur moyenne d\'une question de la manche pendant la partie">Une question</th>' : ''}${real ? '<th class="num" title="Part des points vraiment gagnés dans cette manche, d\'après les parties jouées sur cet ordinateur">Réel</th>' : ''}</tr></thead>
                 <tbody>${rows}</tbody>
             </table>
-            <p class="hint" data-plan="note">${planNote(plan)}</p>` : ''}
+            <p class="hint" data-plan="note">${planNote(plan)}</p>
+            ${real ? `<p class="hint">« Réel » : part des points vraiment gagnés par un${words().one === 'joueur' ? '' : 'e'} ${words().one} dans chaque manche, d'après les parties jouées sur cet ordinateur (${planTeams} ${words().many}). Une manche qui gagne beaucoup moins que prévu peut recevoir un peu plus de poids.</p>` : ''}
+            <div class="plan-actions"><button class="btn btn-ghost btn-xs" data-act="calibrate" title="Facile si 70 % de réussite et plus, difficile sous 35 %">Ajuster les difficultés d'après les parties jouées</button></div>` : ''}
         </section>`;
+}
+
+// Cellule « Réel » : part mesurée, en couleur si elle s'écarte beaucoup de la part prévue
+function realCell(real, id, planned) {
+    if (real[id] == null) return '<span class="muted" title="Pas encore jouée sur cet ordinateur">-</span>';
+    const v = real[id], gap = v - planned;
+    const cls = Math.abs(gap) >= 10 ? (gap < 0 ? ' real-low' : ' real-high') : '';
+    return `<span class="real-share${cls}">${Math.round(v)} %</span>`;
 }
 
 function planNote(plan) {
@@ -646,6 +703,7 @@ function planNote(plan) {
 function refreshScoringPlan() {
     const quiz = state.quiz;
     const plan = QF.scoringPlan(quiz, planTeams);
+    const real = typeof realRoundShares === 'function' ? realRoundShares(quiz, plan, planTeams) : null;
     const set = (k, v, prop) => document.querySelectorAll(`[data-plan="${k}"]`).forEach(e => { if (prop) e.style.width = v; else e.innerHTML = v; });
     quiz.rounds.forEach((r, i) => {
         const p = plan.rows[i];
@@ -653,6 +711,7 @@ function refreshScoringPlan() {
         set('share-' + r.id, Math.round(p.share) + ' %');
         set('bar-' + r.id, p.share.toFixed(1) + '%', true);
         set('q-' + r.id, planQuestionValue(r, p));
+        if (real) set('real-' + r.id, realCell(real, r.id, p.share));
     });
     set('note', planNote(plan));
 }
@@ -759,8 +818,12 @@ function roundViewHtml(round) {
     }
     if ('speedBonus' in st) {
         opts += `
-            <label class="f check opt-tile"><input type="checkbox" ${bind('round', round.id, 'settings.speedBonus', 'bool')} ${st.speedBonus ? 'checked' : ''}>
+            <label class="f check opt-tile"><input type="checkbox" ${bind('round', round.id, 'settings.speedBonus', 'bool', 'data-refresh="main"')} ${st.speedBonus ? 'checked' : ''}>
                 <span><b>Bonus de rapidité</b><small class="hint">Plus on répond vite, plus on gagne de points</small></span></label>`;
+        if (st.speedBonus) settings += `
+            <label class="f"><span class="f-label">Au plus lent (%)</span>
+                <input class="input" type="number" min="0" max="100" step="5" ${bind('round', round.id, 'settings.speedFloor', 'int')} value="${st.speedFloor == null ? 50 : st.speedFloor}">
+                <small class="hint">Part des points à la dernière seconde (100 = la vitesse ne compte pas)</small></label>`;
     }
     if ('shuffleChoices' in st) {
         opts += `
@@ -822,17 +885,22 @@ function roundViewHtml(round) {
             <p class="type-desc">${t.desc}</p>
             <details class="round-settings" data-rs="${round.id}" ${roundSettingsOpen(round, total) ? 'open' : ''}>
             <summary class="rs-summary"><span class="rs-title">Réglages de la manche</span><span class="rs-sub">${esc(roundSettingsSummary(round, total, specials))}</span></summary>
+            <details class="rs-sub-group" data-sg="${round.id}:txt" ${subGroupOpen(round.id + ':txt', !!(round.intro || round.rules)) ? 'open' : ''}>
+            <summary class="sub-head">Textes de la manche <span class="sub-note">${round.intro || round.rules ? [round.intro ? 'introduction' : '', round.rules ? 'règle' : ''].filter(Boolean).join(' et ') : 'introduction et règle automatiques'}</span></summary>
             <div class="form-grid">
                 <label class="f f-wide"><span class="f-label">Texte d'introduction <span class="muted">(affiché avant la manche, facultatif)</span></span>
                     <textarea class="input" rows="2" ${bind('round', round.id, 'intro')} maxlength="600" placeholder="ex. Attention, chaque bonne réponse rapporte double !">${esc(round.intro)}</textarea></label>
                 <label class="f f-wide"><span class="f-label">Règle de la manche <span class="muted">(écran des règles et début de manche ; vide = explication automatique)</span></span>
                     <textarea class="input" rows="2" ${bind('round', round.id, 'rules')} maxlength="400" placeholder="ex. Chaque équipe a droit à un seul essai ; une mauvaise réponse coûte 10 points.">${esc(round.rules || '')}</textarea></label>
             </div>
+            </details>
             <h3 class="sub-head">Déroulé</h3>
             <div class="form-grid cols-4 settings-row">${settings}</div>
             ${opts ? `<h3 class="sub-head">Options</h3><div class="opt-grid">${opts}</div>` : ''}
-            <h3 class="sub-head">Spéciaux de la manche</h3>
+            <details class="rs-sub-group" data-sg="${round.id}:sp" ${subGroupOpen(round.id + ':sp', roundSpecialsOn(round)) ? 'open' : ''}>
+            <summary class="sub-head">Spéciaux de la manche <span class="sub-note">${esc(roundSpecialsLabel(round))}</span></summary>
             <div class="opt-grid">${specials}</div>
+            </details>
             </details>
         </section>
 
@@ -860,6 +928,18 @@ document.addEventListener('toggle', e => {
     const d = e.target;
     if (d && d.classList && d.classList.contains('round-settings')) roundSettingsState.set(d.dataset.rs, d.open);
 }, true);
+// Blocs repliables d'une manche (textes, spéciaux) : ouverts s'ils servent, puis comme l'auteur les a laissés
+const subGroupState = new Map();
+function subGroupOpen(key, def) { return subGroupState.has(key) ? subGroupState.get(key) : def; }
+document.addEventListener('toggle', e => {
+    const d = e.target;
+    if (d && d.dataset && d.dataset.sg) subGroupState.set(d.dataset.sg, d.open);
+}, true);
+function roundSpecialsOn(round) { return !!(round.duel || round.wheel || round.sudden || round.catchup); }
+function roundSpecialsLabel(round) {
+    const on = [round.duel ? '⚔ duel' : '', round.wheel ? '🎡 roue' : '', round.sudden ? '💀 mort subite' : '', round.catchup ? '🛟 rattrapage' : ''].filter(Boolean);
+    return on.length ? on.join(' · ') : 'aucun : duel, roue, mort subite, rattrapage';
+}
 function roundSettingsSummary(round, total, specials) {
     const parts = [];
     if (round.themes) parts.push(plural(round.themes.length, 'thème'));
@@ -889,7 +969,8 @@ function cardHeadInner(q, i, round) {
     const list = questionIssues(q, round);
     const mixedChip = round.type === 'mixed' ? `<span class="type-chip q-type-chip type-${q.type}">${TYPES[q.type].short}</span>` : '';
     round = QF.effectiveRound(round, q);
-    const iss = { errors: list.filter(x => x.level === 'error').length, warnings: list.filter(x => x.level === 'warning').length };
+    const blank = isBlankQuestion(q);
+    const iss = { errors: blank ? 0 : list.filter(x => x.level === 'error').length, warnings: list.filter(x => x.level === 'warning').length };
     const answer = QF.answerText(q, round.type);
     const pts = QF.questionPoints(q);
     const badges = [];
@@ -905,7 +986,8 @@ function cardHeadInner(q, i, round) {
     if (skyType === 'sky' && q.view) badges.push(`<span class="badge">✦ ${q.view.mode === 'fixed' ? 'Champ fixe ' + q.view.fov + '°' : q.view.mode === 'eyepiece' ? '🔭 Oculaire ' + q.view.fov + '°' : 'Carte libre'}</span>`);
     if (q.site && q.site.on && q.site.date) badges.push(`<span class="badge">🗓 ${esc(new Date(q.site.date).toLocaleDateString('fr-FR'))}${q.site.horizon ? ' · horizon' : ''}</span>`);
     (q.tags || []).slice(0, 3).forEach(t => badges.push(`<span class="badge badge-tag">#${esc(t)}</span>`));
-    if (iss.errors) badges.push(`<span class="badge badge-error">${plural(iss.errors, 'erreur')}</span>`);
+    if (blank) badges.push('<span class="badge badge-todo">À compléter</span>');
+    else if (iss.errors) badges.push(`<span class="badge badge-error">${plural(iss.errors, 'erreur')}</span>`);
     else if (iss.warnings) badges.push(`<span class="badge badge-warning">${plural(iss.warnings, 'remarque')}</span>`);
     const thumb = q.img && hasImage(q.img) ? `<img class="q-thumb" src="${imageUrl(q.img)}" alt="">` : '';
     return `
@@ -1169,8 +1251,15 @@ function estimateBlockHtml(q) {
             <div class="seg">
                 ${segBtn('question', q.id, 'scoring.mode', 'closest', 'Le plus proche', sc.mode)}
                 ${segBtn('question', q.id, 'scoring.mode', 'zone', 'Tous dans la marge', sc.mode)}
+                ${segBtn('question', q.id, 'scoring.mode', 'log', 'Dégradé (ordre de grandeur)', sc.mode)}
             </div>
-            <small class="hint">${sc.mode === 'closest' ? 'En cas d\'égalité, tous les ex æquo marquent.' : 'Chaque réponse dans la marge marque les points.'}</small></div>
+            <small class="hint">${sc.mode === 'closest' ? 'En cas d\'égalité, tous les ex æquo marquent.' : sc.mode === 'zone' ? 'Chaque réponse dans la marge marque les points.'
+                : `Pour les grands nombres : on compte combien de fois la réponse est trop grande ou trop petite. Tous les points jusqu'à ×${String(sc.full).replace('.', ',')}, plus rien à partir de ×${String(sc.zero).replace('.', ',')}, de moins en moins entre les deux.`}</small></div>
+        ${sc.mode === 'log' ? `
+        <label class="f"><span class="f-label">Tous les points jusqu'à ×</span>
+            <input class="input" type="number" min="1" max="1000" step="0.1" ${B('scoring.full', 'num', 'data-refresh="card"')} value="${sc.full}"><small class="hint">ex. 1,5 : de 2/3 à 1,5 fois la valeur</small></label>
+        <label class="f"><span class="f-label">Plus rien à partir de ×</span>
+            <input class="input" type="number" min="1.1" max="1000000" step="any" ${B('scoring.zero', 'num', 'data-refresh="card"')} value="${sc.zero}"><small class="hint">ex. 10 : un ordre de grandeur</small></label>` : ''}
         ${sc.mode === 'zone' ? `
         <div class="f"><span class="f-label">Marge acceptée</span>
             <div class="inline">
@@ -1561,18 +1650,22 @@ function showTypePicker() {
 
 function showCheck(forExport) {
     refreshValidation();
-    const errors = state.issues.filter(i => i.level === 'error');
-    const warnings = state.issues.filter(i => i.level === 'warning');
-    const item = i => `<li class="${i.level}" data-act="goto-issue" data-round="${i.roundId || ''}" data-q="${i.questionId || ''}" data-theme="${i.themeId || ''}">${esc(i.msg)}</li>`;
+    const todo = state.issues.filter(i => i.todo);
+    const realErrors = state.issues.filter(i => i.level === 'error' && !i.todo);
+    const warnings = state.issues.filter(i => i.level === 'warning' && !i.todo);
+    // Pour exporter, une question vide reste un problème : elle bloque comme une erreur
+    const errors = realErrors.concat(todo.filter(i => i.level === 'error'));
+    const item = i => `<li class="${i.todo ? 'todo' : i.level}" data-act="goto-issue" data-round="${i.roundId || ''}" data-q="${i.questionId || ''}" data-theme="${i.themeId || ''}">${esc(i.msg)}</li>`;
     const body = !state.issues.length
         ? '<p class="all-good">Tout est en ordre : le quiz est prêt à être exporté.</p>'
-        : `${errors.length ? `<h3>${plural(errors.length, 'erreur')}</h3><ul class="issue-list">${errors.map(item).join('')}</ul>` : ''}
+        : `${todo.length ? `<h3>${todo.length} à compléter</h3><ul class="issue-list">${todo.map(item).join('')}</ul>` : ''}
+           ${realErrors.length ? `<h3>${plural(realErrors.length, 'erreur')}</h3><ul class="issue-list">${realErrors.map(item).join('')}</ul>` : ''}
            ${warnings.length ? `<h3>${plural(warnings.length, 'remarque')}</h3><ul class="issue-list">${warnings.map(item).join('')}</ul>` : ''}`;
     const stats = quizStatsHtml();
     openModal(`
         <h2>${forExport ? 'Avant d\'exporter' : 'Vérification du quiz'}</h2>
         ${stats}
-        ${forExport && errors.length ? '<p>Le quiz contient des erreurs : il risque de ne pas fonctionner correctement en jeu.</p>' : ''}
+        ${forExport && errors.length ? (realErrors.length ? '<p>Le quiz contient des erreurs : il risque de ne pas fonctionner correctement en jeu.</p>' : '<p>Des questions ou des manches ne sont pas encore écrites : elles seront vides en jeu.</p>') : ''}
         <div class="check-body">${body}</div>
         <div class="modal-actions">
             <button class="btn btn-ghost" data-act="modal-close">Fermer</button>
@@ -2126,6 +2219,7 @@ function readInput(el) {
             return n == null ? null : (Number.isNaN(n) ? undefined : n);
         }
         case 'pct': return Number(v) / 100;
+        case 'boolstr': return v === 'true';
         case 'lines': return v.split('\n').map(s => s.trim()).filter(Boolean);
         case 'tags': return v.split(',').map(s => s.trim().slice(0, 30)).filter(Boolean).slice(0, 12);
         default: return v;

@@ -798,7 +798,8 @@ function showRules() {
         </div>
 
         <p class="rules-intro">
-            Chaque manche mélange des questions <b>faciles (10 pts)</b>, <b>moyennes (20 pts)</b> et <b>difficiles (30 pts)</b>.<br>
+            ${basePercentOn() ? `Partie notée sur <b>${QuizFormat.SCORING_TOTAL} points</b> : qualifications ${BASE_WEIGHTS.p1} %, à la carte ${BASE_WEIGHTS.p2} %, jeu décisif ${BASE_WEIGHTS.p3} %. Plus une question est difficile, plus elle rapporte.<br>`
+                : 'Chaque manche mélange des questions <b>faciles (10 pts)</b>, <b>moyennes (20 pts)</b> et <b>difficiles (30 pts)</b>.<br>'}
             <span>Une seule tentative par équipe et par question${settings.timer ? `, ${settings.timer} secondes pour buzzer` : ''}.</span><br>
             <span>Après un buzz, <b>${settings.answerTime} secondes</b> pour répondre.</span>
             ${settings.falseStart === 3 ? "<br><span><b>Lecture de la question :</b> les buzzers restent verrouillés jusqu'à la fin de la lecture.</span>" : settings.falseStart ? `<br><span><b>Faux départ :</b> attendez la fin de la lecture pour buzzer, sinon ${settings.falseStart === 2 ? "l'équipe est bloquée pour la question" : 'buzzer impossible pendant 2 secondes'}.</span>` : ''}
@@ -1013,6 +1014,7 @@ function buildGameQuestions() {
     const s = readSettings();
     // La banque note la difficulté de 1 à 3 ; une question vaut 10, 20 ou 30 points
     const scale = list => list.map(q => Object.assign({}, q, { pts: q.pts * QuizFormat.POINT_SCALE }));
+    baseCoefs = null;   // Barème sur 1000 : recalculé avec les nouvelles questions
     QUESTIONS = {
         phase1: scale(selectQuestions(window.QUESTION_BANK.phase1, s.p1)),
         phase2: {},
@@ -1161,7 +1163,7 @@ function renderGeneralPhase(phaseTitle, questionArray, nextPhaseName) {
     const q = questionArray[currentQuestionIndex];
 
     renderView(`
-        ${questionMetaHtml(phaseTitle, currentQuestionIndex, questionArray.length, q.pts)}
+        ${questionMetaHtml(phaseTitle, currentQuestionIndex, questionArray.length, shownPoints(q, 'p1'))}
         ${timerHtml()}
         <div class="question-box">
             ${q.reveal ? revealImageHtml(q) : imageHtml(q.img)}
@@ -1546,7 +1548,7 @@ function renderPhase2Question() {
     const activeTeamName = teams[activeTeamIndex].name;
 
     renderView(`
-        ${questionMetaHtml(escapeHtml(activeCategory), currentQuestionIndex, questionArray.length, q.pts, `<span class="q-team">Équipe <strong>${escapeHtml(activeTeamName)}</strong></span>`)}
+        ${questionMetaHtml(escapeHtml(activeCategory), currentQuestionIndex, questionArray.length, shownPoints(q, 'p2'), `<span class="q-team">Équipe <strong>${escapeHtml(activeTeamName)}</strong></span>`)}
         ${timerHtml()}
         <div class="question-box">
             ${imageHtml(q.img)}
@@ -1663,7 +1665,7 @@ function renderPhase3Question() {
     });
 
     renderView(`
-        ${questionMetaHtml(customRoundTitle('Le jeu décisif'), currentQuestionIndex, QUESTIONS.phase3.length, q.pts)}
+        ${questionMetaHtml(customRoundTitle('Le jeu décisif'), currentQuestionIndex, QUESTIONS.phase3.length, shownPoints(q, 'p3'))}
         <div class="question-box">
             ${imageHtml(q.img)}
             <div id="p3-question-text">${charSpans}</div>
@@ -1759,7 +1761,7 @@ function showPodium() {
             <div class="podium-step p-2" id="pod-2">
                 <span class="podium-rank">${rank2 === 1 ? '1er' : rank2 + 'e'}</span>
                 <div class="podium-names">${formatNames(podium2)}</div>
-                <span class="podium-points">${ptsLabel(podium2[0].score)}</span>
+                <span class="podium-points">${finalScoreLabel(podium2[0].score)}</span>
             </div>`;
     }
 
@@ -1768,7 +1770,7 @@ function showPodium() {
             <div class="podium-step p-1" id="pod-1">
                 <span class="podium-rank">1er</span>
                 <div class="podium-names">${formatNames(podium1)}</div>
-                <span class="podium-points">${ptsLabel(podium1[0].score)}</span>
+                <span class="podium-points">${finalScoreLabel(podium1[0].score)}</span>
             </div>`;
     }
 
@@ -1778,7 +1780,7 @@ function showPodium() {
             <div class="podium-step p-3" id="pod-3">
                 <span class="podium-rank">${rank3 === 1 ? '1er' : rank3 + 'e'}</span>
                 <div class="podium-names">${formatNames(podium3)}</div>
-                <span class="podium-points">${ptsLabel(podium3[0].score)}</span>
+                <span class="podium-points">${finalScoreLabel(podium3[0].score)}</span>
             </div>`;
     }
 
@@ -1794,7 +1796,7 @@ function showPodium() {
                 <div class="leaderboard-row">
                     <div class="rank-badge">${t.rank}e</div>
                     <div class="team-name-lb">${t.emoji} ${escapeHtml(t.name)}</div>
-                    <div class="team-score-lb">${ptsLabel(t.score)}</div>
+                    <div class="team-score-lb">${finalScoreLabel(t.score)}</div>
                 </div>`;
         });
         html += `</div>`;
@@ -1843,7 +1845,46 @@ function getCurrentQuestionPoints() {
     if (currentPhase === 'p1') pts = QUESTIONS.phase1[currentQuestionIndex].pts;
     else if (currentPhase === 'p2_q') pts = p2Questions()[currentQuestionIndex].pts;
     else if (currentPhase === 'p3_q') pts = QUESTIONS.phase3[currentQuestionIndex].pts;
-    return pts * bonusFactor();
+    return QuizFormat.scaledPoints(pts, baseCoef()) * bonusFactor();
+}
+
+// Quiz de base noté sur 1000 (réglage « Barème ») : qualifications 30 %, à la carte 40 %, jeu décisif 30 %.
+// Coefficients calculés une fois par partie, avec les questions tirées et le nombre d'équipes.
+const BASE_WEIGHTS = { p1: 30, p2: 40, p3: 30 };
+let baseCoefs = null;
+function basePercentOn() { return !customGame && Number(readSettings().baseScoring) === 1; }
+function basePhaseKey() { return currentPhase === 'p2_q' ? 'p2' : currentPhase === 'p3_q' ? 'p3' : currentPhase === 'p1' ? 'p1' : null; }
+function baseCoef(key = basePhaseKey()) {
+    if (!key || !basePercentOn() || !QUESTIONS) return 1;
+    if (!baseCoefs) {
+        const sum = l => (l || []).reduce((t, q) => t + (q.pts || 0), 0);
+        const cats = Object.values(QUESTIONS.phase2 || {}).flat();
+        const per = computeP2PerTheme(Math.max(1, teams.length));
+        const max = { p1: sum(QUESTIONS.phase1), p2: cats.length ? sum(cats) / cats.length * per : 0, p3: sum(QUESTIONS.phase3) };
+        baseCoefs = {};
+        Object.keys(BASE_WEIGHTS).forEach(k => { baseCoefs[k] = max[k] ? BASE_WEIGHTS[k] / 100 * QuizFormat.SCORING_TOTAL / max[k] : 1; });
+    }
+    return baseCoefs[key] == null ? 1 : baseCoefs[key];
+}
+// Points affichés d'une question du quiz de base (coefficient de la manche compris)
+function shownPoints(q, key) { return QuizFormat.scaledPoints(q.pts, baseCoef(key)); }
+
+// Total sur lequel la partie est notée (barème en pourcentage), 0 sinon
+function scoreTotal() {
+    if (customGame) { const sc = customGame.quiz.scoring; return sc && sc.mode === 'percent' ? sc.total : 0; }
+    return basePercentOn() ? QuizFormat.SCORING_TOTAL : 0;
+}
+// Score final : « 612 / 1000 » quand la partie est notée sur un total
+function finalScoreLabel(score) { const t = scoreTotal(); return t ? `${score} / ${t}` : ptsLabel(score); }
+
+// Valeur de la question en cours (bonus et coefficient de la manche compris), pour les boutons « ± la question »
+// de la télécommande ; 0 hors question
+function currentQuestionValue() {
+    try {
+        if (currentPhase === 'sim' && sim && typeof gamePoints === 'function') return gamePoints(sim.q) * bonusFactor();
+        if (['p1', 'p2_q', 'p3_q'].includes(currentPhase)) return getCurrentQuestionPoints() || 0;
+    } catch (e) { /* question introuvable : pas de bouton */ }
+    return 0;
 }
 
 function goToNextQuestion() {
@@ -2443,6 +2484,11 @@ function handleMasterCommand(data) {
         const delta = Number(data.delta);
         if ([1, -1, 5, -5, 10, -10].includes(delta)) addPoints(data.teamName, delta);
     }
+    // « ± la question » : la valeur de la question en cours, calculée ici (la télécommande n'envoie que le sens)
+    else if (data.action === 'scoreQuestion' && typeof data.teamName === 'string') {
+        const v = currentQuestionValue();
+        if (v > 0) addPoints(data.teamName, Number(data.sign) < 0 ? -v : v);
+    }
     // Équipe sans téléphone ajoutée depuis la télécommande (nom saisi par l'animateur)
     else if (data.action === 'addTeam' && typeof data.name === 'string') {
         const t = addTeam(data.name);
@@ -2553,6 +2599,7 @@ function syncMasterNow() {
     const msg = {
         type: 'sync', phase: currentPhase, question: qText, answer: aText, answerDescription: descText, hostNotes: notesText, questionImg: qImg, questionThumb,
         answerRevealed: isAnswerRevealed,
+        questionValue: currentQuestionValue(),
         // C'est l'écran qui décide si « Question suivante » est possible (la télécommande n'a pas à connaître les phases)
         canSkip: isAnswerRevealed && !pendingTransition && ['p1', 'p2_q', 'p3_q', 'tiebreak', 'sim'].includes(currentPhase), buzzedTeam: currentBuzzedTeam,
         activeTeamName: (currentPhase === 'p2_q' && activeTeamIndex !== -1 && teams[activeTeamIndex]) ? teams[activeTeamIndex].name : null,

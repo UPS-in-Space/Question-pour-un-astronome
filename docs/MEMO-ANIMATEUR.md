@@ -27,7 +27,7 @@
 | Erreur de validation | **Annuler la décision** (bouton, télécommande ou `Ctrl + Z`) |
 | Question ratée, mal formulée, image qui ne s'affiche pas | **Passer la question** (deux appuis) : aucun point |
 | Tout le monde répond sur son téléphone (QCM…) | Attendre les réponses, puis **Révéler** |
-| Ajouter ou retirer un point à la main | Télécommande, onglet **Équipes** : **+1 / −1** sur la ligne ; toucher l'équipe pour **±5 / ±10** |
+| Ajouter ou retirer un point à la main | Télécommande, onglet **Équipes** : **+1 / −1** sur la ligne ; toucher l'équipe pour **±5 / ±10** ou **± la question** (sa valeur) |
 | Une équipe sans téléphone | Télécommande, onglet **Équipes** › « Ajouter » ; buzzer pour elle en touchant l'équipe |
 | Télécommande posée à la vue des joueurs | Carte Réponse › **Masquer** (appui long pour la lire) |
 | Manche trop longue | Télécommande : **Terminer la manche** (deux appuis) |

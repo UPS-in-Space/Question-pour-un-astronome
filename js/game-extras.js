@@ -306,7 +306,18 @@ const HISTORY_KEY = 'qpa_history';
 const TOURNAMENT_KEY = 'qpa_tournament';
 const PLAYED_KEY = 'qpa_played';
 
-function gameHistory() { const h = storageGet(HISTORY_KEY); return Array.isArray(h) ? h : []; }
+// Parties jouées avant le passage aux points ×10 (questions à 10, 20, 30 au lieu de 1, 2, 3) : leurs scores sont
+// multipliés par 10 à la lecture, pour que l'historique et les tournois restent comparables.
+const SCALE10_SINCE = Date.UTC(2026, 11, 7, 20, 0);   // 7 décembre 2026, 21 h (heure de Paris)
+function historyScale(g) { return g.scale || (g.at && g.at < SCALE10_SINCE ? 1 : 10); }
+function gameHistory() {
+    const h = storageGet(HISTORY_KEY);
+    if (!Array.isArray(h)) return [];
+    return h.map(g => {
+        if (historyScale(g) !== 1 || !Array.isArray(g.teams)) return g;
+        return Object.assign({}, g, { scale: 10, teams: g.teams.map(t => Object.assign({}, t, { score: (Number(t.score) || 0) * 10 })) });
+    });
+}
 function currentTournament() { return String(storageGet(TOURNAMENT_KEY) || ''); }
 
 let historySavedFor = null;
@@ -319,6 +330,8 @@ gameHooks.after('showPodium', function () {
     const list = gameHistory();
     list.push({
         at: Date.now(),
+        scale: 10,                    // Points ×10 (questions à 10, 20, 30)
+        total: typeof scoreTotal === 'function' ? scoreTotal() : 0,   // Partie notée sur un total (barème en pourcentage), 0 sinon
         quiz: customGame ? customGame.quiz.meta.title : 'Quiz de base',
         tournament: currentTournament(),
         teams: computeRanks().map(r => ({ name: r.name, score: r.score, rank: r.rank }))
@@ -359,7 +372,7 @@ function showHistory() {
             </section>
             <section class="gx-section">
                 <h3>Parties jouées sur cet ordinateur</h3>
-                ${list.length ? `<ol class="gx-games">${list.slice(0, 60).map(g => `<li><b>${new Date(g.at).toLocaleDateString('fr-FR')}</b> · ${escapeHtml(g.quiz)}${g.tournament ? ` · <i>${escapeHtml(g.tournament)}</i>` : ''}<br><small>${g.teams.slice(0, 5).map(t => `${t.rank}. ${escapeHtml(t.name)} (${t.score})`).join(' · ')}</small></li>`).join('')}</ol>` : '<p class="muted">Aucune partie terminée pour le moment.</p>'}
+                ${list.length ? `<ol class="gx-games">${list.slice(0, 60).map(g => `<li><b>${new Date(g.at).toLocaleDateString('fr-FR')}</b> · ${escapeHtml(g.quiz)}${g.tournament ? ` · <i>${escapeHtml(g.tournament)}</i>` : ''}<br><small>${g.teams.slice(0, 5).map(t => `${t.rank}. ${escapeHtml(t.name)} (${t.score}${g.total ? ' / ' + g.total : ''})`).join(' · ')}</small></li>`).join('')}</ol>` : '<p class="muted">Aucune partie terminée pour le moment.</p>'}
             </section>
             <section class="gx-section">
                 <h3>Questions déjà jouées</h3>

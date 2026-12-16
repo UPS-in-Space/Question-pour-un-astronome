@@ -83,6 +83,70 @@ await h.evaluate(()=>{customGame.roundIndex=-1;showRules&&showRules();});
 const rules=await h.evaluate(()=>document.getElementById('main-content')?document.getElementById('main-content').textContent:document.body.textContent);
 check(/notée sur 1000 points/.test(rules)&&/40 % des points/.test(rules)&&/60 % des points/.test(rules),'rules screen: total and share of each round');
 
+// ---------- 2 bis. Améliorations : estimation logarithmique, duel, rapidité, indice, ± la question, total, quiz de base, historique
+const x=await h.evaluate(()=>{
+    const QF=QuizFormat,out={};
+    // Estimation : dégradé par ordre de grandeur (tout jusqu'à ×1,5, rien à ×10)
+    const eq=QF.normalizeQuestion({q:'Distance Terre-Soleil ?',value:150e6,unit:'km',difficulty:3,scoring:{mode:'log'}},'estimate');
+    out.logNorm=[eq.scoring.mode,eq.scoring.full,eq.scoring.zero];
+    out.log=[100e6,225e6,150e7,Math.sqrt(1.5*10)*150e6,0].map(v=>QF.estimateLogScore(eq,v).points);
+    out.logErr=QF.validateQuestion(Object.assign({},eq,{value:-5}),'estimate').some(i=>/valeur exacte positive/.test(i.msg));
+    // Duel lourd : alerte
+    const dq=QF.newQuiz();dq.scoring.mode='percent';
+    const a=QF.newRound('buzzer');a.questions.push(Object.assign(QF.newQuestion('buzzer'),{q:'x',a:'y'}));
+    const b=QF.newRound('buzzer');b.questions.push(Object.assign(QF.newQuestion('buzzer'),{q:'z',a:'w'}));b.duel='top2';
+    dq.rounds=[a,b];out.duel=QF.validateQuiz(dq).some(i=>/en duel, elle pèse 50 %/.test(i.msg));
+    b.weight=10;out.duelOk=!QF.validateQuiz(dq).some(i=>/en duel/.test(i.msg));
+    // Rapidité : plancher réglable
+    out.floorDefault=QF.newRound('qcm').settings.speedFloor;
+    const fr=QF.normalizeRound({type:'qcm',settings:{speedFloor:100},questions:[]});out.floorKept=fr.settings.speedFloor;
+    return out;});
+check(x.logNorm.join('|')==='log|1.5|10','estimate: log mode with ×1.5 / ×10 defaults');
+check(x.log.join('|')==='30|30|0|15|0','log score: ×1.5 full, ×10 nothing, halfway in log scale half ('+x.log+')');
+check(x.logErr,'log mode needs a positive exact value');
+check(x.duel&&x.duelOk,'duel round over 15 % warned, 10 % fine');
+check(x.floorDefault===50&&x.floorKept===100,'speed floor: 50 % by default, kept when set');
+
+const y=await h.evaluate(()=>{
+    const out={};
+    // Le quiz « Barème » est encore chargé : manche 1 à ×10
+    customGame.roundIndex=0;customGame.coefs=null;
+    out.hint=hintCost();
+    out.label=finalScoreLabel(612);
+    // ± la question depuis la télécommande (sur une question où tout le monde répond)
+    const q=customGame.quiz.rounds[0].questions[0];
+    currentPhase='sim';sim={q,round:customGame.quiz.rounds[0],type:'buzzer',answers:{}};
+    const before=getTeam('Alpha').score;handleMasterCommand({action:'scoreQuestion',teamName:'Alpha',sign:1});
+    out.plusQ=getTeam('Alpha').score-before;
+    out.remote=currentQuestionValue();
+    sim=null;currentPhase='home';
+    // Rapidité : plancher 100 % = tous les points à la dernière seconde
+    const r=QuizFormat.newRound('qcm');r.settings.speedFloor=100;
+    const qq=QuizFormat.newQuestion('qcm');qq.choices=[{text:'a',correct:true},{text:'b',correct:false}];
+    sim={q:qq,round:r,type:'qcm',kind:'qcm',answers:{Alpha:{value:0,elapsed:29999}},durationMs:30000};
+    customGame.roundIndex=-1;
+    out.slow=computeSimResults().Alpha.points;
+    r.settings.speedFloor=0;out.slow0=computeSimResults().Alpha.points;
+    sim=null;
+    // Quiz de base noté sur 1000 (30 / 40 / 30)
+    clearCustomQuiz();applySettings({baseScoring:1});buildGameQuestions();
+    out.p1=QUESTIONS.phase1.reduce((t,q)=>t+shownPoints(q,'p1'),0);
+    out.p3=QUESTIONS.phase3.reduce((t,q)=>t+shownPoints(q,'p3'),0);
+    out.baseLabel=finalScoreLabel(500);
+    currentPhase='p1';currentQuestionIndex=0;out.p1q=getCurrentQuestionPoints()===shownPoints(QUESTIONS.phase1[0],'p1');currentPhase='home';
+    applySettings({baseScoring:0});out.offLabel=finalScoreLabel(500);
+    // Historique : une partie d'avant le ×10 compte ×10 dans le tournoi
+    storageSet(HISTORY_KEY,[{at:Date.UTC(2026,10,1),quiz:'x',tournament:'T',teams:[{name:'A',score:7,rank:1}]},{at:Date.now(),scale:10,quiz:'x',tournament:'T',teams:[{name:'A',score:50,rank:1}]}]);
+    out.tour=tournamentTotals('T')[0].score;
+    return out;});
+check(y.hint===100,'hint cost follows the round coefficient (10 × 10)');
+check(y.label==='612 / 1000','final score shown out of the total');
+check(y.plusQ===100&&y.remote===100,'remote "+ question" adds the question value');
+check(y.slow===10&&y.slow0===1,'speed floor 100 %: full points at the last second; 0 %: almost nothing');
+check(Math.abs(y.p1-300)<=15&&Math.abs(y.p3-300)<=15&&y.p1q,'base quiz out of 1000: qualifications ≈ 300, decisive ≈ 300 ('+y.p1+', '+y.p3+')');
+check(y.baseLabel==='500 / 1000'&&y.offLabel==='500 pts','base quiz total shown only when set');
+check(y.tour===120,'tournament: old game (7 pts) counted ×10, plus new 50 → 120');
+
 // Quiz de base : 10, 20 ou 30 points
 const base=await h.evaluate(()=>{clearCustomQuiz();buildGameQuestions();return [...new Set(QUESTIONS.phase1.map(q=>q.pts))].sort();});
 check(base.length&&base.every(p=>[10,20,30].includes(p)),'base quiz: questions worth 10, 20 or 30 ('+base+')');
@@ -92,7 +156,13 @@ const e=await mk('editor');await e.goto(B+'/editor.html');
 await e.evaluate(()=>{const quiz=QF.newQuiz();quiz.meta.title='Poids';
     const r1=QF.newRound('buzzer');for(let i=0;i<6;i++){const q=QF.newQuestion('buzzer');q.q='Q'+i;q.a='R';q.difficulty=2;r1.questions.push(q);}
     const r2=QF.newRound('qcm');for(let i=0;i<4;i++){const q=QF.newQuestion('qcm');q.q='C'+i;q.difficulty=1;r2.questions.push(q);}
-    quiz.rounds=[r1,r2];loadQuiz(quiz,new Map());navigate('quiz');});
+    quiz.rounds=[r1,r2];
+    // Statistiques : Q0 trouvée 4 fois sur 4 (trop facile pour « moyenne »), QCM réussis à 50 %
+    const st={v:1,quizzes:{Poids:{title:'Poids',q:{}}}};
+    r1.questions.forEach((q,i)=>{st.quizzes.Poids.q[QF.statKey(q.q)]={mode:'buzz',asked:4,found:i===0?4:2,ok:0,ko:0,n:0};});
+    r2.questions.forEach(q=>{st.quizzes.Poids.q[QF.statKey(q.q)]={mode:'all',asked:4,found:4,ok:6,ko:6,n:12};});
+    localStorage.setItem('qpa_qstats',JSON.stringify(st));
+    loadQuiz(quiz,new Map());navigate('quiz');document.getElementById('adv-settings').open=true;});
 check(await waitFor(()=>e.isVisible('#scoring-panel .plan-table')),'editor: "Barème" panel with the rounds table');
 check(await e.evaluate(()=>[...document.querySelectorAll('.plan-table [data-plan^="share-"]')].map(x=>x.textContent).join('|')==='75 %|25 %'),'points mode: share follows the maxima (120 vs 40)');
 await e.click('#scoring-panel .seg-btn[data-value="percent"]');
@@ -103,6 +173,11 @@ check(await waitFor(()=>e.evaluate(()=>state.quiz.rounds[0].weight===70&&[...doc
 check(await e.evaluate(()=>/≈ 117 pts/.test(document.querySelector('[data-plan^="q-"]').textContent)),'value of one question shown (700 / 6 ≈ 117)');
 check(await e.evaluate(()=>[...document.querySelectorAll('.plan-bar i')].map(i=>Math.round(parseFloat(i.style.width))).join('|')==='70|30'),'share bars follow the weights');
 await sleep(400);await e.screenshot({path:path.join(OUT,'bareme-editeur.png'),fullPage:false});
+check(await e.evaluate(()=>[...document.querySelectorAll('.plan-table th')].some(t=>t.textContent==='Réel')&&/%/.test(document.querySelector('[data-plan^="real-"]').textContent)),'"Réel" column from played games');
+await e.click('[data-act="calibrate"]');
+check(await waitFor(()=>e.evaluate(()=>document.querySelectorAll('[data-calib]').length===5)),'calibration: 5 changes proposed (Q0 easier, the 4 QCM harder)');
+await e.click('[data-act="calib-apply"]');
+check(await waitFor(()=>e.evaluate(()=>state.quiz.rounds[0].questions[0].difficulty===1&&state.quiz.rounds[0].questions[1].difficulty===2)),'calibration applied: Q0 becomes easy, the others stay medium');
 await e.evaluate(()=>navigate(state.quiz.rounds[1].id));
 check(await waitFor(()=>e.evaluate(()=>/30 %/.test((document.querySelector('[data-plan^="share-"]')||{}).textContent||''))),'round view: weight field with its real share');
 

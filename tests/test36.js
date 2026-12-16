@@ -60,7 +60,7 @@ await h.page.evaluate(()=>document.getElementById('wheel-overlay').remove());
 
 // ---------- Éditeur : personnaliser, modifier, ajouter, supprimer
 const e=await mk('editor',{viewport:{width:1280,height:900}});await e.page.goto(B+'/editor.html');
-await e.page.evaluate(async()=>{const QF=QuizFormat;const quiz=QF.newQuiz();quiz.meta.title='Roue';const r=QF.newRound('qcm');r.title='M1';const q=QF.newQuestion('qcm');q.q='Q';q.choices=[{text:'a',correct:true},{text:'b',correct:false}];r.questions.push(q);quiz.rounds.push(r);state.quiz=quiz;state.view='quiz';renderAll();});
+await e.page.evaluate(async()=>{const QF=QuizFormat;const quiz=QF.newQuiz();quiz.meta.title='Roue';const r=QF.newRound('qcm');r.title='M1';const q=QF.newQuestion('qcm');q.q='Q';q.choices=[{text:'a',correct:true},{text:'b',correct:false}];r.questions.push(q);quiz.rounds.push(r);state.quiz=quiz;state.view='quiz';renderAll();document.getElementById('adv-settings').open=true;});
 check(await e.page.isVisible('#wheel-panel .wheel-default'),'default wheel listed in the editor');
 check(await e.page.evaluate(()=>document.querySelectorAll('#wheel-preview .wheel-svg path').length===10),'wheel preview in the editor');
 await e.page.click('[data-act="wheel-custom"]');

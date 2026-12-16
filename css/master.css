@@ -586,3 +586,5 @@ body.is-paused .ctrl-hint { display: none; }
     .content-area { gap: 0.55rem; }
     .specials-strip .sp-pill { font-size: 0.78rem; padding: 0.3em 0.7em; }
 }
+
+.score-five .q-value { grid-column: span 2; }

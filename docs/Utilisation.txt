@@ -74,7 +74,7 @@ Faux départ (option, désactivée par défaut, réglable depuis la télécomman
 Animateur :
 - Scores de la télécommande : classement (🥇 🥈 🥉, puis le rang), avatar, score, écart avec la tête et une barre de
   progression ; en haut, le nombre d'équipes et de téléphones connectés. −1 / +1 directement sur chaque ligne.
-  Toucher une équipe déplie sa gestion : −10 / +10, faux départ, ✎ Renommer, 🔔 Buzzer pour elle (sans téléphone),
+  Toucher une équipe déplie sa gestion : ±5, ±10, ± la valeur de la question en cours, faux départ, ✎ Renommer, 🔔 Buzzer pour elle (sans téléphone),
   ✕ Retirer. Elle reste dépliée pendant que les scores changent.
 - Retirer une équipe (en cas de souci) : télécommande > Scores > toucher l'équipe > « ✕ Retirer » puis « Retirer ? »
   dans les 4 secondes.
@@ -357,7 +357,7 @@ Jokers et spéciaux (Paramètres > sections « Jokers » et « Spéciaux », sur
   - Joker temps (+10 s) : sur une question où chacun répond sur son téléphone, avant la fin du temps. À la fin du
     minuteur, la question reste ouverte 10 s de plus pour cette équipe seulement (les autres sont closes).
   - Joker indice : seulement si la question a un indice (éditeur). L'indice s'affiche en haut du téléphone ; il
-    coûte 10 points.
+    coûte 10 points (multipliés comme les questions dans un quiz noté en pourcentage).
   - Joker vol : quand une autre équipe vient de se tromper au buzzer et que personne n'a la main, l'équipe prend la
     main directement, sans course au buzzer.
   - Attente du vol (Paramètres > Jokers, 2 s par défaut, de « Aucun » à 10 s) : après une mauvaise réponse, si une
@@ -506,6 +506,32 @@ Téléphones :
   Entrée champ suivant, ? aide.
 - Question selon la date : Ctrl+K > « phase de la Lune » (réponse calculée pour la date choisie).
 
+Éditeur : créer un quiz plus vite :
+- Mode tableau (bouton « Fiches / Tableau » au-dessus des questions) : une ligne par question avec question, réponse
+  et difficulté. Tab passe à la case suivante, Entrée à la ligne suivante (Maj + Entrée : retour à la ligne dans la
+  question). Taper dans la dernière ligne, vide, crée la question. QCM et intrus : les 4 propositions (la bonne en vert) ;
+  vrai ou faux : Vrai / Faux ; estimation : valeur et unité ; frise : l'année. Les autres types (image, ciel, ordre…)
+  se complètent dans la fiche (bouton à droite de la ligne). Le choix Fiches / Tableau est gardé.
+- Coller des questions : en plus des lignes « question ; réponse », un texte écrit dans un document avec « Q : » et
+  « R : » en début de ligne ; propositions « A) B) C) D) » ou « - », « Anecdote : », « Difficulté : 2 ». « R : B »
+  désigne la proposition B.
+- « À compléter » : une question pas encore écrite, une manche vide ou un titre manquant ne comptent plus comme des
+  erreurs. Ils sont signalés en gris (✎ sur « Vérifier », « À compléter » sur la question), sans rouge sous chaque champ
+  pendant la saisie. À l'export, ils sont toujours signalés.
+- Page « Le quiz » : informations, liste des manches et tableau de bord d'abord ; barème, jokers, temps du buzzer,
+  compositions et roue sont rangés dans « Réglages de la partie » (replié, avec un résumé ; ouvert ou fermé, il reste
+  comme on l'a laissé).
+- Réglages d'une manche : « Textes de la manche » (introduction, règle) et « Spéciaux de la manche » (duel, roue, mort
+  subite, rattrapage) sont repliés tant qu'ils ne servent pas.
+- Nouvelle manche : les 6 types les plus utilisés d'abord (buzzer, à la carte, QCM, vrai ou faux, estimation, image qui
+  se dévoile) ; « Voir les 21 types » montre les autres (le choix est gardé).
+- Modèles : « Soirée 1 h » (5 manches, notée sur 1000 avec le poids de chaque manche), « Scolaire 30 min » (sans
+  points négatifs ni bonus de rapidité), « Nuit des étoiles » (ciel, quel astre ?, image mystère).
+- Aperçu à côté : sur un écran moyen (de 1100 à 1500 px de large), le bouton « Aperçu à côté » du fil d'Ariane
+  affiche la question en cours de saisie à droite (toujours affiché sur grand écran).
+- Saisie à la chaîne : une nouvelle question reprend la difficulté et les mots-clés de la précédente, et la précédente
+  se replie si elle est complète.
+
 Nouveaux types (v1.1) :
 - Intrus : quatre éléments, un seul n'a rien à faire là (se joue comme un QCM sur les téléphones).
 - Ligne du temps : chaque équipe place l'année sur une frise (curseur ou clavier) ; points selon l'écart
@@ -567,8 +593,26 @@ Barème (points) :
     calcul se fait avec les équipes inscrites.
 - Au buzzer, une seule équipe marque par question : ces manches rapportent moins en pratique que celles où tout le
   monde répond sur son téléphone. Donnez-leur un peu plus de poids si elles doivent compter autant.
-- Bonus ×2, tout ou rien, paris et vols s'ajoutent au barème. La pénalité de −10 points suit le coefficient de la manche.
+  - Colonne « Réel » (quand le quiz a déjà été joué sur cet ordinateur) : part des points vraiment gagnés dans chaque
+    manche. En rouge, une manche qui rapporte beaucoup moins que prévu ; en vert, beaucoup plus.
+  - « Ajuster les difficultés d'après les parties jouées » : propose de passer en facile les questions réussies à 70 %
+    et plus, en difficile celles sous 35 %, en moyenne les autres (questions posées au moins 3 fois, sans points
+    libres). On coche ce qu'on garde ; Ctrl + Z annule.
+  - Manche en duel ou en rattrapage : la vérification prévient au-delà de 15 % de la partie (seules certaines équipes
+    peuvent gagner ces points).
+- Bonus ×2, tout ou rien, paris et vols s'ajoutent au barème. La pénalité de −10 points et le coût de l'indice
+  (10 points) suivent le coefficient de la manche.
+- Bonus de rapidité : réglage « Au plus lent (%) » dans la manche, la part des points gagnée à la dernière seconde
+  (50 % par défaut ; 100 % = la vitesse ne compte pas).
+- Estimation, « Dégradé (ordre de grandeur) » : pour les grands nombres. Tous les points jusqu'à ×1,5 (de 2/3 à 1,5 fois
+  la valeur), plus rien à partir de ×10, de moins en moins entre les deux. Les deux seuils se règlent.
+- Partie notée sur un total : le podium et le classement final affichent « 612 / 1000 ».
+- Télécommande, onglet Équipes : « + la question » / « − la question » ajoute ou retire la valeur de la question en
+  cours (visible quand elle vaut plus de 10 points).
+- Quiz de base : Paramètres > Nombre de questions > Barème, « Sur 1000 (30 / 40 / 30 %) » : qualifications 30 %,
+  À la carte 40 %, jeu décisif 30 % de la partie, quel que soit le nombre de questions.
 - Les quiz créés avant (points de 1 à 3) sont convertis à l'ouverture : leurs points libres sont multipliés par 10.
+  Dans l'historique et les tournois, les parties jouées avant le 7 décembre 2026 comptent ×10 pour rester comparables.
 
 Statistiques des questions :
 - Chaque question révélée est comptée sur cet ordinateur (pas en entraînement, ni en répétition automatique, ni au

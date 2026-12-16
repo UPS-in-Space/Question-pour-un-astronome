@@ -72,7 +72,7 @@ check(await waitFor(()=>h.page.evaluate(()=>currentScreen==='c_end')),'all cells
 await h.page.evaluate(()=>{nextCustomRound();});
 check(await waitFor(()=>h.page.evaluate(()=>currentScreen==='c_intro'&&!gridActive())),'next round starts normally');
 // ---------- Éditeur
-const e=await mk('editor');await e.page.setViewportSize({width:1300,height:900});await e.page.goto(B+'/editor.html');
+const e=await mk('editor');await e.page.setViewportSize({width:1300,height:900});await e.page.goto(B+'/editor.html');await e.page.evaluate(()=>localStorage.setItem('qpa_ed_alltypes','1'));
 await e.page.evaluate(()=>indexedDB.deleteDatabase('qpa-editor'));await e.page.reload();
 await e.page.click('.ed-sidebar >> text=Ajouter une manche');
 check(await e.page.isVisible('.type-card[data-type="grid"]'),'type picker offers the grid');

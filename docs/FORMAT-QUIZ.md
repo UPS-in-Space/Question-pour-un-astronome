@@ -113,7 +113,10 @@ une liste d'identifiants (`["gold", "rain", …]`). Une manche avec `"wheel": tr
   dont le nombre dépend du nombre d'équipes (`maxTotal`).
 - `QuizFormat.scoringPlan(quiz, nombreEquipes)` : pour chaque manche, `{ id, max, weight, share, coef }`. Pendant la partie,
   les coefficients sont calculés une fois, au premier besoin, avec les équipes inscrites.
-- La pénalité fixe d'un buzz faux (−10 points) suit le coefficient de la manche ; le joker indice coûte toujours 10 points.
+- La pénalité fixe d'un buzz faux (−10 points) et le coût du joker indice (10 points) suivent le coefficient de la manche.
+- Manche en duel ou en rattrapage : la vérification signale une part de plus de 15 % (`QuizFormat.PARTIAL_ROUND_MAX_SHARE`),
+  puisque seules certaines équipes peuvent gagner ces points.
+- Mode `percent` : le podium et le classement final affichent « score / total ».
 - Compatibilité : à l'ouverture d'un quiz `"version": 1` (points de 1 à 3), les `points` libres sont multipliés par 10.
 
 ### Manche
@@ -183,7 +186,8 @@ Dans les autres manches, un champ `type` sur une question est ignoré et retiré
   ] }
 ```
 
-`speedBonus` : une bonne réponse rapporte de 100 % des points (immédiate) à 50 % (à la fin de `duration`), arrondi, au moins 1.
+`speedBonus` : une bonne réponse rapporte de 100 % des points (immédiate) à `speedFloor` % (à la fin de `duration`), arrondi,
+au moins 1. `speedFloor` (0 à 100, 50 par défaut) est un réglage de la manche ; 100 = la vitesse ne compte pas.
 La durée d'une question (`duration` de la question) remplace celle de la manche.
 
 Le **tirage équilibré** fonctionne comme dans le jeu actuel (`QuizFormat.drawQuestions`) :
@@ -250,6 +254,10 @@ question normale).
 ```
 - `closest` : la réponse la plus proche marque. Toutes les réponses ex æquo marquent.
 - `zone` : marquent toutes les réponses qui tombent dans la marge, définie en pourcentage (`pct`) ou en valeur absolue (`abs`).
+- `log` : dégradé selon l'ordre de grandeur, pour les grands nombres. `"scoring": { "mode": "log", "full": 1.5, "zero": 10 }` :
+  r = max(réponse / valeur, valeur / réponse) ; tous les points si r ≤ `full`, aucun si r ≥ `zero`, et entre les deux
+  `points × (ln zero − ln r) / (ln zero − ln full)`, arrondi (au moins 1). La valeur exacte doit être positive ; une
+  réponse nulle ou négative ne marque pas. `QuizFormat.estimateLogScore(question, réponse)` fait le calcul.
 
 **`image`** (placer sur l'image, `img` obligatoire)
 ```jsonc

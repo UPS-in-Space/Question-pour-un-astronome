@@ -912,6 +912,8 @@ function markFieldIssues(qid) {
     if (!card || !f || !card.querySelector('.q-body')) return;
     card.querySelectorAll('.field-issue').forEach(x => x.remove());
     card.querySelectorAll('.f.has-issue').forEach(x => x.classList.remove('has-issue', 'error', 'warning'));
+    // Question pas encore écrite : pas de rouge sous chaque champ pendant la saisie
+    if (isBlankQuestion(f.q)) return;
     questionIssues(f.q, f.round).forEach(i => {
         const sel = FIELD_SELECTORS[i.field];
         const target = sel && card.querySelector('.q-body ' + sel);
@@ -987,8 +989,7 @@ function dashboardHtml() {
     const used = QF.collectImagePaths(state.quiz);
     let bytes = 0;
     used.forEach(p => { if (state.images.has(p)) bytes += state.images.get(p).blob.size; });
-    const errors = state.issues.filter(i => i.level === 'error').length;
-    const warnings = state.issues.length - errors;
+    const { errors, warnings, todo } = issueCounts(state.issues);
     const total = state.quiz.rounds.reduce((s, r) => s + (QF.roundQuestions(r).length ? roundSeconds(r) : 0), 0);
     const max = Math.max(...Object.values(byDiff), 1);
     return `
@@ -998,7 +999,7 @@ function dashboardHtml() {
                 <div class="dash-tile"><b>${info.length}</b><span>questions</span></div>
                 <div class="dash-tile"><b>${durationLabel(total).replace('≈ ', '')}</b><span>durée estimée</span></div>
                 <div class="dash-tile"><b>${used.size}</b><span>image${used.size > 1 ? 's' : ''} · ${QF.formatBytes(bytes)}</span></div>
-                <button class="dash-tile ${errors ? 'bad' : warnings ? 'warn' : 'good'}" onclick="showCheck()"><b>${errors || warnings || '✓'}</b><span>${errors ? plural(errors, 'erreur') : warnings ? plural(warnings, 'remarque') : 'aucun problème'}</span></button>
+                <button class="dash-tile ${errors ? 'bad' : warnings ? 'warn' : todo ? 'todo' : 'good'}" onclick="showCheck()"><b>${errors || warnings || todo || '✓'}</b><span>${errors ? plural(errors, 'erreur') : warnings ? plural(warnings, 'remarque') : todo ? 'à compléter' : 'aucun problème'}</span></button>
             </div>
             <div class="dash-cols">
                 <div><span class="f-label">Par type</span><div class="dash-types">${Object.entries(byType).map(([k, n]) => `<span class="type-chip type-${k}">${TYPES[k].short} · ${n}</span>`).join('')}</div></div>
@@ -1025,7 +1026,8 @@ window.quizViewHtml = function () {
                 <li><b>Testez</b> le quiz avec des équipes fictives, puis <b>exportez le .zip</b> à ouvrir sur l'écran de jeu.</li>
             </ol>
             <p class="hint">Votre travail est enregistré`);
-    return html + dashboardHtml();
+    // Tableau de bord sous la liste des manches, avant les réglages de la partie (repliés)
+    return html.replace('<!--dashboard-->', () => dashboardHtml());
 };
 
 // =====================================================================
@@ -1882,6 +1884,85 @@ function editorQuestionStat(q) {
     const rate = e.mode === 'all' ? (e.n ? e.ok / e.n : null) : e.found / e.asked;
     return rate == null ? null : { rate, asked: e.asked, mode: e.mode };
 }
+// Ajuster les difficultés d'après les parties jouées : 70 % de réussite et plus = facile, moins de 35 % = difficile.
+// Seulement les questions posées au moins CALIBRATE_MIN_ASKED fois, sans points libres.
+const CALIBRATE_MIN_ASKED = 3;
+function difficultyFromRate(rate) { return rate >= 0.7 ? 1 : rate >= 0.35 ? 2 : 3; }
+function calibrationChanges() {
+    const out = [];
+    let measured = 0;
+    QF.forEachQuestion(state.quiz, (q, round) => {
+        const st = editorQuestionStat(q);
+        if (!st || st.asked < CALIBRATE_MIN_ASKED || q.points != null) return;
+        measured++;
+        const d = difficultyFromRate(st.rate);
+        if (d !== q.difficulty) out.push({ q, round, from: q.difficulty, to: d, rate: st.rate, asked: st.asked });
+    });
+    return { changes: out, measured };
+}
+function showCalibration() {
+    const { changes, measured } = calibrationChanges();
+    if (!changes.length) {
+        showToast(measured ? `Les difficultés correspondent déjà aux parties jouées (${measured} question${measured > 1 ? 's' : ''} mesurée${measured > 1 ? 's' : ''}).`
+            : `Pas encore assez de parties : il faut des questions posées au moins ${CALIBRATE_MIN_ASKED} fois sur cet ordinateur.`);
+        return;
+    }
+    const L = QF.DIFFICULTY_LABELS;
+    openModal(`
+        <h2>Ajuster les difficultés</h2>
+        <p class="hint">D'après les parties jouées sur cet ordinateur : 70 % de réussite et plus = facile (10 points), de 35 à 70 % = moyenne (20), moins de 35 % = difficile (30). Seules les questions posées au moins ${CALIBRATE_MIN_ASKED} fois et sans points libres sont prises en compte.</p>
+        <ul class="calib-list">${changes.map((c, i) => `
+            <li><label class="check"><input type="checkbox" data-calib="${i}" checked>
+                <span class="calib-q">${esc(QF.plainText(c.q.q)).slice(0, 110) || 'Question sans texte'}</span>
+                <span class="calib-move">${Math.round(c.rate * 100)} % · ${L[c.from]} → <b>${L[c.to]}</b></span></label></li>`).join('')}</ul>
+        <div class="modal-actions">
+            <button class="btn btn-ghost" data-act="modal-close">Annuler</button>
+            <button class="btn btn-primary" data-act="calib-apply">Appliquer</button>
+        </div>`, { wide: true });
+    showCalibration.changes = changes;
+}
+ACTIONS['calibrate'] = () => showCalibration();
+ACTIONS['calib-apply'] = () => {
+    const changes = showCalibration.changes || [];
+    const picked = [...document.querySelectorAll('[data-calib]')].filter(b => b.checked).map(b => changes[Number(b.dataset.calib)]).filter(Boolean);
+    closeModal();
+    if (!picked.length) return;
+    undoNewStep = true;
+    picked.forEach(c => { c.q.difficulty = c.to; });
+    touch();
+    renderAll();
+    toastAction(`${picked.length} difficulté${picked.length > 1 ? 's' : ''} ajustée${picked.length > 1 ? 's' : ''}.`, 'Annuler', undo);
+};
+
+// Part réelle de chaque manche d'après les parties jouées : points gagnés en moyenne par une équipe.
+// Buzzer : une seule équipe marque, donc réussite × points / nombre d'équipes ; téléphone : réussite × points.
+// Renvoie { id: part en % } pour les manches qui ont des statistiques, ou null s'il n'y en a aucune.
+function realRoundShares(quiz, plan, nTeams) {
+    const exp = {};
+    quiz.rounds.forEach((r, i) => {
+        const row = plan.rows[i];
+        const qs = QF.roundQuestions(r);
+        if (!row || !row.max || !qs.length) return;
+        const vals = [];
+        qs.forEach(q => {
+            const st = editorQuestionStat(q);
+            if (!st) return;
+            const P = QF.scaledPoints(QF.questionPoints(q), row.coef);
+            const buzz = st.mode === 'buzz' && !r.themes;
+            vals.push(st.rate * P / (buzz ? Math.max(1, nTeams) : 1));
+        });
+        if (!vals.length) return;
+        const avgBase = qs.reduce((t, q) => t + QF.questionPoints(q), 0) / qs.length;
+        const played = row.max / avgBase;
+        exp[r.id] = vals.reduce((a, b) => a + b, 0) / vals.length * played;
+    });
+    const tot = Object.values(exp).reduce((a, b) => a + b, 0);
+    if (!tot) return null;
+    const out = {};
+    Object.keys(exp).forEach(id => { out[id] = exp[id] / tot * 100; });
+    return out;
+}
+
 const cardHeadInnerStatsBase = cardHeadInner;
 window.cardHeadInner = function (q, i, round) {
     const html = cardHeadInnerStatsBase(q, i, round);

@@ -59,7 +59,7 @@ md=await model();
 const pr2=md.preview.rounds.find(r=>r.id==='ra');
 check(pr2.items.length===3&&!pr2.items.some(i=>i.qid===old)&&new Set(pr2.items.map(i=>i.qid)).size===3,'swap replaces the question with another one');
 check(await h.page.evaluate(id=>QuizFormat.orderQuestions(customGame.quiz.rounds.find(r=>r.id==='ra').questions,customGame.quiz.rounds.find(r=>r.id==='ra')).map(q=>q.id).join()===customGame.preview.ra.join(),'x'),'the game plays the previewed draw');
-check(await m.page.evaluate(()=>!!document.querySelector('#game-setup-panel .gs-preview')),'preview shown on the remote');
+check(await waitFor(()=>m.page.evaluate(()=>!!document.querySelector('#game-setup-panel .gs-preview')),5000),'preview shown on the remote');
 await cmd({op:'previewHide'});await cmd({op:'reset'});
 // Tags
 await cmd({op:'tag',id:'soleil'});

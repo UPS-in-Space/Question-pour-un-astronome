@@ -19,6 +19,7 @@ const LOGO = path.join(ROOT, 'assets/logo.png');
     page.on('pageerror', e => errs.push(e.message));
     page.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
     await page.goto(B + '/editor.html');
+    await page.evaluate(() => localStorage.setItem('qpa_ed_alltypes','1')); // tous les types visibles dans le choix d'une manche
     check(await page.isVisible('text=Créer un quiz'), 'welcome screen');
     await page.screenshot({ path: path.join(OUT, '1-welcome.png') });
 
