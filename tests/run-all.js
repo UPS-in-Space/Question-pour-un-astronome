@@ -17,7 +17,7 @@ const results = [];
 for (const f of files) {
     const t0 = Date.now();
     console.log(`\n=== ${f} ===`);
-    const r = spawnSync(process.execPath, [path.join(__dirname, f), path.join(__dirname, '..')], { cwd: OUT, stdio: 'inherit', timeout: 10 * 60000 });
+    const r = spawnSync(process.execPath, [path.join(__dirname, f), path.join(__dirname, '..')], { cwd: OUT, stdio: 'inherit', timeout: (f === 'test21.js' ? 15 : 10) * 60000 });   // test21 : répétition du banc d'essai (21 manches, ~10 min)
     results.push({ f, ok: r.status === 0, s: Math.round((Date.now() - t0) / 1000) });
 }
 console.log('\n=== Résumé ===');
