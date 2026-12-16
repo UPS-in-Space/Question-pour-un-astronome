@@ -15,7 +15,7 @@ check(await e.isVisible('text=Tester le quiz')&&await e.isVisible('text=Exporter
 // Manche vide : réglages ouverts
 await e.click('.ed-sidebar >> text=Ajouter une manche');await e.click('.type-card[data-type="buzzer"]');
 check(await waitFor(()=>e.evaluate(()=>document.querySelector('.round-settings')&&document.querySelector('.round-settings').open)),'empty round: settings open');
-check(await e.isVisible('text=Texte d\'introduction'),'intro field visible');
+check(await e.isVisible('text=Questions jouées'),'settings fields visible');
 // Questions ajoutées depuis la tête de liste
 await e.click('.list-head [data-act="add-question"]');await e.click('.list-head [data-act="add-question"]');
 check(await waitFor(()=>e.evaluate(()=>state.quiz.rounds[0].questions.length===2)),'"+ Question" in the list header adds questions');
@@ -24,7 +24,7 @@ await e.evaluate(()=>{roundSettingsState.clear();renderMain();});
 check(await e.evaluate(()=>!document.querySelector('.round-settings').open),'round with questions: settings folded');
 check(await e.evaluate(()=>/2 questions/.test(document.querySelector('.rs-sub').textContent)),'summary shown when folded ('+await e.evaluate(()=>document.querySelector('.rs-sub').textContent)+')');
 await e.click('.rs-summary');await sleep(150);
-check(await e.isVisible('text=Texte d\'introduction'),'one tap unfolds the settings');
+check(await e.isVisible('text=Questions jouées'),'one tap unfolds the settings');
 await e.evaluate(()=>renderMain());
 check(await e.evaluate(()=>document.querySelector('.round-settings').open),'choice kept when the view is redrawn');
 await e.screenshot({path:path.join(OUT,'desktop.png')});
