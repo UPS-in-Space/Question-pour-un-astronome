@@ -103,6 +103,7 @@ L'interface commune de banque est définie (serveur/BANQUE-INTERFACE.md) ; conne
 6. Éditeur
 ----------
 - [Fait] Barème : questions à 10, 20 ou 30 points, rafale au prorata, pourcentage par manche (partie notée sur 1000), tableau des poids dans l'éditeur.
+- [Fait] Banc d'essai : les 21 types (grille, carte du ciel, quel astre ?, tracer, géolocalisation, classer ajoutés, estimation par ordre de grandeur, QCM à plusieurs réponses) ; la répétition automatique joue la grille.
 - [Fait] Éditeur plus rapide : mode tableau, collage Q / R, « à compléter » distinct des erreurs, page du quiz et réglages de manche repliés, types les plus utilisés d'abord, modèles Soirée 1 h / Scolaire / Nuit des étoiles, aperçu à côté sur écran moyen, saisie à la chaîne.
 - [Fait] Barème : ajuster les difficultés d'après les parties jouées, part « Réel » des manches, estimation par ordre de grandeur, plancher du bonus de rapidité, alerte duel / rattrapage, indice et « ± la question » à l'échelle de la manche, score « / 1000 », quiz de base sur 1000, historique converti.
 - [Fait] Carte du ciel : type de question « Carte du ciel » (champ fixe ou carte libre, catalogue étoiles / constellations / Messier / NGC, dégradé de points).

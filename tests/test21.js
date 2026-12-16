@@ -9,7 +9,7 @@ const mk=async n=>{const ctx=await br.newContext();const page=await ctx.newPage(
 const run=async(label,page)=>{
   await page.click('text=Répétition automatique');
   check(await waitFor(()=>page.evaluate(()=>practiceMode&&!!rehearsal)),label+': rehearsal started in practice mode');
-  check(await waitFor(()=>page.isVisible('#rehearsal-report'),420000),label+': report shown at the end');
+  check(await waitFor(()=>page.isVisible('#rehearsal-report'),1200000),label+': report shown at the end');
   const rep=await page.evaluate(()=>({r:{rounds:rehearsal.rounds||rehearsal.seen.size,questions:rehearsal.questions,sims:rehearsal.sims,buzzes:rehearsal.buzzes,stuck:rehearsal.stuck},title:document.querySelector('#rehearsal-report h2').textContent,errors:errorLog.map(e=>e.kind+': '+e.msg)}));
   console.log(label,JSON.stringify(rep));
   check(!rep.r.stuck,label+': never stuck');
@@ -21,7 +21,7 @@ await quiz.setInputFiles('#quiz-file-input',path.join(ROOT,'quizzes','banc-essai
 await waitFor(()=>quiz.evaluate(()=>!!customGame));
 const classic=await mk('classic');
 const [a,b]=await Promise.all([run('banc-essai',quiz),run('classique',classic)]);
-check(a.r.rounds===15&&a.r.sims>=10,'benchmark: all 15 rounds played, simultaneous questions answered');
+check(a.r.rounds===21&&a.r.sims>=25&&!a.r.stuck,'benchmark: all 21 rounds (every question type) played, simultaneous questions answered');
 check(b.r.rounds===3&&b.r.buzzes>0,'classic: 3 rounds played with judged buzzes');
 console.log('Page errors:',errs.length?errs:'none');console.log(fail?fail+' FAILURE(S)':'ALL PASSED');
 await br.close();server.close();process.exit(fail?1:0)})().catch(e=>{console.error(e);process.exit(2)});

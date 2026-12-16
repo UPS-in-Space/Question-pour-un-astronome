@@ -21,8 +21,10 @@ le décompresser ici suffit (relancer quand même `node outils/liste-quiz.js` s'
 `systeme-solaire`, `missions-spatiales`, `constellations`, `sons-espace` et `banc-essai` sont fabriqués par `node outils/quiz-prets.js`
 (questions écrites dans ce script). Après une correction dans le script : relancer `node outils/quiz-prets.js`,
 puis `node outils/liste-quiz.js`. Ils sont aussi proposés dans l'éditeur (« Partir d'un modèle ») pour être adaptés.
-`banc-essai` (« Banc d'essai ») sert à tester le jeu à la main : une manche par type, la réponse écrite dans chaque
-question, une image et un son fabriqués par le script. Pour ne pas le montrer au public, supprimez-le puis relancez
+`banc-essai` (« Banc d'essai ») sert à tester le jeu à la main : une manche pour chacun des 21 types (grille, carte du
+ciel, quel astre ?, tracer, géolocalisation et classer compris), la réponse écrite dans chaque question, une image et un
+son fabriqués par le script. `node outils/quiz-prets.js banc-essai` ne refait que lui ; le script s'arrête si un type du
+jeu n'a pas sa manche. Pour ne pas le montrer au public, supprimez-le puis relancez
 `node outils/liste-quiz.js`.
 
 ## Quiz privés

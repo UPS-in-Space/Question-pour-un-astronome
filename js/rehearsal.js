@@ -51,6 +51,15 @@ function rehearsalTick() {
         }
         return;
     }
+    // Grille de catégories : l'animateur choisit une case libre au hasard (js/grid-round.js)
+    if (currentScreen === 'c_grid' && typeof gridActive === 'function' && gridActive() && !pendingTransition) {
+        if (waited >= 2) {
+            const free = [];
+            gridState().cols.forEach((col, ci) => col.cells.forEach((c, ri) => { if (!c.used) free.push([ci, ri]); }));
+            if (free.length) { const [ci, ri] = free[Math.floor(Math.random() * free.length)]; gridPick(ci, ri, 'host'); }
+        }
+        return;
+    }
     if (pendingTransition) {
         if (pendingTransition.action === 'exportResults') { finishRehearsal(); return; }
         if (waited >= 1.5) handleMasterCommand({ action: pendingTransition.action === 'tiebreakQuestion' ? 'tiebreakRandom' : pendingTransition.action });
